@@ -4,6 +4,7 @@ import { chromium } from "playwright";
 const BASE = process.env.BASE || "http://localhost:8788";
 const W = Number(process.env.W || 390);
 const REFUND = !!process.env.REFUND;
+const TYPE = process.env.TYPE || (REFUND ? "Boceto mágico" : "Conejito digital");
 const OUT = process.env.OUT || "/workspace/cename-shots/v4/katho";
 const URL0 = BASE + (REFUND ? "/@kathonejo?demo=1" : "/@kathonejo");
 const browser = await chromium.launch();
@@ -47,7 +48,7 @@ if (!REFUND) {
   await page.locator(".donate").scrollIntoViewIfNeeded(); await shot("02b-donacion"); await deck("6-donacion", ".donate");
   await page.locator("#free").fill("1,5"); await page.locator(".free button").click(); await waitIdle(); await grab();
 }
-await page.locator(".type", { hasText: REFUND ? "Boceto mágico" : "Conejito digital" }).click();
+await page.locator(".type", { hasText: TYPE }).click();
 await page.locator(".typed textarea").fill(REFUND ? "Un conejito express para probar el reembolso." : "Un conejito que me acompañe en el estudio, con colores de atardecer y una luna chiquita.");
 await shot("03-carta"); if (!REFUND) await deck("3-carta", ".letter");
 await page.getByRole("button", { name: /Firmar y guardar/ }).click();

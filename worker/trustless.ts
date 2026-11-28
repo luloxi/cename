@@ -57,10 +57,18 @@ class TrustlessWork {
     return data as T;
   }
 
+  /** The API simulates against an RPC node that can lag a ledger behind our last submit, so a rejection is retried briefly. */
   async build(path: string, body: Record<string, unknown>): Promise<string> {
-    const d = await this.call<{ unsignedTransaction?: string }>("POST", path, body);
-    if (typeof d?.unsignedTransaction !== "string") throw new EscrowError("provider_rejected", "no transaction");
-    return d.unsignedTransaction;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const d = await this.call<{ unsignedTransaction?: string }>("POST", path, body);
+        if (typeof d?.unsignedTransaction !== "string") throw new EscrowError("provider_rejected", "no transaction");
+        return d.unsignedTransaction;
+      } catch (e) {
+        if (!EscrowError.is(e) || e.code !== "provider_rejected" || attempt >= 3) throw e;
+        await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
+      }
+    }
   }
 
   async submit(signedXdr: string): Promise<{ contractId?: string }> {
@@ -220,6 +228,7 @@ class TrustlessService {
     if (!isUserOp(op)) throw new EscrowError("bad_request", "op");
     const rec = await loadRecord(this.env, id);
     if (signer !== rec[ROLE_OF[op]]) throw new EscrowError("forbidden");
+    if (rec.txs.fund) await this.settle(rec);
     const ms = await this.tw.milestones(rec.contractId);
     const status = deriveStatus(ms);
     if (op === "fund" ? !!rec.txs.fund : !allowedOp(op, status, ms)) throw new EscrowError("bad_state", op);
