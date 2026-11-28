@@ -10,7 +10,8 @@
     "test": "node --experimental-strip-types --test worker/d1kv.test.ts",
     "test:contract": "cargo test",
     "build:contract": "stellar contract build",
-    "deploy": "vite build && wrangler deploy"
+    "deploy": "vite build && wrangler deploy",
+    "test": "node --test src/escrow/*.test.ts"
   },
   "keywords": [],
   "author": "",
