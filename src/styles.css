@@ -751,3 +751,7 @@ html.dark .donate .label { border-color:rgba(16,16,16,.35); }
 .credits-nets a:hover { color:var(--ink); text-decoration:underline; }
 
 html.dark .term-modes label.on { background:#F3F3F0; color:#0B0B0B; border-color:#F3F3F0; }
+
+.mine-tabs { margin: 0 0 22px; }
+.mine-tabs button { flex: 1 1 auto; min-height: 44px; }
+.empty-mine { margin: 8px 0 0; color: var(--soft); max-width: 46ch; }

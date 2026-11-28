@@ -254,8 +254,7 @@ export default function App() {
           <span>Kathonejo: <a href="https://www.instagram.com/kathonejo" target="_blank" rel="noreferrer">Instagram</a> · <a href="https://x.com/kathonejo" target="_blank" rel="noreferrer">X</a> · <a href="https://farcaster.xyz/kathonejo" target="_blank" rel="noreferrer">Farcaster</a> · <a href="https://objkt.com/users/tz1RJrNjLgJfuJvWEvBgzBXdbeCnL5SKxMyj" target="_blank" rel="noreferrer">objkt</a></span>
         </p>
         <p>
-          <a href="/configuracion">{t.settings}</a> · <a href="https://github.com/luloxi/cename" target="_blank" rel="noreferrer">{t.code} ↗</a>
-          {!/cename\.lulox\.com\.ar$/.test(location.hostname) && <> · <a href="#/artista">{t.artistMode}</a></>}
+          <a href="https://github.com/luloxi/cename" target="_blank" rel="noreferrer">{t.code} ↗</a>
           {" "}· <a href="/crear">{t.createProfile}</a> · <a href="/terminos">{t.termsLink}</a> · <a href="/mis-encargos">{t.myCommissions}</a> · <a href="/tokenizacion">{t.tokenLink}</a>
         </p>
       </footer>
@@ -1239,18 +1238,29 @@ function Mine(ctx: any) {
   const [dir, setDir] = useState<API.Card[] | null>(null);
   const [items, setItems] = useState<(S.Commission & { slug?: string })[] | null>(null);
   useEffect(() => { API.directory().then(setDir).catch(() => setDir([])); document.title = `${t.myCommissions} · CENAME`; }, []);
+  const [tab, setTab] = useState<"sent" | "received">("sent");
+  const tabInit = useRef(false);
   useEffect(() => {
     let off = false;
     (async () => {
       const n = await S.getCount();
       const ids = Array.from({ length: Math.min(n, 40) }, (_, i) => n - i);
       const res = (await Promise.all(ids.map((i) => S.getCommission(i).catch(() => null)))).filter(Boolean) as S.Commission[];
-      const minec = res.filter((c) => mine.includes(c.collector));
-      const withSlug = await Promise.all(minec.map(async (c) => ({ ...c, slug: (await API.byAddress(c.artist))?.slug })));
+      const minec = res.filter((c) => mine.includes(c.collector) || mine.includes(c.artist));
+      const withSlug = await Promise.all(minec.map(async (c) => ({ ...c, slug: (await API.byAddress(c.artist))?.slug || (c.artist === KATHO.address ? KATHO_SLUG : undefined) })));
       if (!off) setItems(withSlug);
     })().catch(() => setItems([]));
     return () => { off = true; };
   }, [tick, mine.join()]);
+  const sent = (items || []).filter((c) => mine.includes(c.collector));
+  const received = (items || []).filter((c) => mine.includes(c.artist));
+  useEffect(() => {
+    if (!items || tabInit.current) return;
+    tabInit.current = true;
+    if (sent.length === 0 && received.length > 0) setTab("received");
+  }, [items, sent.length, received.length]);
+  const shown = tab === "sent" ? sent : received;
+  const ticketHref = (c: S.Commission & { slug?: string }) => `${c.slug ? `/@${c.slug}` : "/@kathonejo"}#/encargo/${c.id}`;
   const feed = (f?.profiles || []).flatMap((p) => p.works.slice(0, 2).map((w) => ({ p, w })));
   return (
     <>
@@ -1261,15 +1271,18 @@ function Mine(ctx: any) {
         <p className="claim">{t.networkText}</p>
       </section>
       <section className="block">
-        <h2 className="h">{t.yourCommissions}</h2>
+        <div className="switch mine-tabs" role="tablist" aria-label={t.myCommissions}>
+          <button type="button" role="tab" aria-selected={tab === "sent"} className={tab === "sent" ? "on" : ""} onClick={() => setTab("sent")}>{t.mineTabSent}{items ? ` · ${sent.length}` : ""}</button>
+          <button type="button" role="tab" aria-selected={tab === "received"} className={tab === "received" ? "on" : ""} onClick={() => setTab("received")}>{t.mineTabReceived}{items ? ` · ${received.length}` : ""}</button>
+        </div>
         {!signer ? <div className="enter"><p>{t.enterToSeeMine}</p><button className="btn ink" onClick={() => setEnterOpen(true)}>{t.login}</button></div>
           : items === null ? <p className="mono">{t.loading}</p>
-          : items.length === 0 ? <p>{t.noCommissionsYet}</p>
-          : <ul className="envelopes">{items.map((c) => (
-            <li key={c.id}><a href={`${c.slug ? `/@${c.slug}` : "/"}#/encargo/${c.id}`}>
+          : shown.length === 0 ? <p className="empty-mine">{tab === "sent" ? t.noCommissionsYet : t.noReceivedYet}</p>
+          : <ul className="envelopes">{shown.map((c) => (
+            <li key={c.id}><a href={ticketHref(c)}>
               <span className="mono small">N.º {pad(c.id)}</span>
               <b>{c.title}</b>
-              <span className="small">{t.to} {nameOf(c.artist) === t.aCollector && c.slug ? `@${c.slug}` : nameOf(c.artist)} · {usd(c.total)}</span>
+              <span className="small">{tab === "sent" ? <>{t.to} {nameOf(c.artist) === t.aCollector && c.slug ? `@${c.slug}` : nameOf(c.artist)}</> : <>{t.from} {nameOf(c.collector)}</>} · {usd(c.total)}</span>
               <span className="small mono">{t.msProgress(Number(c.released * 100n / (c.total || 1n)))}</span>
               <span className={`stamp s${c.status}`}>{t.stamp(nameOf(c.artist))[c.status]}</span>
             </a></li>))}</ul>}
