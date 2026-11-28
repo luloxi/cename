@@ -1,6 +1,6 @@
 # CENAME
 
-**Commission art with your payment held safely on Stellar.** A collector commissions a piece from an artist. The USDC is locked in escrow; the artist receives an advance when she accepts, the rest is released when both sides confirm delivery, and the collector can recover the locked funds if the deadline passes without delivery. On approval, a **certificate of origin** is minted on-chain to the collector, with the work hash, artist, date, amount and royalty info ready for future resales.
+**The link for visual artists, with commissions that pay themselves on Stellar.** Every artist gets a Linktree-style profile at `cename.lulox.com.ar/@handle`: networks, featured works, commission types and an optional donation button. A collector commissions a piece; the USDC is locked in escrow and released in **four milestones of 25%** (budget, sketches, JPG, finals). If the deadline passes before the finals, the collector recovers whatever was not released yet. When the finals are approved, a **certificate of origin** is minted on-chain to the collector, with the work hash, artist, date, amount and royalty info ready for future resales.
 
 Built for the **Sin Coordenadas / FLAT 2026 × Stellar** hackathon (Art track). The name plays with *mecenas* (patron): whoever commissions gets to *cenar* (dine on) art, and helps the artist eat too.
 
@@ -11,10 +11,30 @@ Built for the **Sin Coordenadas / FLAT 2026 × Stellar** hackathon (Art track). 
 
 | What | ID |
 | --- | --- |
-| CENAME escrow + certificate (Soroban) | [`CCYULRO4ML6VUOCTYGPDIGJV6FDUO2X7U5LTVDMFRSH26NTIHIUKFZBV`](https://stellar.expert/explorer/testnet/contract/CCYULRO4ML6VUOCTYGPDIGJV6FDUO2X7U5LTVDMFRSH26NTIHIUKFZBV) |
+| **CENAME v2 escrow (4 milestones) + certificate** (Soroban), used by the app since v4 | [`CBJLM7FSP54F7OLRDOSLYD3PLXDGBCAQLL374IUJQ2BRVOWJIKANFMM2`](https://stellar.expert/explorer/testnet/contract/CBJLM7FSP54F7OLRDOSLYD3PLXDGBCAQLL374IUJQ2BRVOWJIKANFMM2) |
+| CENAME v1 escrow (advance + balance), used up to v3 | [`CCYULRO4ML6VUOCTYGPDIGJV6FDUO2X7U5LTVDMFRSH26NTIHIUKFZBV`](https://stellar.expert/explorer/testnet/contract/CCYULRO4ML6VUOCTYGPDIGJV6FDUO2X7U5LTVDMFRSH26NTIHIUKFZBV) |
 | Testnet USDC (Circle) Stellar Asset Contract | [`CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`](https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA) (`USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`) |
 
-## Verified transactions (Stellar Expert, testnet)
+## Verified transactions, contract v2 (Stellar Expert, testnet)
+
+Four milestones on Kathonejo's profile (5 USDC, "Conejito digital"):
+
+| Step | Tx |
+| --- | --- |
+| `create` – 5 USDC locked | [74b4c89d…](https://stellar.expert/explorer/testnet/tx/74b4c89d42b9873c2a0a3a8c96ede39f9d8f8f6715049f71a8f04d1b205d60c6) |
+| `accept` – budget approved, 25% to the artist | [c541bffa…](https://stellar.expert/explorer/testnet/tx/c541bffac17e229258e259470f570fc0b1c7e19238ec1d78f84cd0a3c3b99aa8) |
+| `submit_sketches` | [af6ce646…](https://stellar.expert/explorer/testnet/tx/af6ce6462ac13a474e2f3eb7b8c8c93686b19404ec05b005110f47f373f1def1) |
+| `approve_sketches` – 25% | [2d817568…](https://stellar.expert/explorer/testnet/tx/2d81756836638f38d4dcb59fea9c8537519e97b5902a58e0ecf47e4c06890113) |
+| `deliver_jpg` – 25% on delivery | [7f53397d…](https://stellar.expert/explorer/testnet/tx/7f53397dbc8fb14dab8732ca10c2bcd7f183ae5ceff7c875cefc598567e896d0) |
+| `deliver_finals` | [323614c7…](https://stellar.expert/explorer/testnet/tx/323614c76750e7565be8be272e9e89f6e168c247c9a18ce094ad6dc036c4151e) |
+| `approve` – last 25% + certificate minted | [d4e4ca81…](https://stellar.expert/explorer/testnet/tx/d4e4ca8107ffd8de0df69da17965998381630b3b3cd34edfec8072e99ebd6081) |
+| `set_registry` | [0fc88494…](https://stellar.expert/explorer/testnet/tx/0fc88494bffd25d3394d4c6a5d7f4d6648e448bb857df9f8911011e066926350) |
+
+Partial refund (Katho, "Boceto mágico", 2 USDC, `?demo=1` 2-minute deadline): `create` [342839d5…](https://stellar.expert/explorer/testnet/tx/342839d5909e6ce6c220c2e31b62ca9d75b706e0ad2d1cdc77d1e169f95c5c15) · `accept` [2eef5f65…](https://stellar.expert/explorer/testnet/tx/2eef5f654a05c546dd3aa05497c7070a76da1f72238636d9ad01a64a899a89bd) · `submit_sketches` [292a7324…](https://stellar.expert/explorer/testnet/tx/292a732414f1ddd6dafd1d0a8f6b06cf9588a614dc6acf46cc17d7678b515d48) · `approve_sketches` [9f17143b…](https://stellar.expert/explorer/testnet/tx/9f17143ba530314dc31a33dcdc69d2a0421bdf702d5089c7a16e1aa4c5fb21c7) · `refund` after the deadline, 1 USDC (50%) back to the collector [5335b54c…](https://stellar.expert/explorer/testnet/tx/5335b54cc665808679efca56815faace48231861877a3f1b88dc81579af7dd9d).
+
+A brand-new artist (created through `/crear` with a test wallet) received and collected a full commission: `create` [7fec63e8…](https://stellar.expert/explorer/testnet/tx/7fec63e8add1a71cebea5dc3523d8d800578839ec6aa2f9dc5a71242eae42f05) … `approve` [e03d4bc9…](https://stellar.expert/explorer/testnet/tx/e03d4bc91f875af9b11983af6d19d989c52183199d2e0f4dfc1a4b673acde10f).
+
+## Verified transactions, contract v1 (up to v3)
 
 Happy path (commission #1, 10 USDC, 3 USDC advance, 10% royalties):
 
@@ -37,48 +57,41 @@ Refund path (commission #2, 2 USDC, 20-second deadline):
 
 ## How it works
 
-```
-Collector ──create(total, advance, deadline, royalty)──▶ CENAME contract ◀── USDC (SAC)
-                                                         │  escrow: total locked
-Artist    ──accept──────────────────────────────────────▶│  advance → artist
-Artist    ──deliver(work_url, work_hash)────────────────▶│
-Collector ──approve─────────────────────────────────────▶│  rest → artist, mint certificate → collector
-Collector ──refund (only after deadline, if not delivered)▶│  locked rest → collector
-Artist    ──set_registry(cert, "DNDA EX-…")─────────────▶│  official registry linked to certificate
-```
+| Milestone | Who signs | Function | Released |
+| --- | --- | --- | --- |
+| 0. Commission | collector | `create(collector, artist, token, title, brief, total, deadline_secs, royalty_bps)` | 100% locked in the contract |
+| 1. Budget approved | artist | `accept(id)` | 25% → artist |
+| 2. Sketches | artist, then collector | `submit_sketches(id, url, hash)` → `approve_sketches(id)` | 25% → artist |
+| 3. JPG | artist | `deliver_jpg(id, url, hash)` | 25% → artist, on delivery |
+| 4. Finals | artist, then collector | `deliver_finals(id, url, hash)` → `approve(id) -> cert_id` | last 25% (+ rounding) → artist, certificate → collector |
+| Deadline passed | collector | `refund(id)` | whatever was not released → collector (status ≤ JPG only; once finals are delivered the artist is protected) |
 
-**Mutual acceptance:** the collector agrees to the terms by signing `create` (and locking the funds); the artist agrees by signing `accept`. Delivery is confirmed by the artist (`deliver`) and accepted by the collector (`approve`). Every step requires the right party's signature (`require_auth`).
-
-### Contract: `contracts/cename` (Soroban, Rust, soroban-sdk 30)
-
-| Function | Who signs | Effect |
-| --- | --- | --- |
-| `create(collector, artist, token, title, brief, total, advance, deadline_secs, royalty_bps) -> id` | collector | Transfers `total` into the contract. |
-| `accept(id)` | artist | Pays the `advance` to the artist. Fails after deadline. |
-| `deliver(id, work_url, work_hash)` | artist | Records the delivered work. Fails after deadline. |
-| `approve(id) -> cert_id` | collector | Pays the remaining balance and mints the certificate. |
-| `refund(id) -> amount` | collector | After the deadline, if not delivered, returns what is still locked. |
-| `set_registry(cert_id, registry)` | artist | Links an official registry reference (e.g. Argentina's DNDA file number; any jurisdiction). |
-| `transfer(from, to, cert_id)` | owner | Moves certificate ownership (resale). |
-| `get`, `count`, `certificate`, `cert_count`, `owner_of`, `name`, `symbol` | – | Reads. |
-| `royalty_info(cert_id, sale_price) -> (artist, amount)` | – | ERC-2981-style royalty info, so future marketplaces can honor it. |
+Status codes: 0 created · 1 budget ok · 2 sketches sent · 3 sketches ok · 4 JPG · 5 finals sent · 6 completed · 7 refunded. The artist can resend sketches or finals while they wait for approval. Other functions: `set_registry(cert_id, registry)` (artist links an official registry such as Argentina's DNDA), `transfer(from, to, cert_id)`, reads `get`, `count`, `certificate`, `cert_count`, `owner_of`, `royalty_info` (ERC-2981 style), `name`, `symbol`. Every step requires the right party's signature (`require_auth`). Unit tests: `four_milestones`, `partial_refund_after_deadline`, `no_refund_once_finals_delivered`.
 
 The certificate is an NFT-style record held by the contract (`owner_of`, `transfer`, `name`, `symbol`) with: commission id, collector, artist, title, work URL, work SHA-256 hash, amount, token, royalty basis points, issue timestamp and official registry reference.
 
-### Artist profile: a better Linktree for visual artists
+### Artist profiles: a better Linktree for visual artists (v4)
 
-The profile is the center of the app: one link that gathers the artist's portfolio (highlighted: [kathonejo.com](https://kathonejo.com)) and social networks, then her featured works, then commissions with escrowed payment and an on-chain certificate of origin, ready to register and ship. An optional **donation** button sends testnet USDC straight to the artist with a classic Stellar payment (suggested amount + free amount); the artist turns it on or off and sets the suggested amount in artist mode.
+Any artist creates a profile at **`/crear`** in three light, letter-style steps: who you are (name, `@handle`, line, place, photo), your places and works (portfolio, networks, featured works uploaded to R2 or pasted as URLs) and your commissions (types with price, delivery days and royalties, plus an optional donation with a suggested amount). The profile lives at `cename.lulox.com.ar/@handle`; commissions pay out to the wallet that created it.
 
-The app opens on the profile of the artist **Kathonejo** (Katherine Sánchez Carrasco): photo, bio, social links, a gallery of 12 previous works and the commission types she offers. The artist sets each type's **price, advance %, delivery time and royalty %**; the collector only picks a type and writes what they imagine in a letter, then signs. Those values are passed straight to `create`, so the contract did not change.
+**Login:** Freighter (or the demo test wallet) signs a server challenge (`GET /api/auth/challenge` → SEP-53-style signature `"Stellar Signed Message:\n" + message` → `POST /api/auth/wallet`); the Worker verifies it and sets an HttpOnly session cookie. Only the profile's wallet (or its linked Google email, see below) can edit it.
 
-| Type | Price (testnet USDC) | Advance | Delivery | Royalties |
-| --- | --- | --- | --- | --- |
-| Boceto mágico (ink) | 2 | 50% | 5 days | 5% |
-| Conejito digital (digital illustration) | 5 | 30% | 10 days | 10% |
-| Retrato en conejo (watercolor) | 8 | 40% | 14 days | 10% |
-| Pintura en lienzo (acrylic, mixed media) | 15 | 50% | 30 days | 15% |
+**Storage:** profiles are stored in Workers KV (`profile:<slug>`, `addr:<G…>`), images in R2 (`cename-media`). A D1 database was planned, but the Cloudflare account is at the free-plan limit of 10 D1 databases; KV covers this access pattern (read by handle, one profile per wallet).
 
-**Hidden demo mode:** open the app with `?demo=1` (e.g. `https://cename.lulox.com.ar/?demo=1`) and every new commission gets a **2-minute deadline**, so the refund can be shown live in a video or pitch. It is not linked anywhere in the UI; without it, deadlines use the artist's days. Defaults live in `src/artist.ts`. **Artist mode** (`/#/artista`) edits them (delivery in days, donation toggle and suggested amount): in the demo, changes are saved in the browser; to publish for everyone, the profile owner signs a SEP-53-style message (`"Stellar Signed Message:\n" + message`) and the Worker verifies it before writing to Workers KV (`PUT /api/artist/katho`). `scripts/sign-profile.mjs` does the same from the command line.
+**Google sign-in for Katho (not active yet):** the code is in place (Google Identity Services button + server-side ID-token check of `aud`, `email_verified` and `email`) and turns on when the Worker var `GOOGLE_CLIENT_ID` is set. Missing human step: in Google Cloud Console, add `https://cename.lulox.com.ar` (and the staging origin) to **Authorized JavaScript origins** of an OAuth web client, then set `GOOGLE_CLIENT_ID` and redeploy. A Google session can only edit the CENAME profile whose `googleEmail` matches; it grants nothing else.
+
+The root opens on **Kathonejo** (Katherine Sánchez Carrasco), also at `/@kathonejo`:
+
+| Type | Price (testnet USDC) | Delivery | Royalties |
+| --- | --- | --- | --- |
+| Boceto mágico (ink) | 2 | 5 days | 5% |
+| Conejito digital (digital illustration) | 5 | 10 days | 10% |
+| Retrato en conejo (watercolor) | 8 | 14 days | 10% |
+| Pintura en lienzo (acrylic, mixed media) | 15 | 30 days | 15% |
+
+All types are paid in 4 parts of 25%. **Hidden demo mode:** `?demo=1` gives every new commission a **2-minute deadline**, so the (partial) refund can be shown live. **Artist mode** (`#/artista`): the owner edits everything and saves to KV; anyone else can try changes saved only in their browser.
+
+**Theme and language:** a header copied from lulox.com.ar (language flags ES/EN, theme swatches, avatar menu). Dark theme is carbon paper: the background goes dark, while the yellow, pink and sky-blue blocks keep their pastel tones with dark ink on them (AA contrast). The choice is remembered and the default follows `prefers-color-scheme`.
 
 Artwork and photo come from Kathonejo's public pages ([linktr.ee/kathonejo](https://linktr.ee/kathonejo) and [kathonejo-obras.vercel.app](https://kathonejo-obras.vercel.app)) and are served from `public/katho/`. They belong to the artist and are used with her participation in the team.
 
@@ -86,18 +99,18 @@ Visual language follows the pitch deck: Special Elite / Courier Prime / IBM Plex
 
 ### Frontend: `src/` (Vite + React + `@stellar/stellar-sdk` + Freighter)
 
-- Spanish UI, mobile first.
+- Spanish and English UI (artist-entered text stays as written), light and dark themes, mobile first.
 - Two ways to try it: **Freighter** (switch it to Testnet), or **demo accounts**: the app creates a collector and an artist keypair in the browser, funds them with Friendbot, adds the USDC trustline and requests 20 testnet USDC from the faucet. A toggle lets one person play both roles.
 - The artist can pick the work file; its SHA-256 is computed locally and stored on-chain as the work hash.
 - Every step links to its transaction on Stellar Expert.
 
 ### Worker: `worker/index.ts` (Cloudflare Workers)
 
-Serves the static app, `GET/PUT /api/artist/:slug` (signed artist settings in KV) and `POST /api/faucet`, a **testnet-only** USDC faucet that sends 20 testnet USDC to an account that already trusts USDC (the faucet account bought testnet USDC with Friendbot XLM on the testnet DEX). The faucet key is a Cloudflare secret (`FAUCET_SECRET`), never in the repo.
+Serves the static app and the API: auth (`/api/auth/*`, `/api/me`), profiles (`GET /api/profiles/:slug`, `POST /api/profiles`, `PUT /api/profiles/:slug`, `GET /api/profiles/check/:slug`, `GET /api/profiles/by-address/:G`), image upload to R2 (`POST /api/upload`, images up to 3 MB, served from `/media/*`) and `POST /api/faucet`, a **testnet-only** USDC faucet that sends 20 testnet USDC to an account that already trusts USDC. The faucet key is a Cloudflare secret (`FAUCET_SECRET`), never in the repo. A `staging` environment (`wrangler deploy --env staging`, `cename-staging.*.workers.dev`) is used to test every change before it goes live.
 
 ## Why a custom Soroban escrow instead of Trustless Work
 
-We evaluated [Trustless Work](https://docs.trustlesswork.com). Its API requires an API key that can only be generated by signing in to their BackOffice dApp with a wallet and completing a profile, a manual step we could not automate in the hackathon window. More importantly, CENAME needs the escrow and the certificate of origin to be **one atomic step**: the final release and the certificate mint happen in the same `approve` call, and the certificate carries the royalty info. A small purpose-built contract (≈300 lines, unit-tested) keeps that guarantee and keeps the demo independent from a third-party API. Trustless Work remains a good fit for a later version with multi-milestone commissions and dispute resolution.
+We evaluated [Trustless Work](https://docs.trustlesswork.com). Its API requires an API key that can only be generated by signing in to their BackOffice dApp with a wallet and completing a profile, a manual step we could not automate in the hackathon window. More importantly, CENAME needs the escrow and the certificate of origin to be **one atomic step**: the final release and the certificate mint happen in the same `approve` call, and the certificate carries the royalty info. A small purpose-built contract (≈300 lines, unit-tested) keeps that guarantee and keeps the demo independent from a third-party API. The four milestones are now built in; Trustless Work remains a good fit for a later version with dispute resolution.
 
 ## Setup
 
@@ -107,7 +120,7 @@ Requirements: Rust with the `wasm32v1-none` target, [Stellar CLI](https://develo
 pnpm install
 
 # Contract
-cargo test                       # unit tests (happy path + refund)
+cargo test                       # unit tests (4 milestones, partial refund, finals protect the artist)
 stellar contract build
 stellar keys generate me --network testnet --fund
 stellar contract deploy --wasm target/wasm32v1-none/release/cename.wasm --source me --network testnet
@@ -125,13 +138,16 @@ pnpm exec wrangler secret put FAUCET_SECRET && pnpm run deploy
 End-to-end UI test (Playwright, real testnet transactions):
 
 ```bash
-BASE=http://localhost:8787 W=390 node scripts/e2e.mjs            # full happy path
-BASE=http://localhost:8787 W=1280 REFUND=1 node scripts/e2e.mjs  # refund, uses ?demo=1 (2-minute deadline)
+BASE=http://localhost:8787 W=390 node scripts/e2e.mjs            # Katho: donation + 4 milestones + certificate
+BASE=http://localhost:8787 W=1280 REFUND=1 node scripts/e2e.mjs  # partial refund, uses ?demo=1 (2-minute deadline)
+BASE=http://localhost:8787 W=390 THEME=light LANG_=es node scripts/e2e-v4.mjs  # new artist: create profile, get commissioned, get paid
+BASE=http://localhost:8787 SLUG=<handle> node scripts/shots-v4.mjs              # deck screenshots, light/dark × es/en
 ```
 
 ## Out of scope for the MVP / coming soon
 
 - **Coming soon:** email newsletters from the artist to her collectors and followers.
+- **Roadmap:** Google sign-in for artists (needs the OAuth origin step above), custom profile colors, dispute resolution for milestones.
 - Card on-ramp, marketplace, international shipping, ratings/messaging, full tokenization. The certificate and royalty info are designed so those can be added later.
 
 ## License

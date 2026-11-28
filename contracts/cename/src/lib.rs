@@ -1,12 +1,15 @@
 #![no_std]
 //! CENAME: art commission escrow + certificate of origin on Stellar (Soroban).
 //!
-//! Flow: collector `create`s a commission and locks the full USDC amount in this contract.
-//! The artist `accept`s (mutual agreement) and receives the advance. The artist `deliver`s
-//! the work (link + hash). The collector `approve`s: the remaining balance goes to the artist
-//! and a non-transferable-by-default certificate of origin is minted to the collector, with
-//! royalty info (ERC-2981 style) ready for future resales. If the deadline passes without
-//! delivery, the collector can `refund` whatever is still locked.
+//! v2 — four milestones of 25%:
+//! 1. The collector `create`s the commission and locks 100% in this contract. When the artist
+//!    `accept`s, the budget is approved and 25% is released.
+//! 2. The artist `submit_sketches` (link + hash); the collector `approve_sketches`: 25%.
+//! 3. The artist `deliver_jpg` (link + hash): 25% is released on delivery.
+//! 4. The artist `deliver_finals`; the collector `approve`s: the last 25% is released and a
+//!    certificate of origin is minted to the collector, with ERC-2981 style royalty info.
+//! If the deadline passes before the finals are delivered, the collector can `refund`
+//! whatever has not been released yet (a partial refund once milestones were paid).
 
 use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, panic_with_error, symbol_short, token,
@@ -31,10 +34,13 @@ pub enum Error {
 #[repr(u32)]
 pub enum Status {
     Created = 0,
-    Accepted = 1,
-    Delivered = 2,
-    Completed = 3,
-    Refunded = 4,
+    Budget = 1,
+    Sketches = 2,
+    SketchesOk = 3,
+    Jpg = 4,
+    Finals = 5,
+    Completed = 6,
+    Refunded = 7,
 }
 
 #[contracttype]
@@ -47,13 +53,16 @@ pub struct Commission {
     pub title: String,
     pub brief: String,
     pub total: i128,
-    pub advance: i128,
     pub released: i128,
     pub refunded: i128,
     pub royalty_bps: u32,
     pub created_at: u64,
     pub deadline: u64,
     pub status: Status,
+    pub sketch_url: String,
+    pub sketch_hash: String,
+    pub jpg_url: String,
+    pub jpg_hash: String,
     pub work_url: String,
     pub work_hash: String,
     pub cert_id: u32,
@@ -127,6 +136,23 @@ fn bump_instance(env: &Env) {
     env.storage().instance().extend_ttl(TTL_MIN, TTL_MAX);
 }
 
+fn quarter(c: &Commission) -> i128 {
+    c.total / 4
+}
+
+fn pay(env: &Env, c: &mut Commission, amount: i128) {
+    if amount > 0 {
+        token::Client::new(env, &c.token).transfer(&env.current_contract_address(), &c.artist, &amount);
+    }
+    c.released += amount;
+}
+
+fn before_deadline(env: &Env, c: &Commission) {
+    if env.ledger().timestamp() > c.deadline {
+        panic_with_error!(env, Error::DeadlinePassed);
+    }
+}
+
 #[contract]
 pub struct Cename;
 
@@ -141,26 +167,22 @@ impl Cename {
         title: String,
         brief: String,
         total: i128,
-        advance: i128,
         deadline_secs: u64,
         royalty_bps: u32,
     ) -> u32 {
         collector.require_auth();
-        if total <= 0 || advance < 0 || advance > total {
+        if total <= 0 {
             panic_with_error!(&env, Error::BadAmount);
         }
         if royalty_bps > 5_000 {
             panic_with_error!(&env, Error::BadRoyalty);
         }
-        token::Client::new(&env, &token).transfer(
-            &collector,
-            &env.current_contract_address(),
-            &total,
-        );
+        token::Client::new(&env, &token).transfer(&collector, &env.current_contract_address(), &total);
         let id: u32 = env.storage().instance().get(&Key::Count).unwrap_or(0) + 1;
         env.storage().instance().set(&Key::Count, &id);
         bump_instance(&env);
         let now = env.ledger().timestamp();
+        let empty = String::from_str(&env, "");
         let c = Commission {
             id,
             collector: collector.clone(),
@@ -169,81 +191,111 @@ impl Cename {
             title,
             brief,
             total,
-            advance,
             released: 0,
             refunded: 0,
             royalty_bps,
             created_at: now,
             deadline: now + deadline_secs,
             status: Status::Created,
-            work_url: String::from_str(&env, ""),
-            work_hash: String::from_str(&env, ""),
+            sketch_url: empty.clone(),
+            sketch_hash: empty.clone(),
+            jpg_url: empty.clone(),
+            jpg_hash: empty.clone(),
+            work_url: empty.clone(),
+            work_hash: empty,
             cert_id: 0,
         };
         save(&env, &c);
-        env.events()
-            .publish((symbol_short!("created"), id), (collector, artist, total));
+        env.events().publish((symbol_short!("created"), id), (collector, artist, total));
         id
     }
 
-    /// Artist accepts the commission terms; the advance is released to the artist.
+    /// Milestone 1: the artist accepts the budget and receives 25%.
     pub fn accept(env: Env, id: u32) {
         let mut c = load(&env, id);
         c.artist.require_auth();
         if c.status != Status::Created {
             panic_with_error!(&env, Error::BadStatus);
         }
-        if env.ledger().timestamp() > c.deadline {
-            panic_with_error!(&env, Error::DeadlinePassed);
-        }
-        if c.advance > 0 {
-            token::Client::new(&env, &c.token).transfer(
-                &env.current_contract_address(),
-                &c.artist,
-                &c.advance,
-            );
-        }
-        c.released = c.advance;
-        c.status = Status::Accepted;
+        before_deadline(&env, &c);
+        let q = quarter(&c);
+        pay(&env, &mut c, q);
+        c.status = Status::Budget;
         save(&env, &c);
-        env.events()
-            .publish((symbol_short!("accepted"), id), c.advance);
+        env.events().publish((symbol_short!("accepted"), id), q);
     }
 
-    /// Artist marks the work as delivered (link + content hash).
-    pub fn deliver(env: Env, id: u32, work_url: String, work_hash: String) {
+    /// The artist uploads the sketches (can resubmit while they wait for approval).
+    pub fn submit_sketches(env: Env, id: u32, url: String, hash: String) {
         let mut c = load(&env, id);
         c.artist.require_auth();
-        if c.status != Status::Accepted {
+        if c.status != Status::Budget && c.status != Status::Sketches {
             panic_with_error!(&env, Error::BadStatus);
         }
-        if env.ledger().timestamp() > c.deadline {
-            panic_with_error!(&env, Error::DeadlinePassed);
-        }
-        c.work_url = work_url;
-        c.work_hash = work_hash;
-        c.status = Status::Delivered;
+        before_deadline(&env, &c);
+        c.sketch_url = url;
+        c.sketch_hash = hash;
+        c.status = Status::Sketches;
         save(&env, &c);
-        env.events().publish((symbol_short!("delivered"), id), ());
+        env.events().publish((symbol_short!("sketches"), id), ());
     }
 
-    /// Collector approves the delivery: remaining balance goes to the artist and the
+    /// Milestone 2: the collector approves the sketches; 25% goes to the artist.
+    pub fn approve_sketches(env: Env, id: u32) {
+        let mut c = load(&env, id);
+        c.collector.require_auth();
+        if c.status != Status::Sketches {
+            panic_with_error!(&env, Error::BadStatus);
+        }
+        let q = quarter(&c);
+        pay(&env, &mut c, q);
+        c.status = Status::SketchesOk;
+        save(&env, &c);
+        env.events().publish((symbol_short!("sk_ok"), id), q);
+    }
+
+    /// Milestone 3: the artist delivers the JPG (link + hash); 25% is released on delivery.
+    pub fn deliver_jpg(env: Env, id: u32, url: String, hash: String) {
+        let mut c = load(&env, id);
+        c.artist.require_auth();
+        if c.status != Status::SketchesOk {
+            panic_with_error!(&env, Error::BadStatus);
+        }
+        before_deadline(&env, &c);
+        let q = quarter(&c);
+        pay(&env, &mut c, q);
+        c.jpg_url = url;
+        c.jpg_hash = hash;
+        c.status = Status::Jpg;
+        save(&env, &c);
+        env.events().publish((symbol_short!("jpg"), id), q);
+    }
+
+    /// The artist delivers the final files (can resubmit while they wait for approval).
+    pub fn deliver_finals(env: Env, id: u32, url: String, hash: String) {
+        let mut c = load(&env, id);
+        c.artist.require_auth();
+        if c.status != Status::Jpg && c.status != Status::Finals {
+            panic_with_error!(&env, Error::BadStatus);
+        }
+        before_deadline(&env, &c);
+        c.work_url = url;
+        c.work_hash = hash;
+        c.status = Status::Finals;
+        save(&env, &c);
+        env.events().publish((symbol_short!("finals"), id), ());
+    }
+
+    /// Milestone 4: the collector approves the finals: the last 25% goes to the artist and the
     /// certificate of origin is minted to the collector. Returns the certificate id.
     pub fn approve(env: Env, id: u32) -> u32 {
         let mut c = load(&env, id);
         c.collector.require_auth();
-        if c.status != Status::Delivered {
+        if c.status != Status::Finals {
             panic_with_error!(&env, Error::BadStatus);
         }
         let rest = c.total - c.released;
-        if rest > 0 {
-            token::Client::new(&env, &c.token).transfer(
-                &env.current_contract_address(),
-                &c.artist,
-                &rest,
-            );
-        }
-        c.released = c.total;
+        pay(&env, &mut c, rest);
         let cert_id: u32 = env.storage().instance().get(&Key::CertCount).unwrap_or(0) + 1;
         env.storage().instance().set(&Key::CertCount, &cert_id);
         bump_instance(&env);
@@ -266,18 +318,17 @@ impl Cename {
         c.cert_id = cert_id;
         c.status = Status::Completed;
         save(&env, &c);
-        env.events()
-            .publish((symbol_short!("approved"), id), (rest, cert_id));
-        env.events()
-            .publish((symbol_short!("mint"), cert_id), c.collector);
+        env.events().publish((symbol_short!("approved"), id), (rest, cert_id));
+        env.events().publish((symbol_short!("mint"), cert_id), c.collector);
         cert_id
     }
 
-    /// Collector recovers the locked funds after the deadline if the work was not delivered.
+    /// After the deadline, if the finals were not delivered, the collector recovers whatever
+    /// has not been released yet (a partial refund once some milestones were paid).
     pub fn refund(env: Env, id: u32) -> i128 {
         let mut c = load(&env, id);
         c.collector.require_auth();
-        if c.status != Status::Created && c.status != Status::Accepted {
+        if (c.status as u32) > (Status::Jpg as u32) {
             panic_with_error!(&env, Error::BadStatus);
         }
         if env.ledger().timestamp() <= c.deadline {
@@ -285,17 +336,12 @@ impl Cename {
         }
         let amount = c.total - c.released;
         if amount > 0 {
-            token::Client::new(&env, &c.token).transfer(
-                &env.current_contract_address(),
-                &c.collector,
-                &amount,
-            );
+            token::Client::new(&env, &c.token).transfer(&env.current_contract_address(), &c.collector, &amount);
         }
         c.refunded = amount;
         c.status = Status::Refunded;
         save(&env, &c);
-        env.events()
-            .publish((symbol_short!("refunded"), id), amount);
+        env.events().publish((symbol_short!("refunded"), id), amount);
         amount
     }
 

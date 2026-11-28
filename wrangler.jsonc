@@ -4,8 +4,21 @@
   "account_id": "124b4210ff80c15610ed109083a5cf95",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
-  "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*", "/media/*", "/@*", "/%40*"] },
   "routes": [{ "pattern": "cename.lulox.com.ar", "custom_domain": true }],
   "kv_namespaces": [{ "binding": "KV", "id": "71aca4f7e2c84d72841fd00ed94e3f9b" }],
-  "observability": { "enabled": true }
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "cename-media" }],
+  // Google sign-in stays off until GOOGLE_CLIENT_ID is set (see README: needs the origin added in Google Cloud Console).
+  "vars": {},
+  "observability": { "enabled": true },
+  "env": {
+    "staging": {
+      "name": "cename-staging",
+      "workers_dev": true,
+      "routes": [],
+      "kv_namespaces": [{ "binding": "KV", "id": "71aca4f7e2c84d72841fd00ed94e3f9b" }],
+      "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "cename-media" }],
+      "vars": {}
+    }
+  }
 }

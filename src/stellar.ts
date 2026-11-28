@@ -4,6 +4,7 @@ import {
 } from "@stellar/stellar-sdk";
 import * as freighter from "@stellar/freighter-api";
 import { Buffer } from "buffer";
+import { err } from "./i18n";
 import { CONTRACT_ID, HORIZON_URL, NETWORK_PASSPHRASE, RPC_URL, USDC_ISSUER, USDC_SAC } from "./config";
 
 export const server = new rpc.Server(RPC_URL);
@@ -27,11 +28,11 @@ export function localSigner(secret: string): Signer {
 
 export async function freighterSigner(): Promise<Signer> {
   const c = await freighter.isConnected();
-  if (!c.isConnected) throw new Error("No encontramos Freighter. Instalalo desde freighter.app o usá las cuentas de prueba.");
+  if (!c.isConnected) throw new Error(err("noFreighter"));
   const a = await freighter.requestAccess();
   if (a.error) throw new Error(String(a.error));
   const net = await freighter.getNetworkDetails();
-  if (net.networkPassphrase && net.networkPassphrase !== NETWORK_PASSPHRASE) throw new Error("Cambiá Freighter a Testnet para seguir.");
+  if (net.networkPassphrase && net.networkPassphrase !== NETWORK_PASSPHRASE) throw new Error(err("wrongNet"));
   return {
     address: a.address, kind: "freighter",
     sign: async (x) => {
@@ -69,8 +70,8 @@ async function read(method: string, ...args: xdr.ScVal[]): Promise<any> {
 
 export type Commission = {
   id: number; collector: string; artist: string; token: string; title: string; brief: string;
-  total: bigint; advance: bigint; released: bigint; refunded: bigint; royalty_bps: number;
-  created_at: bigint; deadline: bigint; status: number; work_url: string; work_hash: string; cert_id: number;
+  total: bigint; released: bigint; refunded: bigint; royalty_bps: number;
+  created_at: bigint; deadline: bigint; status: number; sketch_url: string; sketch_hash: string; jpg_url: string; jpg_hash: string; work_url: string; work_hash: string; cert_id: number;
 };
 export type Certificate = {
   id: number; commission_id: number; owner: string; collector: string; artist: string; title: string;
@@ -99,20 +100,24 @@ export async function invoke(signer: Signer, method: string, ...args: xdr.ScVal[
   catch (e: any) { throw new Error(friendly(String(e?.message ?? e))); }
   const signed = TransactionBuilder.fromXDR(await signer.sign(prepared.toXDR()), NETWORK_PASSPHRASE);
   const sent = await server.sendTransaction(signed);
-  if (sent.status === "ERROR") throw new Error("La red rechazó la operación. Probá de nuevo.");
+  if (sent.status === "ERROR") throw new Error(err("rejected"));
   for (let i = 0; i < 40; i++) {
     await new Promise((r) => setTimeout(r, 1500));
     const r = await server.getTransaction(sent.hash);
     if (r.status === "SUCCESS") return { hash: sent.hash, value: r.returnValue ? scValToNative(r.returnValue) : null };
-    if (r.status === "FAILED") throw new Error("La operación falló en la red.");
+    if (r.status === "FAILED") throw new Error(err("failed"));
   }
-  throw new Error("La red tarda en responder. Revisá el estado en unos segundos.");
+  throw new Error(err("slow"));
 }
 
-export const createCommission = (s: Signer, p: { artist: string; title: string; brief: string; total: bigint; advance: bigint; deadlineSecs: number; royaltyBps: number }) =>
-  invoke(s, "create", addr(s.address), addr(p.artist), addr(USDC_SAC), str(p.title), str(p.brief), i128(p.total), i128(p.advance), u64(p.deadlineSecs), u32(p.royaltyBps));
+// Status (contract v2): 0 created · 1 budget ok (25%) · 2 sketches sent · 3 sketches ok (50%) · 4 JPG (75%) · 5 finals sent · 6 completed (100% + cert) · 7 refunded
+export const createCommission = (s: Signer, p: { artist: string; title: string; brief: string; total: bigint; deadlineSecs: number; royaltyBps: number }) =>
+  invoke(s, "create", addr(s.address), addr(p.artist), addr(USDC_SAC), str(p.title), str(p.brief), i128(p.total), u64(p.deadlineSecs), u32(p.royaltyBps));
 export const accept = (s: Signer, id: number) => invoke(s, "accept", u32(id));
-export const deliver = (s: Signer, id: number, url: string, hash: string) => invoke(s, "deliver", u32(id), str(url), str(hash));
+export const submitSketches = (s: Signer, id: number, url: string, hash: string) => invoke(s, "submit_sketches", u32(id), str(url), str(hash));
+export const approveSketches = (s: Signer, id: number) => invoke(s, "approve_sketches", u32(id));
+export const deliverJpg = (s: Signer, id: number, url: string, hash: string) => invoke(s, "deliver_jpg", u32(id), str(url), str(hash));
+export const deliverFinals = (s: Signer, id: number, url: string, hash: string) => invoke(s, "deliver_finals", u32(id), str(url), str(hash));
 export const approve = (s: Signer, id: number) => invoke(s, "approve", u32(id));
 export const refund = (s: Signer, id: number) => invoke(s, "refund", u32(id));
 export const setRegistry = (s: Signer, certId: number, reg: string) => invoke(s, "set_registry", u32(certId), str(reg));
@@ -120,7 +125,7 @@ export const setRegistry = (s: Signer, certId: number, reg: string) => invoke(s,
 // ---------- account setup (testnet) ----------
 export async function fundWithFriendbot(a: string) {
   const r = await fetch(`https://friendbot.stellar.org/?addr=${a}`);
-  if (!r.ok && r.status !== 400) throw new Error("Friendbot no respondió. Probá de nuevo.");
+  if (!r.ok && r.status !== 400) throw new Error(err("friendbot"));
 }
 
 export async function ensureTrustline(s: Signer) {
@@ -136,7 +141,7 @@ export async function ensureTrustline(s: Signer) {
 export async function requestUsdc(a: string): Promise<string> {
   const r = await fetch("/api/faucet", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: a }) });
   const j: any = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || "No pudimos enviarte USDC de prueba.");
+  if (!r.ok) throw new Error(err(j.error === "enough" ? "faucet" : "faucet"));
   return j.hash;
 }
 
@@ -146,21 +151,12 @@ export async function sha256(data: ArrayBuffer | string): Promise<string> {
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const ERRORS: Record<string, string> = {
-  "#1": "No encontramos ese encargo.",
-  "#2": "Ese paso no corresponde al estado actual del encargo.",
-  "#3": "Revisá los montos: el anticipo no puede superar el total.",
-  "#4": "Todavía no venció el plazo.",
-  "#5": "El plazo ya venció.",
-  "#6": "Las regalías no pueden superar el 50%.",
-  "#7": "Ese certificado no es tuyo.",
-};
 function friendly(msg: string): string {
   const m = msg.match(/Error\(Contract, (#\d+)\)/);
-  if (m && ERRORS[m[1]]) return ERRORS[m[1]];
-  if (/balance|underfunded|insufficient/i.test(msg)) return "No te alcanza el saldo de USDC de prueba.";
-  if (/trustline|non-existent/i.test(msg)) return "Tu cuenta todavía no acepta USDC. Tocá «Preparar cuenta».";
-  return "Algo salió mal en la red. Probá de nuevo.";
+  if (m) return err(m[1]);
+  if (/balance|underfunded|insufficient/i.test(msg)) return err("balance");
+  if (/trustline|non-existent/i.test(msg)) return err("trust");
+  return err("generic");
 }
 
 // Direct USDC payment (donation) to the artist, signed by the visitor.
@@ -173,8 +169,8 @@ export async function donate(s: Signer, to: string, amount: number): Promise<str
   try { const r = await horizon.submitTransaction(signed as any); return r.hash; }
   catch (e: any) {
     const codes = JSON.stringify(e?.response?.data?.extras?.result_codes || "");
-    if (/underfunded/.test(codes)) throw new Error("No te alcanza el saldo de USDC de prueba.");
-    if (/no_trust|no_destination/.test(codes)) throw new Error("La cuenta de la artista todavía no puede recibir USDC.");
-    throw new Error("No pudimos enviar la donación. Probá de nuevo.");
+    if (/underfunded/.test(codes)) throw new Error(err("balance"));
+    if (/no_trust|no_destination/.test(codes)) throw new Error(err("artistNoUsdc"));
+    throw new Error(err("donationFail"));
   }
 }

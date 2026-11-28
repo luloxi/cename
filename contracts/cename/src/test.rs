@@ -18,19 +18,27 @@ fn setup() -> (Env, CenameClient<'static>, Address, Address, Address) {
 }
 
 #[test]
-fn happy_path() {
+fn four_milestones() {
     let (env, c, token, collector, artist) = setup();
     let t = TokenClient::new(&env, &token);
     let s = |x: &str| String::from_str(&env, x);
-    let id = c.create(&collector, &artist, &token, &s("Retrato"), &s("oleo"), &100, &30, &600, &1000);
-    assert_eq!(t.balance(&c.address), 100);
+    let id = c.create(&collector, &artist, &token, &s("Retrato"), &s("oleo"), &101, &600, &1000);
+    assert_eq!(t.balance(&c.address), 101);
     c.accept(&id);
-    assert_eq!(t.balance(&artist), 30);
-    c.deliver(&id, &s("https://x"), &s("abc"));
+    assert_eq!(t.balance(&artist), 25);
+    assert!(c.try_approve_sketches(&id).is_err());
+    c.submit_sketches(&id, &s("https://sk"), &s("h1"));
+    c.approve_sketches(&id);
+    assert_eq!(t.balance(&artist), 50);
+    c.deliver_jpg(&id, &s("https://jpg"), &s("h2"));
+    assert_eq!(t.balance(&artist), 75);
+    assert!(c.try_approve(&id).is_err());
+    c.deliver_finals(&id, &s("https://final"), &s("h3"));
     let cert = c.approve(&id);
-    assert_eq!(t.balance(&artist), 100);
+    assert_eq!(t.balance(&artist), 101); // the last milestone carries the rounding remainder
     assert_eq!(t.balance(&c.address), 0);
     assert_eq!(c.owner_of(&cert), collector);
+    assert_eq!(c.certificate(&cert).work_url, s("https://final"));
     assert_eq!(c.royalty_info(&cert, &1000), (artist.clone(), 100));
     c.set_registry(&cert, &s("EX-2026-1"));
     assert_eq!(c.certificate(&cert).registry, s("EX-2026-1"));
@@ -38,16 +46,36 @@ fn happy_path() {
 }
 
 #[test]
-fn refund_after_deadline() {
+fn partial_refund_after_deadline() {
     let (env, c, token, collector, artist) = setup();
     let t = TokenClient::new(&env, &token);
     let s = |x: &str| String::from_str(&env, x);
     let before = t.balance(&collector);
-    let id = c.create(&collector, &artist, &token, &s("t"), &s("b"), &100, &30, &60, &0);
+    let id = c.create(&collector, &artist, &token, &s("t"), &s("b"), &100, &60, &0);
     c.accept(&id);
+    c.submit_sketches(&id, &s("u"), &s("h"));
+    c.approve_sketches(&id);
     assert!(c.try_refund(&id).is_err());
     env.ledger().with_mut(|l| l.timestamp += 61);
-    assert_eq!(c.refund(&id), 70);
-    assert_eq!(t.balance(&collector), before - 30);
+    assert!(c.try_deliver_jpg(&id, &s("u"), &s("h")).is_err());
+    assert_eq!(c.refund(&id), 50);
+    assert_eq!(t.balance(&collector), before - 50);
+    assert_eq!(t.balance(&artist), 50);
     assert_eq!(c.get(&id).status, Status::Refunded);
+}
+
+#[test]
+fn no_refund_once_finals_delivered() {
+    let (env, c, token, collector, artist) = setup();
+    let s = |x: &str| String::from_str(&env, x);
+    let id = c.create(&collector, &artist, &token, &s("t"), &s("b"), &100, &60, &0);
+    c.accept(&id);
+    c.submit_sketches(&id, &s("u"), &s("h"));
+    c.approve_sketches(&id);
+    c.deliver_jpg(&id, &s("u"), &s("h"));
+    c.deliver_finals(&id, &s("u"), &s("h"));
+    env.ledger().with_mut(|l| l.timestamp += 61);
+    assert!(c.try_refund(&id).is_err());
+    c.approve(&id);
+    let _ = (token, collector, artist);
 }

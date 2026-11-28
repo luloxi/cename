@@ -4,7 +4,7 @@ import { chromium } from "playwright";
 const BASE = process.env.BASE || "http://localhost:8788";
 const W = Number(process.env.W || 390);
 const REFUND = !!process.env.REFUND;
-const OUT = process.env.OUT || "/workspace/cename-shots/v3";
+const OUT = process.env.OUT || "/workspace/cename-shots/v4/katho";
 const URL0 = BASE + (REFUND ? "/?demo=1" : "/");
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: W, height: W < 600 ? 844 : 900 } });
@@ -41,20 +41,29 @@ await shot("03-carta"); if (!REFUND) await deck("3-carta", ".letter");
 await page.getByRole("button", { name: /Firmar y guardar/ }).click();
 await page.waitForURL(/#\/encargo\/\d+/, { timeout: 180000 }); await waitIdle(); await grab();
 await shot("04-encargo");
+const link = (u) => page.getByLabel("Link a la obra").fill(u);
+const click = async (n) => { await page.getByRole("button", { name: n }).click(); await waitIdle(); await grab(); };
 await role("Katho");
-await page.getByRole("button", { name: "Aceptar y cobrar el anticipo" }).click(); await waitIdle(); await grab();
+await click(/Aceptar el presupuesto/);                                   // hito 1 · 25%
+await link(BASE + "/katho/manos-conejo.webp"); await click("Enviar los bocetos");
+await role("Coleccionista");
+await click("Aprobar los bocetos");                                     // hito 2 · 50%
 if (REFUND) {
-  await role("Coleccionista");
+  // partial refund: deadline passes after 2 milestones; the collector recovers the other 50%
   await page.getByRole("button", { name: "Recuperar mi dinero" }).waitFor({ timeout: 240000 });
-  await page.getByRole("button", { name: "Recuperar mi dinero" }).click(); await waitIdle(); await grab();
-  await shot("05-reembolsado");
+  await shot("05-vencido");
+  await click("Recuperar mi dinero");
+  await shot("06-reembolso-parcial");
+  const txt = await page.locator(".ticket-sheet").innerText();
+  if (!/devuelto/i.test(txt)) throw new Error("no partial refund shown");
 } else {
-  await shot("05-aceptado");
-  await page.getByLabel("Link a la obra").fill("https://cename.lulox.com.ar/katho/conejos-amarillos.webp");
-  await page.getByRole("button", { name: "Entregar la obra" }).click(); await waitIdle(); await grab();
+  await shot("05-bocetos-ok");
+  await role("Katho");
+  await link(BASE + "/katho/conejos-amarillos.webp"); await click("Entregar el JPG"); // hito 3 · 75%
+  await link(BASE + "/katho/conejos-dorados.webp"); await click("Entregar los finales");
   await role("Coleccionista");
-  await shot("06-entregada"); await deck("4-ticket", ".ticket-sheet");
-  await page.getByRole("button", { name: "Aprobar la obra" }).click(); await waitIdle(); await grab();
+  await shot("06-entregada"); await deck("4-ticket", ".milestones");
+  await click("Aprobar los finales");                                    // hito 4 · 100% + certificado
   await page.getByRole("button", { name: "Ver el certificado de origen" }).click();
   await page.waitForSelector(".cert"); await role("Katho");
   await page.getByLabel("Número de expediente").fill("EX-2026-00000002 (demo)");
