@@ -19,7 +19,7 @@
       "routes": [],
       "d1_databases": [{ "binding": "DB", "database_name": "cename-staging", "database_id": "cc58c01e-2efc-47d9-af52-764780e86120" }],
       "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "cename-media" }],
-      "vars": { "GOOGLE_CLIENT_ID": "106402432160-c8pq4t1bf98ivi3kdr6rsn7v71iib5pr.apps.googleusercontent.com", "VAPID_PUBLIC": "BLa84-TLyMo7Trk9hlPiV6_btEnQ-aHFSZ2FTxlMl1uycmG3VNzqCS2WvMhcxnOgvFGqxrZLltVYCOvGLEoTubM" }
+      "vars": { "GOOGLE_CLIENT_ID": "106402432160-c8pq4t1bf98ivi3kdr6rsn7v71iib5pr.apps.googleusercontent.com", "VAPID_PUBLIC": "BLa84-TLyMo7Trk9hlPiV6_btEnQ-aHFSZ2FTxlMl1uycmG3VNzqCS2WvMhcxnOgvFGqxrZLltVYCOvGLEoTubM", "ESCROW_PROVIDER": "trustless", "CERT_CONTRACT_ID": "CCOZP4KE4ZLWMWYMEORLKLO7WBQAYT3TEERQD564IXKJO4ZFZ23TQ4GC" }
     }
   }
 }
