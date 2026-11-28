@@ -55,7 +55,7 @@ export const DNDA: Record<"es" | "en", Page> = {
 export const TOKEN: Record<"es" | "en", Page> = {
   es: {
     kicker: "para artistas", title: "¿Qué es la tokenización?",
-    lede: "Tokenizar una obra es representar derechos sobre ella (la propiedad, una parte de la propiedad o una participación en lo que genere) con tokens en una blockchain, que se pueden transferir y verificar. El certificado de CENAME es un registro de origen, no un valor negociable; es el primer paso de la historia documentada que una tokenización necesita.",
+    lede: "Tokenizar una obra es representar derechos sobre ella (la propiedad, una parte o lo que genere) con tokens en una blockchain, que se pueden transferir y verificar. En Argentina la CNV regula un sandbox para eso (RG 1069/2025 y 1150/2026), con casos ya autorizados. El certificado de CENAME es un registro de origen, no un valor negociable: es el primer paso de esa historia documentada.",
     secs: [
       { h: "El marco de la CNV en Argentina", p: [
         "La Comisión Nacional de Valores aprobó con la Resolución General 1069/2025 un régimen de tokenización: admite la representación digital de valores representativos de deuda o certificados de participación de fideicomisos financieros con oferta pública, y de cuotapartes de fondos comunes de inversión cerrados, cuando su activo subyacente son principalmente «activos del mundo real» (real world assets).",
@@ -94,7 +94,7 @@ export const TOKEN: Record<"es" | "en", Page> = {
   },
   en: {
     kicker: "for artists", title: "What is tokenization?",
-    lede: "Tokenizing an artwork means representing rights over it (ownership, a share of ownership or a share of what it earns) as tokens on a blockchain that can be transferred and verified. The CENAME certificate is a record of origin, not a security; it is the first step of the documented history a tokenization needs.",
+    lede: "Tokenizing an artwork means representing rights over it (ownership, a share, or a share of what it earns) as tokens on a blockchain that can be transferred and verified. In Argentina the CNV runs a sandbox for that (RG 1069/2025 and 1150/2026), with cases already approved. The CENAME certificate is a record of origin, not a security: it is the first step of that documented history.",
     secs: [
       { h: "The CNV framework in Argentina", p: [
         "Argentina's securities regulator (CNV) approved a tokenization regime with General Resolution 1069/2025: it allows the digital representation of debt securities or participation certificates of publicly offered financial trusts, and units of closed-end mutual funds, whose underlying assets are mainly “real world assets”.",

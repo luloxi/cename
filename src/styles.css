@@ -425,3 +425,28 @@ html.lb-open, html.lb-open body { overflow:hidden; }
 .soon-item { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1.5px solid var(--line); background: var(--card); text-decoration: none; color: inherit; opacity: .55; cursor: pointer; }
 .soon-item:hover { opacity: .7; }
 .soon-tag { flex: none; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--soft); }
+/* tokenization: one reading column, closed accordion per topic */
+.longpage { display: block; max-width: 40rem; }
+.token-page { padding-bottom: 28px; }
+.token-page .lede-big { margin: 0 0 18px; max-width: 65ch; }
+.acc { border-top: 1.5px solid var(--line); }
+.acc:last-of-type { border-bottom: 1.5px solid var(--line); }
+.acc > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  font: 600 18px/1.25 var(--head);
+}
+.acc > summary::-webkit-details-marker { display: none; }
+.acc > summary::after { content: "+"; flex: none; font: 600 22px/1 var(--mono); color: var(--soft); }
+.acc[open] > summary::after { content: "−"; }
+.acc > summary:hover { color: var(--ink); }
+.acc-body { padding: 0 0 16px; }
+.acc-body p { margin: 0 0 8px; }
+.acc-body .src { margin-top: 10px; }
+.token-page .disclaimer { margin-top: 22px !important; font-size: 13px; padding: 10px 12px; }
+details > summary, .acc > summary { cursor: pointer; }

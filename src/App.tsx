@@ -1263,7 +1263,7 @@ function LongPage({ page, t }: { page: Page; t: T }) {
   return (
     <>
       <a className="back" href="/">{t.back}</a>
-      <article className="sheet terms longpage">
+      <article className="sheet longpage">
         <p className="label">{page.kicker}</p>
         <h1 className="h">{page.title}</h1>
         <p className="lede-big">{page.lede}</p>
@@ -1280,7 +1280,31 @@ function LongPage({ page, t }: { page: Page; t: T }) {
   );
 }
 const DndaManual = ({ t }: any) => <LongPage t={t} page={DNDA[t === DICTS.en ? "en" : "es"]} />;
-const Tokenization = ({ t }: any) => <LongPage t={t} page={TOKEN[t === DICTS.en ? "en" : "es"]} />;
+function Tokenization({ t }: any) {
+  const page = TOKEN[t === DICTS.en ? "en" : "es"];
+  useEffect(() => { document.title = `${page.title} · CENAME`; }, [page.title]);
+  return (
+    <>
+      <a className="back" href="/">{t.back}</a>
+      <article className="sheet longpage token-page">
+        <p className="label">{page.kicker}</p>
+        <h1 className="h">{page.title}</h1>
+        <p className="lede-big">{page.lede}</p>
+        {page.secs.map((sec) => (
+          <details key={sec.h} className="acc">
+            <summary>{sec.h}</summary>
+            <div className="acc-body">
+              {sec.p.map((x) => <p key={x}>{x}</p>)}
+              {sec.src && <p className="small src">{t.sources}: {sec.src.map((x, i) => <span key={x.url}>{i ? " · " : ""}<a href={x.url} target="_blank" rel="noreferrer">{x.label} ↗</a></span>)}</p>}
+            </div>
+          </details>
+        ))}
+        <p className="disclaimer small">{page.note}</p>
+      </article>
+    </>
+  );
+}
+
 
 // "certificado de origen ⓘ" with a tooltip that works on hover (desktop) and on tap (mobile)
 function CertTip({ t }: any) { return <Tip t={t} id="cert-tip" label={t.certWord} text={t.certTip} link={["/tokenizacion", t.tokenLink]} />; }
