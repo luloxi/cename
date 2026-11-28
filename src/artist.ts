@@ -1,5 +1,5 @@
 import { validateTerms, type ArtistTerms } from "./terms";
-import { FAUCET_LOAD_USDC } from "./config";
+import { MAX_DONATION_USDC, MAX_PRICE_USDC } from "./config";
 // Artist profiles. Katho's default profile lives here; every profile (hers included, once edited) is stored in KV.
 export type CommissionType = {
   id: string; name: string; medium: string; blurb: string;
@@ -103,8 +103,8 @@ export const LIMITS = {
   name: 60, tagline: 120, place: 80, bio: 1200, url: 500, award: 120, awards: 8,
   linkLabel: 40, linkHandle: 60, links: 12, workTitle: 80, workDetail: 120, works: 16,
   portfolioNote: 120, types: 6, typeName: 60, typeMedium: 60, typeBlurb: 200,
-  /** Highest commission price: what a testnet collector can load in one go (the faucet load), so a test commission is always payable. */
-  priceMax: FAUCET_LOAD_USDC, daysMax: 365, royaltyMax: 50, donationMax: 50,
+  /** Price ceilings: testnet only (what one faucet load can pay); null = none, as on mainnet. See config.ts. */
+  priceMax: MAX_PRICE_USDC as number | null, daysMax: 365, royaltyMax: 50, donationMax: MAX_DONATION_USDC as number | null,
   copyShort: 120, copyLong: 400, email: 120, imageBytes: 3 * 1024 * 1024,
 } as const;
 export const IMAGE_TYPES = /^image\/(webp|png|jpeg|gif)$/;
@@ -117,7 +117,7 @@ const len = (v: unknown, max: number, path: string, required = false): Problem |
 const first = (...ps: (Problem | null)[]) => ps.find(Boolean) || null;
 
 /** Shared validation (the editor runs it before sending; the Worker runs it before saving). Returns the first problem or null. */
-export function checkProfile(p: any): Problem | null {
+export function checkProfile(p: any, caps: { priceMax: number | null; donationMax: number | null } = LIMITS): Problem | null {
   if (!p || typeof p !== "object") return P("profile", "format");
   if (!SLUG_RE.test(p.slug || "")) return P("slug", "format");
   let r = first(len(p.name, LIMITS.name, "name", true), len(p.tagline, LIMITS.tagline, "tagline"), len(p.place, LIMITS.place, "place"), len(p.bio, LIMITS.bio, "bio"));
@@ -152,7 +152,7 @@ export function checkProfile(p: any): Problem | null {
     const t = p.types[i] || {}, k = `types.${i}.`;
     if (!str(t.id, 24)) return P(k + "id", "format");
     if ((r = first(len(t.name, LIMITS.typeName, k + "name", true), len(t.medium, LIMITS.typeMedium, k + "medium"), len(t.blurb, LIMITS.typeBlurb, k + "blurb")))) return r;
-    if (!(Number.isFinite(t.priceUsdc) && t.priceUsdc > 0 && t.priceUsdc <= LIMITS.priceMax)) return P(k + "priceUsdc", "range", LIMITS.priceMax);
+    if (!(Number.isFinite(t.priceUsdc) && t.priceUsdc > 0 && (caps.priceMax === null || t.priceUsdc <= caps.priceMax))) return P(k + "priceUsdc", "range", caps.priceMax ?? undefined);
     if (!(Number.isInteger(t.deliveryDays) && t.deliveryDays >= 1 && t.deliveryDays <= LIMITS.daysMax)) return P(k + "deliveryDays", "range", LIMITS.daysMax);
     if (!(t.royaltyPct >= 0 && t.royaltyPct <= LIMITS.royaltyMax)) return P(k + "royaltyPct", "range", LIMITS.royaltyMax);
     if (!["sol", "rosa", "cielo"].includes(t.color)) return P(k + "color", "format");
@@ -160,7 +160,7 @@ export function checkProfile(p: any): Problem | null {
     if (t.img !== undefined && !isUrl(t.img)) return P(k + "img", "url");
   }
   if (!p.donation || typeof p.donation.enabled !== "boolean") return P("donation", "format");
-  if (!(p.donation.suggestedUsdc > 0 && p.donation.suggestedUsdc <= LIMITS.donationMax)) return P("donation.suggestedUsdc", "range", LIMITS.donationMax);
+  if (!(Number.isFinite(p.donation.suggestedUsdc) && p.donation.suggestedUsdc > 0 && (caps.donationMax === null || p.donation.suggestedUsdc <= caps.donationMax))) return P("donation.suggestedUsdc", "range", caps.donationMax ?? undefined);
   if (p.copy !== undefined) {
     if (typeof p.copy !== "object" || p.copy === null) return P("copy", "format");
     for (const [k, v] of Object.entries(p.copy)) {

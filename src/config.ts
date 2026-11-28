@@ -1,3 +1,5 @@
+/** Network this build runs on. The endpoints, contract ids and USDC issuer below are testnet's; a mainnet build changes them together with this. */
+export const NETWORK: "testnet" | "mainnet" = "testnet";
 export const NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
 export const RPC_URL = "https://soroban-testnet.stellar.org";
 export const HORIZON_URL = "https://horizon-testnet.stellar.org";
@@ -38,3 +40,10 @@ export function faucetLoadFromMaxPrice(maxPriceUsdc: number): number {
 export const FAUCET_LOAD_USDC = faucetLoadFromMaxPrice(FAUCET_HIGHEST_PUBLISHED_PRICE_USDC);
 /** Refuse a refill at or above this testnet USDC balance. */
 export const FAUCET_MAX_BALANCE_USDC = FAUCET_LOAD_USDC * FAUCET_REFILL_CAP_MULTIPLE;
+
+/** Ceilings on prices exist only on testnet, where they keep a test commission payable from one faucet load. Mainnet: no ceiling (null). */
+export const priceCeiling = (network: "testnet" | "mainnet", testnetUsdc: number): number | null => (network === "testnet" ? testnetUsdc : null);
+/** Highest commission price an artist can set (USDC), or null for none. */
+export const MAX_PRICE_USDC = priceCeiling(NETWORK, FAUCET_LOAD_USDC);
+/** Highest suggested donation (USDC), or null for none. */
+export const MAX_DONATION_USDC = priceCeiling(NETWORK, 50);

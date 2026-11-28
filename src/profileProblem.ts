@@ -48,6 +48,7 @@ export function describeProblem(pr: Problem, d: Artist, lang: Lang): string {
     case "required": return es ? `Falta completar «${f}».` : `«${f}» is required.`;
     case "max": return es ? `«${f}» es muy largo: máximo ${n} caracteres.` : `«${f}» is too long: ${n} characters at most.`;
     case "range":
+      if (price && n === undefined) return es ? `«${f}» tiene que ser mayor que 0.` : `«${f}» must be above 0.`;
       if (price) return es ? `«${f}» tiene que ser mayor que 0 y hasta US$ ${n}.` : `«${f}» must be above 0 and up to $${n}.`;
       return es ? `«${f}» tiene que estar entre ${pr.path.endsWith("deliveryDays") ? 1 : 0} y ${n}.` : `«${f}» must be between ${pr.path.endsWith("deliveryDays") ? 1 : 0} and ${n}.`;
     case "url": return es ? `«${f}» tiene que ser un link válido (por ejemplo tunombre.com).` : `«${f}» must be a valid link (for example yourname.com).`;

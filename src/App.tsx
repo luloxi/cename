@@ -1086,7 +1086,7 @@ function TypesFields({ t, d, set, run }: any) {
         <label>{t.technique}<input data-path={`types.${i}.medium`} value={x.medium} onChange={(e) => setType(i, "medium", e.target.value)} maxLength={LIMITS.typeMedium} /></label>
         <label>{t.oneLine}<input data-path={`types.${i}.blurb`} value={x.blurb} onChange={(e) => setType(i, "blurb", e.target.value)} maxLength={LIMITS.typeBlurb} /></label>
         <div className="grid3">
-          <label>{t.valueUsdc}<input data-path={`types.${i}.priceUsdc`} type="number" inputMode="decimal" min="0.1" max={LIMITS.priceMax} step="any" value={x.priceUsdc} onChange={(e) => setType(i, "priceUsdc", e.target.value)} /></label>
+          <label>{t.valueUsdc}<input data-path={`types.${i}.priceUsdc`} type="number" inputMode="decimal" min="0.1" max={LIMITS.priceMax ?? undefined} step="any" value={x.priceUsdc} onChange={(e) => setType(i, "priceUsdc", e.target.value)} /></label>
           <label>{t.deliveryDays}<input data-path={`types.${i}.deliveryDays`} type="number" inputMode="numeric" min="1" max={LIMITS.daysMax} step="1" value={x.deliveryDays} onChange={(e) => setType(i, "deliveryDays", e.target.value)} /></label>
           <label>{t.royaltiesPct}<input data-path={`types.${i}.royaltyPct`} type="number" inputMode="decimal" min="0" max={LIMITS.royaltyMax} step="any" value={x.royaltyPct} onChange={(e) => setType(i, "royaltyPct", e.target.value)} /></label>
         </div>
@@ -1098,7 +1098,7 @@ function TypesFields({ t, d, set, run }: any) {
     <fieldset className="type-edit sol">
       <legend>{t.donations}</legend>
       <label className="check"><input type="checkbox" checked={d.donation.enabled} onChange={(e) => set({ donation: { ...d.donation, enabled: e.target.checked } })} /> {t.showDonation}</label>
-      <label>{t.suggested}<input data-path="donation.suggestedUsdc" type="number" inputMode="decimal" min="0.5" max={LIMITS.donationMax} step="any" value={d.donation.suggestedUsdc} onChange={(e) => set({ donation: { ...d.donation, suggestedUsdc: e.target.value } })} /></label>
+      <label>{t.suggested}<input data-path="donation.suggestedUsdc" type="number" inputMode="decimal" min="0.5" max={LIMITS.donationMax ?? undefined} step="any" value={d.donation.suggestedUsdc} onChange={(e) => set({ donation: { ...d.donation, suggestedUsdc: e.target.value } })} /></label>
     </fieldset>
   </>);
 }
