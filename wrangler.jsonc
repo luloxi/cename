@@ -8,9 +8,9 @@
   "routes": [{ "pattern": "cename.lulox.com.ar", "custom_domain": true }],
   "d1_databases": [{ "binding": "DB", "database_name": "cename", "database_id": "7548985a-1768-42b8-ad38-f4f0d3fd7786" }],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "cename-media" }],
-  // Public values only. Secrets (wrangler secret put): FAUCET_SECRET, WALLET_KEY, VAPID_JWK.
+  // Public values only. Secrets (wrangler secret put): FAUCET_SECRET, WALLET_KEY, VAPID_JWK, TRUSTLESS_WORK_API_KEY, TW_RESOLVER_SECRET.
   // Email alerts: add "send_email": [{ "name": "EMAIL" }] and EMAIL_FROM once lulox.com.ar is onboarded to Email Sending (see README).
-  "vars": { "GOOGLE_CLIENT_ID": "106402432160-c8pq4t1bf98ivi3kdr6rsn7v71iib5pr.apps.googleusercontent.com", "VAPID_PUBLIC": "BLa84-TLyMo7Trk9hlPiV6_btEnQ-aHFSZ2FTxlMl1uycmG3VNzqCS2WvMhcxnOgvFGqxrZLltVYCOvGLEoTubM" },
+  "vars": { "GOOGLE_CLIENT_ID": "106402432160-c8pq4t1bf98ivi3kdr6rsn7v71iib5pr.apps.googleusercontent.com", "VAPID_PUBLIC": "BLa84-TLyMo7Trk9hlPiV6_btEnQ-aHFSZ2FTxlMl1uycmG3VNzqCS2WvMhcxnOgvFGqxrZLltVYCOvGLEoTubM", "ESCROW_PROVIDER": "trustless", "CERT_CONTRACT_ID": "CCOZP4KE4ZLWMWYMEORLKLO7WBQAYT3TEERQD564IXKJO4ZFZ23TQ4GC" },
   "observability": { "enabled": true },
   "env": {
     "staging": {

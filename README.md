@@ -187,8 +187,8 @@ Serves the static app and the API: auth (`/api/auth/*`, `/api/me`), profiles (`G
 
 Escrow sits behind a small `EscrowProvider` interface (`src/escrow/`) with two implementations, chosen by the Worker's `ESCROW_PROVIDER` variable:
 
-- **CENAME contract** (default, live in production): the Soroban contract above. The final release and the certificate of origin happen in the same `approve` call. No platform fee.
-- **[Trustless Work](https://docs.trustlesswork.com)** (`ESCROW_PROVIDER=trustless`, testnet, running on staging): every commission gets its own Trustless Work multi-release escrow that holds the USDC and pays the artist in four 25% milestones. The certificate of origin and the DNDA registry link are written to the CENAME contract v4 in a separate transaction after the last release.
+- **CENAME contract** (the default when the flag is off; commissions created before the switch stay on it): the Soroban contract above. The final release and the certificate of origin happen in the same `approve` call. No platform fee.
+- **[Trustless Work](https://docs.trustlesswork.com)** (`ESCROW_PROVIDER=trustless`, testnet, live in production for new commissions): every commission gets its own Trustless Work multi-release escrow that holds the USDC and pays the artist in four 25% milestones. The certificate of origin and the DNDA registry link are written to the CENAME contract v4 in a separate transaction after the last release.
 
 ```mermaid
 sequenceDiagram
