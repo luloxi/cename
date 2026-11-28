@@ -16,6 +16,28 @@ Built for the **Sin Coordenadas / FLAT 2026 × Stellar** hackathon (Art track). 
 | CENAME v1 escrow (advance + balance), used up to v3 | [`CCYULRO4ML6VUOCTYGPDIGJV6FDUO2X7U5LTVDMFRSH26NTIHIUKFZBV`](https://stellar.expert/explorer/testnet/contract/CCYULRO4ML6VUOCTYGPDIGJV6FDUO2X7U5LTVDMFRSH26NTIHIUKFZBV) |
 | Testnet USDC (Circle) Stellar Asset Contract | [`CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`](https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA) (`USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`) |
 
+## Transacciones en testnet
+
+Contract v3 (4 milestones + official extensions + certificate), used by the app: [`CBPHVBAW4A5AA2XFEBQNJSDUX4CRBY4T5DM3V6LB2CXJVV34JSMUEGPP`](https://stellar.expert/explorer/testnet/contract/CBPHVBAW4A5AA2XFEBQNJSDUX4CRBY4T5DM3V6LB2CXJVV34JSMUEGPP)
+
+Transactions shown in the pitch deck (28 Nov 2026, Stellar testnet):
+
+| Step | Transaction |
+|---|---|
+| `accept`: budget accepted, first 25% to the artist (commission #26) | [91b2a875…8f81](https://stellar.expert/explorer/testnet/tx/91b2a875c58e27788b8eff873e25e48146eb50452e82377bce999af85f518f81) |
+| `accept_extension`: collector accepts the artist's official extension (commission #29) | [4b677423…a6ab](https://stellar.expert/explorer/testnet/tx/4b6774234b810bcfdf2882772c81c8bf85afd0adb027faa02d8ced89cd4aa6ab) |
+| `approve`: finals approved, last 25% + certificate of origin in the same transaction (commission #31) | [45f851f1…4e29](https://stellar.expert/explorer/testnet/tx/45f851f186c10027d0cc64eb08694c6e6dfcb08b97b49db5099d2763bd0d4e29) |
+| `set_registry`: DNDA file number linked to the certificate (commission #13) | [b1cb8bfb…b890](https://stellar.expert/explorer/testnet/tx/b1cb8bfb4cf22260a0b9628e27afe923be1946645f3f50777e1966836e39b890) |
+| Donation: 3 USDC from Katho's profile (USDC payment) | [38e610ea…5a9b](https://stellar.expert/explorer/testnet/tx/38e610ead6157396dfcc24e5dac225ddbafd5684abae7102ef87658e2b5e5a9b) |
+
+Full rehearsal on production (28 Nov 2026, commission #33, certificate of origin No. 0015):
+
+| Step | Transaction |
+|---|---|
+| `accept`: budget accepted, first 25% to the artist (commission #33) | [caf22005…a44a](https://stellar.expert/explorer/testnet/tx/caf2200586c3d12f6da70c7c7fd033b3535fe939e8c2f07cb27f5f104dd2a44a) |
+| `set_registry`: DNDA file number linked to certificate No. 0015 (commission #33) | [cebb5304…aa30](https://stellar.expert/explorer/testnet/tx/cebb5304a2cde94bf62740761ae08a4b30b351725432b23e2e09ae37c738aa30) |
+
+
 ## Verified transactions, contract v3
 
 Four milestones on Katho's profile (5 USDC): `create` [775957da…](https://stellar.expert/explorer/testnet/tx/775957da6e077476398f8ee832a5480ab69a039016d0ac09284fe0c2aba568f4) · `accept` 25% [f6663302…](https://stellar.expert/explorer/testnet/tx/f666330260f5591386eeaf9d20cb56fee79ff1979174030e8686723e071dd2e2) · `submit_sketches` [1e278d96…](https://stellar.expert/explorer/testnet/tx/1e278d964e091cecf4ddc73dc1e262f007caa847aa109400dcd943f1b32be435) · `approve_sketches` 25% [6b8b196c…](https://stellar.expert/explorer/testnet/tx/6b8b196c86bbe84f09d66b15ff7ce9cf18023205006f6d94a2c6531044b8fd9b) · `deliver_jpg` 25% [3dc01fb8…](https://stellar.expert/explorer/testnet/tx/3dc01fb8cbc4b0bf3be1e9192103195b3fd77542a643a3919b35a88b6211e440) · `deliver_finals` (with DNDA number) [95e29078…](https://stellar.expert/explorer/testnet/tx/95e290781fc19971e24e7f017c26cadd8602560d60da9bd5f5b09d1b5b419582) · `approve` last 25% + certificate [1a7ca569…](https://stellar.expert/explorer/testnet/tx/1a7ca569c1dec9084b6473f37558fbcc91434c1571f1085b165d5c28e8052b24) · `set_registry` (DNDA) [35c150e5…](https://stellar.expert/explorer/testnet/tx/35c150e59fac5489ef7b67d3c8961650cacf5c68365aa6788bee143f24f7b095).
