@@ -899,16 +899,72 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   return json({ error: "not_found" }, 404);
 }
 
+function mediaKey(pathname: string): string | null {
+  let key = pathname.slice("/media/".length);
+  try { key = decodeURIComponent(key); } catch { return null; }
+  if (!key || key.includes("..") || key.startsWith("/") || key.includes("\\") || key.includes("\0")) return null;
+  return key;
+}
+function parseBytesRange(header: string | null, size: number): { start: number; end: number } | "invalid" | null {
+  if (!header) return null;
+  const m = /^bytes=(\d*)-(\d*)$/i.exec(header.trim());
+  if (!m) return "invalid";
+  const a = m[1], b = m[2];
+  if (a === "" && b === "") return "invalid";
+  if (a === "") {
+    const suffix = Number(b);
+    if (!Number.isFinite(suffix) || suffix <= 0) return "invalid";
+    return { start: Math.max(0, size - suffix), end: size - 1 };
+  }
+  const start = Number(a);
+  const end = b === "" ? size - 1 : Number(b);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= size || end < start) return "invalid";
+  return { start, end: Math.min(end, size - 1) };
+}
+async function serveMedia(req: Request, env: Env, pathname: string): Promise<Response> {
+  const key = mediaKey(pathname);
+  if (!key) return new Response("Not found", { status: 404 });
+  const head = await env.MEDIA.head(key);
+  if (!head) return new Response("Not found", { status: 404 });
+  const type = head.httpMetadata?.contentType || "application/octet-stream";
+  const size = head.size;
+  const cache = type.startsWith("video/") ? "public, max-age=86400" : (head.httpMetadata?.cacheControl || "public, max-age=31536000, immutable");
+  const headers = new Headers({
+    "content-type": type,
+    "accept-ranges": "bytes",
+    "cache-control": cache,
+  });
+  if (head.httpEtag) headers.set("etag", head.httpEtag);
+  const ranged = parseBytesRange(req.headers.get("Range"), size);
+  if (ranged === "invalid") {
+    headers.set("content-range", `bytes */${size}`);
+    return new Response(null, { status: 416, headers });
+  }
+  if (req.method === "HEAD" && !ranged) {
+    headers.set("content-length", String(size));
+    return new Response(null, { status: 200, headers });
+  }
+  if (ranged) {
+    const length = ranged.end - ranged.start + 1;
+    const obj = await env.MEDIA.get(key, { range: { offset: ranged.start, length } });
+    if (!obj) return new Response("Not found", { status: 404 });
+    headers.set("content-range", `bytes ${ranged.start}-${ranged.end}/${size}`);
+    headers.set("content-length", String(length));
+    if (req.method === "HEAD") return new Response(null, { status: 206, headers });
+    return new Response(obj.body, { status: 206, headers });
+  }
+  const obj = await env.MEDIA.get(key);
+  if (!obj) return new Response("Not found", { status: 404 });
+  headers.set("content-length", String(size));
+  return new Response(obj.body, { status: 200, headers });
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const e = bindKV(env);
     const url = new URL(req.url);
     if (url.pathname.startsWith("/api/")) return api(req, e, url);
-    if (url.pathname.startsWith("/media/")) {
-      const obj = await e.MEDIA.get(url.pathname.slice(7));
-      if (!obj) return new Response("Not found", { status: 404 });
-      return new Response(obj.body, { headers: { "content-type": obj.httpMetadata?.contentType || "application/octet-stream", "cache-control": "public, max-age=31536000, immutable" } });
-    }
+    if (url.pathname.startsWith("/media/")) return serveMedia(req, e, url.pathname);
     // Profile pages (/@slug) are SPA routes: serve the app shell, with OG tags for link previews.
     if (url.pathname.startsWith("/@") || url.pathname.startsWith("/%40")) return profileHtml(req, e, url);
     return e.ASSETS.fetch(req);

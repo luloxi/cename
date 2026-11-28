@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Keypair } from "@stellar/stellar-sdk";
 import * as S from "./stellar";
 import * as API from "./api";
-import { CONTRACT_ID, accLink, txLink } from "./config";
+import { CONTRACT_ID, DEMO_VIDEO_POSTER, DEMO_VIDEO_URL, DEMO_VIDEO_YOUTUBE, accLink, txLink } from "./config";
 import { COPY_KEYS, KATHO, KATHO_SLUG, LIMITS, SLUG_RE, checkProfile, isPhysical, type Artist, type CommissionType, type CopyKey, type LinkItem } from "./artist";
 import { DICTS, setLangGlobal, type Lang, type T } from "./i18n";
 import { DNDA, TOKEN, type Page } from "./content";
@@ -1946,7 +1946,30 @@ function Landing(ctx: any) {
         <p>{t.landArtistP}</p>
         <div className="cta-row"><a className="btn ink" href="/crear">{t.landCtaArtist}</a><a className="btn" href="/mis-encargos">{t.myCommissions}</a></div>
       </section>
+      <LandDemo t={t} />
     </>
+  );
+}
+
+/** Poster + controls at the end of the home page. The mp4 src is attached only after a pointer/play gesture so the first paint never fetches the file. */
+function LandDemo({ t }: { t: T }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  if (!DEMO_VIDEO_URL) return null;
+  const arm = () => {
+    const el = ref.current;
+    if (!el || el.getAttribute("src")) return;
+    el.src = DEMO_VIDEO_URL;
+    el.load();
+  };
+  return (
+    <section className="sheet land-demo">
+      <p className="label">{t.landDemoKicker}</p>
+      <h2 className="h">{t.landDemoH}</h2>
+      <div className="land-demo-frame">
+        <video ref={ref} controls preload="none" playsInline poster={DEMO_VIDEO_POSTER || undefined} onPointerDown={arm} onPlay={arm} />
+      </div>
+      {DEMO_VIDEO_YOUTUBE ? <p className="small"><a href={DEMO_VIDEO_YOUTUBE} target="_blank" rel="noreferrer">{t.landDemoYt} ↗</a></p> : null}
+    </section>
   );
 }
 

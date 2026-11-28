@@ -47,3 +47,11 @@ export const priceCeiling = (network: "testnet" | "mainnet", testnetUsdc: number
 export const MAX_PRICE_USDC = priceCeiling(NETWORK, FAUCET_LOAD_USDC);
 /** Highest suggested donation (USDC), or null for none. */
 export const MAX_DONATION_USDC = priceCeiling(NETWORK, 50);
+
+/** Landing demo video, served from R2 at /media/…. Empty string hides the section. */
+export const DEMO_VIDEO_URL = "/media/demo/cename-demo.mp4";
+/** Lightweight poster (not the mp4). Empty string skips the poster attribute. */
+export const DEMO_VIDEO_POSTER = "/media/demo/cename-demo.jpg";
+/** Optional “watch on YouTube” link under the player. Empty string hides it. */
+export const DEMO_VIDEO_YOUTUBE = "https://youtu.be/Kz1FvJwJA6c";
+

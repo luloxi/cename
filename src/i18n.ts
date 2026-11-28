@@ -148,6 +148,7 @@ const es = {
   ] as [string, string][],
   landFeatured: "artistas destacados", landSeeKatho: "Ver el perfil de Katho →",
   landArtistKicker: "¿sos artista?", landArtistH: "Tu link, tus encargos, tus reglas.", landArtistP: "Armá tu perfil con tus redes y tus obras, definí qué tipos de encargo tomás, a qué precio y en qué plazo. Cobrás a medida que avanzás.",
+  landDemoKicker: "el video", landDemoH: "Cómo funciona CENAME", landDemoYt: "Ver en YouTube",
   certBornA: "La obra nace con su ",
   pcopy: {
     commissionTitle: "Encargame una obra", commissionSub: "pagás por etapas, lo no liberado es reembolsable",
@@ -250,6 +251,7 @@ const en: Dict = {
   ],
   landFeatured: "featured artists", landSeeKatho: "See Katho's profile →",
   landArtistKicker: "are you an artist?", landArtistH: "Your link, your commissions, your rules.", landArtistP: "Build your profile with your networks and your work, choose which kinds of commission you take, at what price and how fast. You get paid as you go.",
+  landDemoKicker: "the video", landDemoH: "How CENAME works", landDemoYt: "Watch on YouTube",
   loginTitle: "Sign in to CENAME", loginLede: "Choose how to sign in. With Google or a username and password, your payment account is created for you.",
   withGoogle: "Continue with Google", googleSoon: "Google sign-in is coming soon. Meanwhile, use a username and password.",
   withPassword: "Username and password", username: "Username", password: "Password", passHint: "At least 8 characters. Username: letters, numbers, dot or underscore.",
