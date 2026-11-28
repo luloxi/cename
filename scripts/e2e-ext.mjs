@@ -29,7 +29,13 @@ await page.goto(BASE + "/@kathonejo?demo=1"); await page.waitForTimeout(1200);
 await page.locator(".cp-login").click();
 const _u = new URL(page.url()); _u.searchParams.set("invitado", "1"); await page.goto(_u.toString());
 await page.waitForSelector(".note.busy, .pm-avatar", { timeout: 15000 }); await waitIdle(); await grab("faucet");
-await page.locator(".type", { hasText: "Boceto mágico" }).click();
+{ // cheapest type the artist currently publishes, after a faucet top-up so the guest can afford it
+  const { Keypair } = await import("@stellar/stellar-sdk");
+  const address = Keypair.fromSecret(await page.evaluate(() => JSON.parse(localStorage.getItem("cename.demo") || "{}").collector)).publicKey();
+  await page.evaluate(async (a) => fetch("/api/faucet", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: a }) }), address);
+  const prices = await page.locator(".type").evaluateAll((ts) => ts.map((e) => Number((e.innerText.match(/US\$ ([\d.,]+)/) || [])[1]?.replace(".", "").replace(",", ".") || 1e9)));
+  await page.locator(".type").nth(prices.indexOf(Math.min(...prices))).click();
+}
 await page.locator(".typed textarea").fill("Un conejito con una lunita, para probar la prórroga.");
 if (!(await page.locator(".terms-ok a[href='/terminos']").count())) throw new Error("no terms link on the letter");
 await deck("carta-terminos", ".terms-ok");
@@ -38,7 +44,8 @@ await page.waitForURL(/#\/encargo\/\d+/);
 const created = Date.now();
 await role("Katho");
 await click(/Aceptar el presupuesto/, "accept (25%)");
-await click("Firmá para escribir en la bitácora");
+await page.locator(".jform, button:has-text('Firmá para escribir en la bitácora')").first().waitFor({ timeout: 30000 });
+if (await page.getByRole("button", { name: "Firmá para escribir en la bitácora" }).count()) await click("Firmá para escribir en la bitácora");
 await page.getByLabel("Qué querés contar").fill("Hoy elegí la paleta: rosa, amarillo y un cielo muy claro.");
 await click("Guardar en la bitácora");
 await page.getByRole("radio", { name: "Boceto" }).click();
