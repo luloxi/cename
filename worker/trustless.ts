@@ -65,7 +65,7 @@ class TrustlessWork {
         if (typeof d?.unsignedTransaction !== "string") throw new EscrowError("provider_rejected", "no transaction");
         return d.unsignedTransaction;
       } catch (e) {
-        if (!EscrowError.is(e) || e.code !== "provider_rejected" || attempt >= 3) throw e;
+        if (!EscrowError.is(e) || e.code !== "provider_rejected" || /already/i.test(e.detail ?? "") || attempt >= 3) throw e;
         await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
       }
     }
