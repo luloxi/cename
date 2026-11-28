@@ -102,9 +102,10 @@ export async function putReview(slug: string, body: { commissionId: number; star
   }
   return call(`/api/reviews/${slug}`, put(payload));
 }
-export type TermsSnap = { slug?: string; hash: string; text?: string; at?: number };
+export type Shipping = "none" | "coordinate";
+export type TermsSnap = { slug?: string; hash: string; text?: string; at?: number; shipping?: Shipping };
 export const getCommissionTerms = (id: number) => call<TermsSnap | null>(`/api/commissions/${id}/terms`);
-export async function saveCommissionTerms(id: number, body: { hash: string; text: string; slug: string }, signer?: Signer | null) {
+export async function saveCommissionTerms(id: number, body: { hash: string; text: string; slug: string; shipping?: Shipping }, signer?: Signer | null) {
   const payload: any = { ...body };
   if (signer && signer.kind !== "embedded") {
     payload.address = signer.address;

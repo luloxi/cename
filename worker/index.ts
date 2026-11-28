@@ -533,7 +533,7 @@ async function reviews(req: Request, env: Env, slug: string): Promise<Response> 
 async function commissionTerms(req: Request, env: Env, id: number): Promise<Response> {
   const key = `cmeta:${CONTRACT_ID}:${id}`;
   if (req.method === "GET") {
-    const v = (await env.KV.get(key, "json")) as { slug?: string; hash: string; text?: string; at?: number } | null;
+    const v = (await env.KV.get(key, "json")) as { slug?: string; hash: string; text?: string; at?: number; shipping?: "none" | "coordinate" } | null;
     return json(v);
   }
   if (req.method !== "POST") return json({ error: "method" }, 405);
@@ -541,7 +541,7 @@ async function commissionTerms(req: Request, env: Env, id: number): Promise<Resp
   if (existing?.hash) return json({ ok: true, ...existing });
   const parties = await commissionParties(id);
   if (!parties) return json({ error: "not_found" }, 404);
-  const b = (await req.json().catch(() => null)) as { hash?: string; text?: string; slug?: string; address?: string; signature?: string } | null;
+  const b = (await req.json().catch(() => null)) as { hash?: string; text?: string; slug?: string; address?: string; signature?: string; shipping?: string } | null;
   const text = String(b?.text || "").slice(0, 8000);
   const hash = String(b?.hash || "").toLowerCase().replace(/[^0-9a-f]/g, "");
   const slug = String(b?.slug || "").toLowerCase();
@@ -553,9 +553,10 @@ async function commissionTerms(req: Request, env: Env, id: number): Promise<Resp
     ok = verifySep53(parties.collector, `CENAME terms\n${id}\n${hash}`, b.signature);
   }
   if (!ok) return json({ error: "not_collector" }, 403);
-  const rec = { slug, hash, text, at: Date.now() };
+  const shipping = b?.shipping === "coordinate" || b?.shipping === "none" ? b.shipping : undefined;
+  const rec = { slug, hash, text, at: Date.now(), ...(shipping ? { shipping } : {}) };
   await env.KV.put(key, JSON.stringify(rec));
-  return json({ ok: true, hash, slug });
+  return json({ ok: true, hash, slug, ...(shipping ? { shipping } : {}) });
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));

@@ -41,11 +41,8 @@ const RAMPS = [
   { name: "MoneyGram", href: "https://xramps.moneygram.com/", hint: "rampMoneyGram" as const },
   { name: "Bitso", href: "https://bitso.com/ar", hint: "rampBitso" as const },
 ];
-const SHIPPERS = [
-  { name: "DHL Express", href: "https://www.dhl.com/ar-es/home/express.html" },
-  { name: "FedEx", href: "https://www.fedex.com/es-ar/home.html" },
-  { name: "Correo Argentino", href: "https://www.correoargentino.com.ar/serviciosinternacionales" },
-];
+const SHIPPERS = ["DHL Express", "FedEx", "Correo Argentino"] as const;
+type Shipping = "none" | "coordinate";
 function SoonList({ items, tag, hints }: { items: { name: string; href: string; hint?: string }[]; tag: string; hints?: Record<string, string> }) {
   return (
     <ul className="soon-list">
@@ -60,15 +57,35 @@ function SoonList({ items, tag, hints }: { items: { name: string; href: string; 
     </ul>
   );
 }
-function ShipBlock({ t, href }: { t: any; href: string }) {
+function ShipChoice({ t, value, onChange }: { t: any; value: Shipping; onChange: (v: Shipping) => void }) {
+  const withShip = value === "coordinate";
   return (
     <div className="ship-block">
-      <p className="label">{t.shipH}</p>
-      <p className="small">{t.shipLede}</p>
-      <a className="btn ink wide" href={href}>{t.shipWithArtist}</a>
-      <SoonList items={SHIPPERS} tag={t.shipSoon} />
+      <p className="label">{t.shipAsk}</p>
+      <div className="ship-choice" role="radiogroup" aria-label={t.shipAsk}>
+        <button type="button" role="radio" aria-checked={!withShip} className={!withShip ? "on" : ""} onClick={() => onChange("none")}>{t.shipNo}</button>
+        <button type="button" role="radio" aria-checked={withShip} className={withShip ? "on" : ""} onClick={() => onChange("coordinate")}>{t.shipYes}</button>
+      </div>
+      {withShip && (
+        <ul className="ship-opts">
+          <li>
+            <button type="button" className="ship-opt on" aria-pressed="true">{t.shipWithArtist}</button>
+          </li>
+          {SHIPPERS.map((name) => (
+            <li key={name}>
+              <button type="button" className="ship-opt soon" disabled>
+                <span>{name}</span>
+                <span className="soon-tag">{t.shipSoon}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
+}
+function termsForLetter(base: string, shipping: Shipping, note: string) {
+  return shipping === "coordinate" ? `${base}\n\n${note}` : base;
 }
 const pad = (n: number) => String(n).padStart(4, "0");
 type Demo = { collector: string; artist: string };
@@ -667,6 +684,7 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, co
   // price, delivery and royalties come from the published profile (server), never from local edits
   const ty: CommissionType | undefined = (P.published?.types || a.types).find((x: CommissionType) => x.id === typeId);
   const [text, setText] = useState("");
+  const [shipping, setShipping] = useState<Shipping>("none");
   if (!ty) return <section className="sheet"><p>{t.noType}</p><a href="#/">{t.backProfile}</a></section>;
   const q = ty.priceUsdc / 4;
   const artistAddr = P.isKatho && demo ? demo.artist : a.address;
@@ -679,9 +697,10 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, co
         deadlineSecs: DEMO ? 120 : Math.round(ty.deliveryDays * 86400), royaltyBps: Math.round(ty.royaltyPct * 100),
       });
       addLog(r.value, t.logCreated, r.hash);
-      const termsText = renderTerms(a.terms, t === DICTS.en ? "en" : "es");
+      const lang = t === DICTS.en ? "en" : "es";
+      const termsText = termsForLetter(renderTerms(a.terms, lang), shipping, t.shipCoordNote);
       const hash = await hashTerms(termsText);
-      await API.saveCommissionTerms(Number(r.value), { hash, text: termsText, slug: a.slug }, signer);
+      await API.saveCommissionTerms(Number(r.value), { hash, text: termsText, slug: a.slug, shipping }, signer);
       API.notifyCommission(Number(r.value)); // email / push to the artist (fire and forget)
       setToast({ msg: t.letterSent(artistName), hash: r.hash });
       go(`#/encargo/${r.value}`);
@@ -700,17 +719,21 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, co
           <textarea value={text} onChange={(e) => setText(e.target.value)} rows={6} maxLength={400} placeholder={t.placeholder} />
         </label>
         <p className="sign-off">{t.love}<br /><span className="sign-name">{signer ? (selfName(me || {}, signer) || t.yourSign) : t.yourSign}</span></p>
+        {isPhysical(ty) && <ShipChoice t={t} value={shipping} onChange={setShipping} />}
         <div className="ticket">
           <p className="label">{t.whatYouSign}</p>
           <dl>
             <div><dt>{t.workValue}</dt><dd>{money(ty.priceUsdc)}</dd></div>
             {(["budget", "sketches", "jpg", "finals"] as const).map((k) => <div key={k}><dt>{t.msWhen[k]}</dt><dd>25% · {money(q)}</dd></div>)}
             <div><dt>{t.deliveryIn}</dt><dd>{t.days(ty.deliveryDays)}</dd></div>
+            {isPhysical(ty) && (shipping === "coordinate"
+              ? <div className="full"><dt>{t.shipH}</dt><dd>{t.shipCoordNote}</dd></div>
+              : <div><dt>{t.shipH}</dt><dd>{t.shipNo}</dd></div>)}
             <div><dt><Tip t={t} id="roy-tip" label={t.royaltiesFor(artistName)} text={t.royaltyTip} link={["/terminos#regalias", t.royaltyMore]} /></dt><dd>{t.inResales(ty.royaltyPct)}</dd></div>
           </dl>
           <p className="small">{t.refundNote}</p>
         </div>
-        <ArtistTermsBox t={t} name={artistName} text={renderTerms(a.terms, t === DICTS.en ? "en" : "es")} />
+        <ArtistTermsBox t={t} name={artistName} text={termsForLetter(renderTerms(a.terms, t === DICTS.en ? "en" : "es"), shipping, t.shipCoordNote)} />
         {signer ? (
           <><p className="small terms-ok">{t.bySigning} <a href="/terminos" target="_blank" rel="noreferrer">{t.termsLink}</a>.</p>
           <button className="btn ink wide" disabled={!!busy} onClick={sign}>{t.signAndKeep(fmt(ty.priceUsdc))}</button></>
@@ -720,7 +743,6 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, co
             <button className="btn ink" disabled={!!busy} onClick={() => setEnterOpen(true)}>{t.login}</button>
           </div>
         )}
-        {ty && isPhysical(ty) && <ShipBlock t={t} href={`/@${a.slug || P.published?.slug || ""}#contacto`} />}
       </section>
     </>
   );
@@ -773,7 +795,7 @@ function DeliverForm({ t, busy, label, intro, onSend, run, dnda }: any) {
 
 function Ticket({ id, t, signer, run, setToast, tick, busy, demo, nameOf, resolve, artistName, P }: any) {
   const [c, setC] = useState<S.Commission | null | undefined>(undefined);
-  const [snap, setSnap] = useState<{ hash: string; text?: string } | null>(null);
+  const [snap, setSnap] = useState<API.TermsSnap | null>(null);
   const now = useNow();
   useEffect(() => { S.getCommission(id).then((x) => { setC(x); resolve(x.artist); }).catch(() => setC(null)); }, [id, tick]);
   useEffect(() => { API.getCommissionTerms(id).then((v) => setSnap(v)).catch(() => setSnap(null)); }, [id, tick]);
@@ -833,6 +855,8 @@ function Ticket({ id, t, signer, run, setToast, tick, busy, demo, nameOf, resolv
           {c.refunded > 0n && <div><dt>{t.refunded}</dt><dd>{usd(c.refunded)}</dd></div>}
           <div><dt>{t.deadline}</dt><dd>{st === 5 || st === 6 ? t.fulfilled : st === 7 || expired ? t.expiredLc : t.expiresIn(fmtLeft(t, left))}</dd></div>
           <div><dt>{t.royalties}</dt><dd>{c.royalty_bps / 100}%</dd></div>
+          {snap?.shipping === "coordinate" && <div className="full"><dt>{t.shipH}</dt><dd>{t.shipCoordNote}</dd></div>}
+          {snap?.shipping === "none" && isPhysical({ title: c.title }) && <div><dt>{t.shipH}</dt><dd>{t.shipNo}</dd></div>}
         </dl>
         {snap?.hash && (
           <details className="artist-terms">
@@ -881,7 +905,6 @@ function Ticket({ id, t, signer, run, setToast, tick, busy, demo, nameOf, resolv
         </div>
         {st <= 5 && <Extension c={c} t={t} signer={signer} isArtist={isArtist} isCollector={isCollector} busy={busy} step={step} />}
         {c.extensions > 0 && <p className="small mono">{t.extCount(c.extensions)}</p>}
-        {isPhysical({ title: c.title }) && <ShipBlock t={t} href={`${location.pathname}#contacto`} />}
         <Journal id={id} t={t} isArtist={isArtist} run={run} tick={tick} signer={signer} artistAddr={c.artist} />
         {logs.length > 0 && (
           <div className="diary">
