@@ -13,7 +13,7 @@ const contract = new Contract(CONTRACT_ID);
 const USDC = new Asset("USDC", USDC_ISSUER);
 const READER = "GACCLHPYOUDSE762U3NU2XCPQE27EVNVVS7PQIOSZAUT75ZRJFNW7ZFA";
 
-export type Signer = { address: string; kind: "freighter" | "local" | "embedded"; sign: (xdr: string) => Promise<string>; signMessage: (msg: string) => Promise<string> };
+export type Signer = { address: string; kind: "freighter" | "local" | "embedded" | "kit"; sign: (xdr: string) => Promise<string>; signMessage: (msg: string) => Promise<string> };
 
 const sep53 = async (msg: string) => Buffer.from(await crypto.subtle.digest("SHA-256", Buffer.concat([Buffer.from("Stellar Signed Message:\n"), Buffer.from(msg)])));
 
@@ -177,4 +177,21 @@ export async function donate(s: Signer, to: string, amount: number): Promise<str
     if (/no_trust|no_destination/.test(codes)) throw new Error(err("artistNoUsdc"));
     throw new Error(err("donationFail"));
   }
+}
+
+/** Any Stellar wallet (xBull, Albedo, Lobstr, Hana, Rabet…) through Stellar Wallets Kit. Loaded only when the user picks it. */
+export async function kitSigner(): Promise<Signer> {
+  const { StellarWalletsKit } = await import("@creit.tech/stellar-wallets-kit/sdk");
+  const { defaultModules } = await import("@creit.tech/stellar-wallets-kit/modules/utils");
+  StellarWalletsKit.init({ modules: defaultModules(), network: NETWORK_PASSPHRASE as any });
+  const { address } = await StellarWalletsKit.authModal();
+  return {
+    address, kind: "kit",
+    sign: async (x) => (await StellarWalletsKit.signTransaction(x, { networkPassphrase: NETWORK_PASSPHRASE, address })).signedTxXdr,
+    signMessage: async (m) => {
+      const r: any = await StellarWalletsKit.signMessage(m, { networkPassphrase: NETWORK_PASSPHRASE, address });
+      const sm = r.signedMessage;
+      return typeof sm === "string" ? sm : Buffer.from(sm).toString("base64");
+    },
+  };
 }

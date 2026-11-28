@@ -148,6 +148,7 @@ export default function App() {
   };
   const loginPassword = (u: string, pw: string, mode: "signin" | "signup") => run(mode === "signup" ? t.creatingAccount : t.signingIn, async () => { const r = await API.loginPassword(u, pw, mode); await readyEmbedded(r.address); });
   const loginGoogle = (credential: string) => run(t.signingIn, async () => { const r: any = await API.loginGoogle(credential); await readyEmbedded(r.address); });
+  const loginKit = () => run(t.openingWallet, async () => { const w = await S.kitSigner(); setWallet(w); await API.loginWallet(w); setEnterOpen(false); });
   const loginFreighter = () => run(t.openingFreighter, async () => { const w = await S.freighterSigner(); setWallet(w); localStorage.setItem("cename.wallet", "freighter"); await API.loginWallet(w); setEnterOpen(false); });
   const ctx = { t, lang: prefs.lang, signer, wallet, demo: demoAddrs, role, pickRole, setupDemo, connect, prepare, busy, tick, run, setToast, mine, nameOf, resolve, P, artistName, me: meState, signIn, enterOpen, setEnterOpen, signOut };
 
@@ -157,8 +158,8 @@ export default function App() {
         <a className="logo" href="/">CENAME</a>
         <Controls {...ctx} prefs={prefs} signOut={signOut} />
       </header>
-      <WalletBar {...ctx} disconnect={() => { setWallet(null); localStorage.removeItem("cename.wallet"); }} />
-      {enterOpen && !meState.session && <LoginModal {...ctx} toast={toast} clearToast={() => setToast(null)} loginPassword={loginPassword} loginGoogle={loginGoogle} loginFreighter={loginFreighter} onClose={() => setEnterOpen(false)} />}
+      {!(landing && !signer) && <WalletBar {...ctx} disconnect={() => { setWallet(null); localStorage.removeItem("cename.wallet"); }} />}
+      {enterOpen && !meState.session && <LoginModal {...ctx} toast={toast} clearToast={() => setToast(null)} loginPassword={loginPassword} loginGoogle={loginGoogle} loginFreighter={loginFreighter} loginKit={loginKit} onClose={() => setEnterOpen(false)} />}
       {toast && (
         <div className={`note ${toast.err ? "err" : ""}`} role="status">
           <span>{toast.msg}</span>
@@ -1175,7 +1176,7 @@ function Tip({ id, label, text, link }: { t: T; id: string; label: string; text:
 }
 
 // ---------- login modal: Google · username + password · wallet (and the test accounts) ----------
-function LoginModal({ t, busy, onClose, loginPassword, loginGoogle, loginFreighter, setupDemo, signer, signIn, run, toast, clearToast }: any) {
+function LoginModal({ t, busy, onClose, loginPassword, loginGoogle, loginFreighter, loginKit, setupDemo, signer, signIn, run, toast, clearToast }: any) {
   const [mode, setMode] = useState<"signin" | "signup">("signup");
   const [u, setU] = useState(""); const [pw, setPw] = useState("");
   const [gid, setGid] = useState<string | null | undefined>(undefined);
@@ -1212,6 +1213,7 @@ function LoginModal({ t, busy, onClose, loginPassword, loginGoogle, loginFreight
           <p className="label">{t.withWallet}</p>
           <p className="small hint">{t.walletHint}</p>
           <button className="btn wide" disabled={!!busy} onClick={loginFreighter}>{t.connectFreighter}</button>
+          <button className="btn wide" disabled={!!busy} onClick={loginKit}>{t.otherWallet}</button>
           {signer?.kind === "local" && <button className="btn wide" disabled={!!busy} onClick={signIn}>{t.signIn} · {short(signer.address)}</button>}
         </div>
         <p className="small login-try">{t.orTry} <button className="link" disabled={!!busy} onClick={() => { onClose(); setupDemo(false); }}>{t.useTestAccounts}</button></p>

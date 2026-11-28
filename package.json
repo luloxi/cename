@@ -24,6 +24,7 @@
   "packageManager": "pnpm@12.23.0",
   "type": "module",
   "dependencies": {
+    "@creit.tech/stellar-wallets-kit": "2.8.0",
     "@stellar/freighter-api": "^6.0.1",
     "@stellar/stellar-sdk": "^17.4.0",
     "buffer": "^6.0.3",

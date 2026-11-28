@@ -356,3 +356,6 @@ button:disabled { cursor:not-allowed; }
 @media (min-width:900px) { .steps-list { grid-template-columns:repeat(3,1fr); } .steps-list li { grid-template-columns:1fr; } }
 .modal .note { margin:10px 0; position:static; }
 .modal .note .x { position:static; min-width:32px; min-height:32px; font-size:20px; }
+.ticket dt .tip-btn { text-align:left; padding-left:0; }
+.steps-list li { align-content:start; }
+.landing-hero h1 { width:fit-content; }
