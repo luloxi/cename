@@ -266,7 +266,7 @@ function CommissionView({ id, signer, run, setToast, tick, busy, demo, pickRole 
           <div><dt>Resguardado ahora</dt><dd><b>{usd(inEscrow)}</b></dd></div>
           <div><dt>Pagado a la artista</dt><dd>{usd(c.released)}</dd></div>
           {c.refunded > 0n && <div><dt>Reembolsado</dt><dd>{usd(c.refunded)}</dd></div>}
-          <div><dt>Plazo</dt><dd>{c.status >= 2 ? "Cumplido" : expired ? "Vencido" : fmtLeft(left)}</dd></div>
+          <div><dt>Plazo</dt><dd>{c.status === 2 || c.status === 3 ? "Cumplido" : c.status === 4 || expired ? "Vencido" : fmtLeft(left)}</dd></div>
           <div><dt>Regalías futuras</dt><dd>{c.royalty_bps / 100}%</dd></div>
         </dl>
         <Timeline s={c.status} />
