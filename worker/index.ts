@@ -19,12 +19,13 @@ export default {
       if (Number(line.balance) >= 50) return json({ error: "Ya tenés USDC de prueba de sobra." }, 400);
       const kp = Keypair.fromSecret(env.FAUCET_SECRET);
       for (let i = 0; i < 4; i++) {
+        try {
         const src = await server.loadAccount(kp.publicKey());
         const tx = new TransactionBuilder(src, { fee: "1000", networkPassphrase: Networks.TESTNET })
           .addOperation(Operation.payment({ destination: address, asset: USDC, amount: "20" })).setTimeout(60).build();
         tx.sign(kp);
-        try { const r = await server.submitTransaction(tx); return json({ hash: r.hash }); }
-        catch { await new Promise((r) => setTimeout(r, 800 + Math.random() * 1500)); }
+        const r = await server.submitTransaction(tx); return json({ hash: r.hash });
+        } catch { await new Promise((r) => setTimeout(r, 800 + Math.random() * 1500)); }
       }
       return json({ error: "El grifo de prueba no pudo enviar. Probá en un rato." }, 502);
     }

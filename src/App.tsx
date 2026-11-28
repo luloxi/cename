@@ -240,7 +240,7 @@ function CommissionView({ id, signer, run, setToast, tick, busy, demo, pickRole 
   if (c === null) return <section className="card"><p>No encontramos el encargo #{id}.</p><a href="#/">Volver</a></section>;
   const me = signer?.address;
   const isArtist = me === c.artist, isCollector = me === c.collector;
-  const left = Number(c.deadline) * 1000 - now;
+  const left = (Number(c.deadline) + 10) * 1000 - now; // +10s: ledger time trails the browser clock
   const expired = left <= 0;
   const inEscrow = c.total - c.released - c.refunded;
   const logs = getLogs(id);
