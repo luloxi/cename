@@ -351,7 +351,12 @@ button:disabled { cursor:not-allowed; }
 .feat .avatar { width:84px; height:84px; border-radius:50%; object-fit:cover; border:2px solid var(--line); }
 .feat b { display:block; font:700 20px var(--type); }
 .feat .small { display:block; }
-.feat-works { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:14px; }
+.feat-works { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:0; }
+.feat-works a, .feat-works img { box-sizing:border-box; }
+.featured > .btn.wide {
+  display:flex; align-items:center; justify-content:center;
+  box-sizing:border-box; width:100%; margin-top:22px;
+}
 .feat-works img { width:100%; aspect-ratio:1; object-fit:cover; border:1.5px solid var(--line); display:block; }
 @media (min-width:900px) { .steps-list { grid-template-columns:repeat(3,1fr); } .steps-list li { grid-template-columns:1fr; } }
 .modal .note { margin:10px 0; position:static; }
@@ -692,3 +697,42 @@ html.dark .switch button.on { background:#F3F3F0; color:#0B0B0B; }
 
 @media (max-width:480px) { .logo { font-size:22px; } .hero { padding-top:28px; } .cp { gap:12px; } }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+
+/* v5 fix: biglink rows stay high-contrast on the transparent dark ground
+   (v4's pastel-ink rule is more specific on .portfolio / .commission / .invite). */
+html.dark :is(.biglink, .biglink.portfolio, .biglink.commission, .biglink.invite, .invite) {
+  --ink:#F3F3F0; --soft:#A2A29E; --line:#F3F3F0; --paper:#0B0B0B; color:var(--ink);
+}
+html.dark :is(.biglink, .biglink.portfolio, .biglink.commission, .invite) b,
+html.dark :is(.biglink, .biglink.portfolio, .biglink.commission, .invite) .small,
+html.dark :is(.biglink, .biglink.portfolio, .biglink.commission, .invite) .label {
+  color:var(--ink);
+}
+html.dark :is(.biglink, .biglink.portfolio, .biglink.commission, .invite) .small,
+html.dark :is(.biglink, .biglink.portfolio, .biglink.commission, .invite) .label {
+  color:var(--soft);
+}
+
+/* commission CTA: accent block, just under the header / Sobre mí */
+.commission-cta { border-top:0; padding:8px 0 28px; }
+@media (min-width:860px) { .commission-cta { padding:8px 0 36px; } }
+.commission-go {
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
+  text-decoration:none; color:#101010; background:var(--rosa);
+  border-radius:var(--r); padding:18px 22px;
+}
+.commission-go b { display:block; font:700 clamp(22px,3.2vw,32px)/1.1 var(--head); letter-spacing:-.03em; color:#101010; }
+.commission-go .small { display:block; margin-top:4px; color:#3A3530; font-size:14px; }
+.commission-go .arrow { font-size:22px; color:#101010; flex:none; }
+.commission-go:hover { filter:brightness(1.04); }
+html.dark .commission-go, html.dark .commission-go:hover {
+  --ink:#101010; --soft:#3A3530; --line:#101010; color:#101010; background:var(--rosa);
+}
+
+/* café stays a pastel accent card so its ink remains dark and readable */
+.donate, html.dark .donate {
+  background:var(--rosa); color:#101010;
+  --ink:#101010; --soft:#4A453F; --line:#101010; --paper:#F7C6D9; --card:#F7C6D9;
+}
+html.dark .donate .h, html.dark .donate p, html.dark .donate .label { color:#101010; }
+html.dark .donate .label { border-color:rgba(16,16,16,.35); }

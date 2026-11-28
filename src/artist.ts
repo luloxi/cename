@@ -60,7 +60,7 @@ export const KATHO: Artist = {
     featuredTitle: "Mis obras",
     featuredLede: "Mis originales llevan certificado de autenticidad firmado por mí.",
     donateTitle: "Invitame un café",
-    donateText: "Si te gusta lo que hago, podés mandarme una donación. Me llega directo, sin intermediarios. Creer, crear, conectar.",
+    donateText: "Si te gusta lo que hago, podés mandarme una donación. Me llega directo, sin intermediarios.",
   },
   awards: [
     "1er lugar arte tradicional · B-Arte, LaBitconf 2025",

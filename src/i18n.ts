@@ -10,7 +10,7 @@ const es = {
   followedArtists: "Artistas que seguís", signToFollow: "Entrá a tu cuenta para seguir artistas.", noFollowsYet: "Todavía no seguís a nadie. Descubrí artistas abajo.",
   feedTitle: "Lo último de tus artistas", discover: "Descubrí artistas", commissionFrom: (v: string) => `Encargar desde US$ ${v}`,
   msProgress: (p: number) => `${p}% liberado`,
-  termsLink: "términos y condiciones", bySigning: "Al firmar aceptás los", termsKicker: "la letra chica, en grande", termsTitle: "Términos y condiciones",
+  termsLink: "términos y condiciones", bySigning: "Al firmar aceptás los", termsTitle: "Términos y condiciones",
   termsUpdated: "Versión de prueba · noviembre de 2026.",
   termsBody: [
     ["Red de prueba", "CENAME funciona en la red de prueba (testnet) de Stellar. Los USDC que se usan no tienen valor real y nadie paga ni cobra plata de verdad."],
@@ -255,7 +255,7 @@ const en: Dict = {
   followedArtists: "Artists you follow", signToFollow: "Sign in to follow artists.", noFollowsYet: "You don't follow anyone yet. Discover artists below.",
   feedTitle: "Latest from your artists", discover: "Discover artists", commissionFrom: (v) => `Commission from $${v}`,
   msProgress: (p) => `${p}% released`,
-  termsLink: "terms and conditions", bySigning: "By signing you accept the", termsKicker: "the fine print, in large type", termsTitle: "Terms and conditions",
+  termsLink: "terms and conditions", bySigning: "By signing you accept the", termsTitle: "Terms and conditions",
   termsUpdated: "Test version · November 2026.",
   termsBody: [
     ["Test network", "CENAME runs on the Stellar test network (testnet). The USDC used has no real value and nobody pays or gets paid real money."],

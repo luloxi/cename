@@ -359,6 +359,18 @@ function Profile(ctx: any) {
         </div>}
       </section>
 
+      {!collector && (
+        <section className="block commission-cta">
+          <a className="commission-go" href="#encargar">
+            <span>
+              <b>{cp("commissionTitle")}</b>
+              <span className="small">{cp("commissionSub")}</span>
+            </span>
+            <span className="arrow" aria-hidden>↓</span>
+          </a>
+        </section>
+      )}
+
       <section className="block linkhub" id="contacto" aria-label="Links">
         {a.portfolio && (
           <a className="biglink portfolio" href={a.portfolio.url} target="_blank" rel="noreferrer">
@@ -368,7 +380,6 @@ function Profile(ctx: any) {
             <span className="arrow" aria-hidden>↗</span>
           </a>
         )}
-        {!collector && <a className="biglink commission" href="#encargar"><b>{cp("commissionTitle")}</b><span className="small">{cp("commissionSub")}</span><span className="arrow" aria-hidden>↓</span></a>}
         {a.links.length > 0 && <ul className="linklist">
           {a.links.map((l) => <li key={l.url}><a className="biglink" href={l.url} target="_blank" rel="noreferrer"><b>{l.label}</b><span className="small">{l.handle}</span><span className="arrow" aria-hidden>↗</span></a></li>)}
         </ul>}
@@ -1178,7 +1189,6 @@ function Terms({ t }: any) {
     <>
       <a className="back" href="/">{t.back}</a>
       <section className="sheet terms">
-        <p className="label">{t.termsKicker}</p>
         <h1 className="h">{t.termsTitle}</h1>
         {t.termsBody.map(([h, p]: [string, string]) => (<div key={h} className="term" id={/^(Regal|Royal)/.test(h) ? "regalias" : undefined}><h2>{h}</h2><p>{p}</p></div>))}
         <p className="small">{t.termsUpdated}</p>
@@ -1487,7 +1497,6 @@ function Landing(ctx: any) {
     <>
       <section className="hero landing-hero">
         <div className="sun" aria-hidden /><div className="band" aria-hidden /><div className="star" aria-hidden>★</div>
-        <p className="label">{t.landKicker}</p>
         <h1>{t.landH1}</h1>
         <p className="claim">{t.landClaim}</p>
         <div className="cta-row">
