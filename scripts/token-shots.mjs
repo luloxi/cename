@@ -26,7 +26,7 @@ async function shot(W, theme, lang, name, open = false) {
 const r = [];
 r.push(await shot(1280, "light", "es", "token-1280-closed"));
 r.push(await shot(390, "light", "es", "token-390-closed"));
-r.push(await shot(1280, "light", "es", "token-1280-open"));
+r.push(await shot(1280, "light", "es", "token-1280-open", true));
 r.push(await shot(1280, "dark", "en", "token-1280-dark-en-closed"));
 console.log(JSON.stringify(r, null, 2));
 await b.close();
