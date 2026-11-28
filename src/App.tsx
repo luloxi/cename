@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Keypair } from "@stellar/stellar-sdk";
 import * as S from "./stellar";
 import * as API from "./api";
@@ -28,6 +28,34 @@ const isTerms = () => /^\/(terminos|terms)\/?$/.test(location.pathname);
 const infoPage = (): "dnda" | "token" | "mine" | "settings" | null => { const p = location.pathname.replace(/\/$/, ""); return p === "/manual-dnda" ? "dnda" : p === "/tokenizacion" ? "token" : p === "/mis-encargos" ? "mine" : p === "/configuracion" || p === "/settings" ? "settings" : null; };
 const scrollTop = () => window.scrollTo({ top: 0, left: 0, behavior: "instant" });
 const go = (h: string) => { location.hash = h; scrollTop(); };
+
+const RETURN_KEY = "cename.return";
+const AFTER_GOOGLE_KEY = "cename.afterGoogle";
+const RESTORE_SCROLL_KEY = "cename.restoreScroll";
+type ReturnTo = { href: string; scroll: number };
+const pageHref = () => location.pathname + location.search + location.hash;
+const saveReturn = () => { try { sessionStorage.setItem(RETURN_KEY, JSON.stringify({ href: pageHref(), scroll: Math.round(scrollY) })); } catch {} };
+const readReturn = (): ReturnTo | null => { try { return JSON.parse(sessionStorage.getItem(RETURN_KEY) || "null"); } catch { return null; } };
+const restoreReturn = () => {
+  const r = readReturn();
+  try { sessionStorage.removeItem(RETURN_KEY); } catch {}
+  if (!r?.href) return;
+  const goScroll = () => scrollTo({ top: r.scroll || 0, left: 0, behavior: "instant" });
+  const stick = () => { goScroll(); requestAnimationFrame(() => requestAnimationFrame(goScroll)); setTimeout(goScroll, 0); setTimeout(goScroll, 50); setTimeout(goScroll, 150); };
+  if (r.href !== pageHref()) {
+    const url = new URL(r.href, location.origin);
+    if (url.pathname === location.pathname && url.search === location.search) {
+      if (url.hash !== location.hash) location.hash = url.hash;
+      stick();
+      return;
+    }
+    try { sessionStorage.setItem(RESTORE_SCROLL_KEY, String(r.scroll || 0)); } catch {}
+    location.assign(r.href);
+    return;
+  }
+  stick();
+};
+
 // Hidden demo mode for the video: ?demo=1 makes every deadline 2 minutes so the refund can be shown live.
 const DEMO = new URLSearchParams(location.search).get("demo") === "1";
 
@@ -166,10 +194,22 @@ export default function App() {
   const [busy, setBusy] = useState("");
   const [tick, setTick] = useState(0);
   const [enterOpen, setEnterOpen] = useState(false);
+  const [afterGoogle, setAfterGoogle] = useState(() => { try { return sessionStorage.getItem(AFTER_GOOGLE_KEY) === "1"; } catch { return false; } });
   const [meState, setMe] = useState<API.Me>({ session: null, profile: null });
   const refresh = () => setTick((x) => x + 1);
   const P = useProfile(slug, tick);
+  const openLogin = (open: boolean) => { if (open) saveReturn(); setEnterOpen(open); };
   useEffect(() => { API.me().then(setMe).catch(() => {}); }, [tick]);
+  useLayoutEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(RESTORE_SCROLL_KEY);
+      if (raw == null) return;
+      sessionStorage.removeItem(RESTORE_SCROLL_KEY);
+      const y = +raw;
+      const goY = () => scrollTo({ top: y, left: 0, behavior: "instant" });
+      goY(); requestAnimationFrame(goY); setTimeout(goY, 50);
+    } catch {}
+  }, []);
   // Google / password accounts: the embedded wallet (signed by the Worker) becomes the signer.
   useEffect(() => {
     const s = meState.session;
@@ -250,20 +290,29 @@ export default function App() {
       setToast({ msg: t.accountReady });
     }
   };
-  const takeSession = async () => { try { setMe(await API.me()); } catch {} };
+  const takeSession = async () => { try { const m = await API.me(); setMe(m); return m; } catch { return null; } };
   const loginPassword = (u: string, pw: string, mode: "signin" | "signup") => run(mode === "signup" ? t.creatingAccount : t.signingIn, async () => { const r = await API.loginPassword(u, pw, mode); await takeSession(); await readyEmbedded(r.address); });
-  const loginGoogle = (credential: string) => run(t.signingIn, async () => { const r: any = await API.loginGoogle(credential); await takeSession(); await readyEmbedded(r.address); });
+  const loginGoogle = (credential: string) => run(t.signingIn, async () => {
+    const r: any = await API.loginGoogle(credential);
+    const me = await takeSession();
+    await readyEmbedded(r.address);
+    if (me && !me.profile) {
+      try { sessionStorage.setItem(AFTER_GOOGLE_KEY, "1"); } catch {}
+      setAfterGoogle(true);
+    }
+  });
   const loginKit = () => run(t.openingWallet, async () => { const w = await S.kitSigner(); setWallet(w); await API.loginWallet(w); await takeSession(); setEnterOpen(false); });
   const loginFreighter = () => run(t.openingFreighter, async () => { const w = await S.freighterSigner(); setWallet(w); localStorage.setItem("cename.wallet", "freighter"); await API.loginWallet(w); await takeSession(); setEnterOpen(false); });
-  const ctx = { t, lang: prefs.lang, signer, wallet, demo: demoAddrs, role, pickRole, setupDemo, connect, prepare, busy, tick, run, setToast, mine, nameOf, resolve, P, artistName, me: meState, signIn, enterOpen, setEnterOpen, signOut };
+  const ctx = { t, lang: prefs.lang, signer, wallet, demo: demoAddrs, role, pickRole, setupDemo, connect, prepare, busy, tick, run, setToast, mine, nameOf, resolve, P, artistName, me: meState, signIn, enterOpen, setEnterOpen: openLogin, signOut };
 
   return (
     <div className="paper">
       <header className="top">
         <a className="logo" href="/">CENAME</a>
-        <Controls {...ctx} prefs={prefs} signOut={signOut} leaveDemo={() => { localStorage.removeItem("cename.demo"); setDemo(null); }} switchAccount={() => { signOut(); localStorage.removeItem("cename.demo"); setDemo(null); setEnterOpen(true); }} />
+        <Controls {...ctx} prefs={prefs} signOut={signOut} leaveDemo={() => { localStorage.removeItem("cename.demo"); setDemo(null); }} switchAccount={() => { signOut(); localStorage.removeItem("cename.demo"); setDemo(null); openLogin(true); }} />
       </header>
       {enterOpen && !meState.session && <LoginModal {...ctx} toast={toast} clearToast={() => setToast(null)} loginPassword={loginPassword} loginGoogle={loginGoogle} loginFreighter={loginFreighter} loginKit={loginKit} onClose={() => setEnterOpen(false)} />}
+      {afterGoogle && meState.session && !meState.profile && <AfterLogin t={t} onCreate={() => { try { sessionStorage.removeItem(AFTER_GOOGLE_KEY); } catch {} setAfterGoogle(false); location.href = "/crear"; }} onExplore={() => { try { sessionStorage.removeItem(AFTER_GOOGLE_KEY); } catch {} setAfterGoogle(false); restoreReturn(); }} />}
       {toast && (
         <div className={`note ${toast.err ? "err" : ""}`} role="status">
           <span>{toast.msg}</span>
@@ -1011,7 +1060,7 @@ function Uploader({ t, onUrl, multiple, label, run }: any) {
   );
 }
 
-function IdentityFields({ t, d, set, run, create, slugState }: any) {
+function IdentityFields({ t, d, set, run, create, slugState, minimal }: any) {
   return (<>
     <label>{t.name}<input data-path="name" value={d.name} onChange={(e) => set({ name: e.target.value, ...(create && !slugState.touched ? { slug: toSlug(e.target.value) } : {}) })} maxLength={LIMITS.name} placeholder="Ana Pintora" /></label>
     {create && (
@@ -1020,22 +1069,22 @@ function IdentityFields({ t, d, set, run, create, slugState }: any) {
         {d.slug && <span className={`hint ${slugState.free ? "ok" : "bad"}`}>{slugState.free === null ? "…" : slugState.free ? t.handleFree : t.handleTaken}</span>}
       </label>
     )}
-    <label>{t.tagline}<input data-path="tagline" value={d.tagline} onChange={(e) => set({ tagline: e.target.value })} maxLength={LIMITS.tagline} /></label>
-    <label>{t.place}<input data-path="place" value={d.place} onChange={(e) => set({ place: e.target.value })} maxLength={LIMITS.place} /></label>
+    {!minimal && <label>{t.tagline}<input data-path="tagline" value={d.tagline} onChange={(e) => set({ tagline: e.target.value })} maxLength={LIMITS.tagline} /></label>}
+    {!minimal && <label>{t.place}<input data-path="place" value={d.place} onChange={(e) => set({ place: e.target.value })} maxLength={LIMITS.place} /></label>}
     <div className="photo-row">
       {d.avatar ? <img className="avatar mini" src={d.avatar} alt="" /> : <span className="avatar mini initial" aria-hidden>{(d.name || "·").charAt(0)}</span>}
       <div className="grow">
-        <span className="flabel">{t.photo}</span>
+        <span className="flabel">{minimal ? t.photoOptional : t.photo}</span>
         <div className="row"><Uploader t={t} run={run} label={t.uploadPhoto} onUrl={(u: string) => set({ avatar: u })} /></div>
         <input data-path="avatar" aria-label={t.orPaste} placeholder={t.orPaste} value={d.avatar} onChange={(e) => set({ avatar: e.target.value })} />
       </div>
     </div>
-    <label>{t.yourBio}<textarea data-path="bio" rows={4} value={d.bio} onChange={(e) => set({ bio: e.target.value })} maxLength={LIMITS.bio} /></label>
+    {!minimal && <label>{t.yourBio}<textarea data-path="bio" rows={4} value={d.bio} onChange={(e) => set({ bio: e.target.value })} maxLength={LIMITS.bio} /></label>}
   </>);
 }
 const toSlug = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9_]+/g, "").slice(0, 24);
 
-function LinksWorksFields({ t, d, set, run }: any) {
+function LinksWorksFields({ t, d, set, run, works = true }: any) {
   const setLink = (i: number, k: keyof LinkItem, v: string) => set({ links: d.links.map((l: LinkItem, j: number) => (j === i ? { ...l, [k]: v } : l)) });
   return (<>
     <label>{t.portfolioUrl}<input data-path="portfolio.url" value={d.portfolio?.url || ""} onChange={(e) => set({ portfolio: { label: "Portfolio", url: e.target.value, note: d.portfolio?.note || "" } })} placeholder="tunombre.com" /></label>
@@ -1050,7 +1099,7 @@ function LinksWorksFields({ t, d, set, run }: any) {
       ))}
       {d.links.length < 12 && <button type="button" className="link" onClick={() => set({ links: [...d.links, blankLink()] })}>{t.addLink}</button>}
     </fieldset>
-    <fieldset className="plain"><legend>{t.works}</legend>
+    {works && <fieldset className="plain"><legend>{t.works}</legend>
       <div className="thumbs">
         {d.works.map((w: any, i: number) => (
           <div className="thumb" key={i}>
@@ -1065,7 +1114,7 @@ function LinksWorksFields({ t, d, set, run }: any) {
         <Uploader t={t} run={run} multiple label={t.uploadWorks} onUrl={(u: string) => set((p: Artist) => ({ works: [...p.works, { src: u, title: "" }] }))} />
         <button type="button" className="link" onClick={() => set({ works: [...d.works, { src: "", title: "" }] })}>{t.addWorkUrl}</button>
       </div>}
-    </fieldset>
+    </fieldset>}
   </>);
 }
 
@@ -1173,12 +1222,19 @@ function Editor({ t, P, signer, run, setToast, busy, me, signIn }: any) {
         {P.local && <p className="note">{t.localChanges} <button className="link" onClick={() => P.saveLocal(null)}>{t.discard}</button></p>}
         {restored && <p className="note">{t.draftRestored} <button className="link" onClick={discardDraft}>{t.discardDraft}</button></p>}
         <div className="form" ref={formRef} onInput={clearProblem}>
-          {d.kind !== "collector" && <TypesFields t={t} d={d} set={set} run={run} />}
-          {d.kind !== "collector" && <TermsFields t={t} lang={t === DICTS.en ? "en" : "es"} d={d} set={set} />}
           {pub.canEdit && (<>
             <IdentityFields t={t} d={d} set={set} run={run} />
-            <LinksWorksFields t={t} d={d} set={set} run={run} />
-            <CopyFields t={t} d={d} set={set} />
+            <LinksWorksFields t={t} d={d} set={set} run={run} works={d.kind !== "collector"} />
+            <div className="artist-mode">
+              <label className="check"><input type="checkbox" checked={d.kind !== "collector"} onChange={(e) => {
+                if (e.target.checked) set({ kind: "artist", types: d.types.length ? d.types : t.defaultTypes.map((x: CommissionType) => ({ ...x })), donation: d.donation?.enabled ? d.donation : { enabled: true, suggestedUsdc: 2 } });
+                else set({ kind: "collector" });
+              }} /> {t.enableArtistMode}</label>
+              <p className="small hint">{t.enableArtistHint}</p>
+            </div>
+            {d.kind !== "collector" && <TypesFields t={t} d={d} set={set} run={run} />}
+            {d.kind !== "collector" && <TermsFields t={t} lang={t === DICTS.en ? "en" : "es"} d={d} set={set} />}
+            {d.kind !== "collector" && <CopyFields t={t} d={d} set={set} />}
             <label>{t.googleEdit}<input data-path="googleEmail" type="email" value={d.googleEmail || ""} onChange={(e) => set({ googleEmail: e.target.value })} placeholder="tu@gmail.com" /></label>
           </>)}
           {!pub.canEdit && <label>{t.yourBio}<textarea data-path="bio" rows={4} value={d.bio} onChange={(e) => set({ bio: e.target.value })} maxLength={LIMITS.bio} /></label>}
@@ -1196,7 +1252,7 @@ function Editor({ t, P, signer, run, setToast, busy, me, signIn }: any) {
 }
 
 function Create({ t, signer, wallet, demo, setupDemo, connect, run, setToast, busy, me, signIn, pickRole, role, setEnterOpen }: any) {
-  const blank: Artist = { slug: "", name: "", tagline: "", place: "", bio: "", address: "", avatar: "", portfolio: null, links: [blankLink(), blankLink()], awards: [], works: [], types: t.defaultTypes.map((x: CommissionType) => ({ ...x })), donation: { enabled: true, suggestedUsdc: 2 } };
+  const blank: Artist = { slug: "", name: "", tagline: "", place: "", bio: "", address: "", avatar: "", portfolio: null, links: [], awards: [], works: [], types: [], donation: { enabled: false, suggestedUsdc: 1 }, kind: "collector" };
   const { d, set } = useDraft(blank);
   const [stepN, setStep] = useState(0);
   const [touched, setTouched] = useState(false);
@@ -1209,10 +1265,14 @@ function Create({ t, signer, wallet, demo, setupDemo, connect, run, setToast, bu
   }, [d.slug]);
   const signedIn = !!me.session?.address && me.session.address === signer?.address;
   useEffect(() => { if (stepN === 0 && signedIn && !me.profile) setStep(1); }, [signedIn, me.profile]);
-  useEffect(() => { if (!wallet && demo && role !== "artist") pickRole("artist"); }, [demo, wallet, role]);
+  useEffect(() => {
+    if (!d.name && me.session?.name) {
+      const name = me.session.name as string;
+      set({ name, ...(!touched ? { slug: toSlug(name) } : {}), googleEmail: me.session.email || d.googleEmail });
+    }
+  }, [me.session?.name]);
   const publish = () => run(t.publishing, async () => {
-    const base = d.kind === "collector" ? { ...d, types: [], donation: { enabled: false, suggestedUsdc: 1 } } : d;
-    const c = clean({ ...base, address: signer.address });
+    const c = clean({ ...d, kind: "collector", types: [], donation: { enabled: false, suggestedUsdc: 1 }, address: signer.address, googleEmail: d.googleEmail || me.session?.email || "" });
     const pr = checkProfile(c);
     if (pr) { setToast({ msg: describeProblem(pr, c, t === DICTS.en ? "en" : "es"), err: true }); return; }
     let r: { slug: string };
@@ -1245,30 +1305,10 @@ function Create({ t, signer, wallet, demo, setupDemo, connect, run, setToast, bu
             <button className="btn ink wide" disabled={!!busy} onClick={signIn}>{t.signIn}</button>
           </>)}
         </>)}
-        {stepN === 1 && (<div className="form">
-          <p className="label">{t.step(1)} · {t.hello}</p>
-          <div className="switch kind-switch" role="radiogroup" aria-label={t.profileKind}>
-            <button type="button" role="radio" aria-checked={d.kind !== "collector"} className={d.kind !== "collector" ? "on" : ""} onClick={() => set({ kind: "artist" })}>{t.iAmArtist}</button>
-            <button type="button" role="radio" aria-checked={d.kind === "collector"} className={d.kind === "collector" ? "on" : ""} onClick={() => set({ kind: "collector" })}>{t.iAmCollector}</button>
-          </div>
-          <p className="small hint">{d.kind === "collector" ? t.collectorHint : t.artistHint}</p>
+        {stepN === 1 && (<div className="form create-form">
           <p className="small">{t.signedAs(selfName(me || {}, signer))}</p>
-          <IdentityFields t={t} d={d} set={set} run={run} create slugState={{ touched, touch: () => setTouched(true), free }} />
-          <button className="btn ink wide" disabled={!can1} onClick={() => (can1 ? setStep(2) : setToast({ msg: t.needName, err: true }))}>{t.continue}</button>
-        </div>)}
-        {stepN === 2 && (<div className="form">
-          <p className="label">{t.step(2)} · {t.step2}</p>
-          <LinksWorksFields t={t} d={d} set={set} run={run} />
-          <div className="row between"><button className="link" onClick={() => setStep(1)}>{t.backStep}</button>{d.kind === "collector"
-            ? <button className="btn ink" disabled={!!busy} onClick={publish}>{t.publish}</button>
-            : <button className="btn ink" onClick={() => setStep(3)}>{t.continue}</button>}</div>
-        </div>)}
-        {stepN === 3 && (<div className="form">
-          <p className="label">{t.step(3)} · {t.step3}</p>
-          <p className="small">{t.step3Text}</p>
-          <TypesFields t={t} d={d} set={set} run={run} />
-          <TermsFields t={t} lang={t === DICTS.en ? "en" : "es"} d={d} set={set} />
-          <div className="row between"><button className="link" onClick={() => setStep(2)}>{t.backStep}</button><button className="btn ink" disabled={!!busy} onClick={publish}>{t.publish}</button></div>
+          <IdentityFields t={t} d={d} set={set} run={run} create minimal slugState={{ touched, touch: () => setTouched(true), free }} />
+          <button className="btn ink wide" disabled={!can1 || !!busy} onClick={() => (can1 ? publish() : setToast({ msg: t.needName, err: true }))}>{t.publish}</button>
         </div>)}
       </section>
     </>
@@ -1526,19 +1566,30 @@ const DndaManual = ({ t }: any) => <LongPage t={t} page={DNDA[t === DICTS.en ? "
 function Tokenization({ t }: any) {
   const page = TOKEN[t === DICTS.en ? "en" : "es"];
   useEffect(() => { document.title = `${page.title} · CENAME`; }, [page.title]);
+  const legal = (paras: string[], src?: { label: string; url: string }[]) => (
+    <details className="legal-ver">
+      <summary>{t.legalVersion}</summary>
+      <div className="acc-legal">
+        {paras.map((x) => <p key={x}>{x}</p>)}
+        {src && <p className="small src">{t.sources}: {src.map((x, i) => <span key={x.url}>{i ? " · " : ""}<a href={x.url} target="_blank" rel="noreferrer">{x.label} ↗</a></span>)}</p>}
+      </div>
+    </details>
+  );
   return (
     <>
       <a className="back" href="/">{t.back}</a>
       <article className="sheet longpage token-page">
         <p className="label">{page.kicker}</p>
         <h1 className="h">{page.title}</h1>
-        <p className="lede-big">{page.lede}</p>
+        <p className="lede-plain">{page.ledePlain || page.lede}</p>
+        {page.ledePlain && legal([page.lede])}
         {page.secs.map((sec) => (
           <details key={sec.h} className="acc">
             <summary>{sec.h}</summary>
             <div className="acc-body">
-              {sec.p.map((x) => <p key={x}>{x}</p>)}
-              {sec.src && <p className="small src">{t.sources}: {sec.src.map((x, i) => <span key={x.url}>{i ? " · " : ""}<a href={x.url} target="_blank" rel="noreferrer">{x.label} ↗</a></span>)}</p>}
+              {(sec.plain || sec.p).map((x) => <p key={x}>{x}</p>)}
+              {sec.plain && legal(sec.p, sec.src)}
+              {!sec.plain && sec.src && <p className="small src">{t.sources}: {sec.src.map((x, i) => <span key={x.url}>{i ? " · " : ""}<a href={x.url} target="_blank" rel="noreferrer">{x.label} ↗</a></span>)}</p>}
             </div>
           </details>
         ))}
@@ -1570,6 +1621,28 @@ function Tip({ id, label, text, link }: { t: T; id: string; label: string; text:
 }
 
 // ---------- login modal: Google · username + password · wallet (and the test accounts) ----------
+
+function AfterLogin({ t, onCreate, onExplore }: { t: any; onCreate: () => void; onExplore: () => void }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onExplore();
+    addEventListener("keydown", k);
+    return () => removeEventListener("keydown", k);
+  }, [onExplore]);
+  return (
+    <div className="modal-veil" onClick={(e) => e.target === e.currentTarget && onExplore()}>
+      <div className="modal login after-login" role="dialog" aria-modal="true" aria-labelledby="after-login-title">
+        <button className="x" onClick={onExplore} aria-label={t.close}>×</button>
+        <h2 className="h" id="after-login-title">{t.afterGoogleH}</h2>
+        <p className="lede">{t.afterGoogleLede}</p>
+        <div className="cta-row">
+          <button type="button" className="btn ink" onClick={onCreate}>{t.createProfile}</button>
+          <button type="button" className="btn" onClick={onExplore}>{t.keepExploring}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function LoginModal({ t, busy, onClose, loginPassword, loginGoogle, loginFreighter, loginKit, setupDemo, signer, signIn, run, toast, clearToast }: any) {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [u, setU] = useState(""); const [pw, setPw] = useState("");
@@ -1708,13 +1781,64 @@ function Notifications({ t, me, run, setToast, busy }: any) {
 }
 
 // ---------- landing: what CENAME is, in plain words ----------
+function fitLandingHero(root: HTMLElement) {
+  const h1 = root.querySelector("h1") as HTMLElement | null;
+  const claim = root.querySelector(".claim") as HTMLElement | null;
+  const cta = root.querySelector(".cta-row") as HTMLElement | null;
+  if (!h1 || !claim) return;
+  const header = document.querySelector("header.top") as HTMLElement | null;
+  const topH = header ? Math.round(header.getBoundingClientRect().bottom) : 57;
+  root.style.setProperty("--top-h", `${topH}px`);
+  const avail = window.innerHeight - topH;
+  const cs = getComputedStyle(root);
+  const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  const budget = Math.max(120, avail - pad);
+  const box = (el: HTMLElement) => {
+    const s = getComputedStyle(el);
+    return el.offsetHeight + parseFloat(s.marginTop) + parseFloat(s.marginBottom);
+  };
+  const apply = (fs: number) => {
+    h1.style.fontSize = `${fs}px`;
+    claim.style.fontSize = `${Math.max(16, Math.min(28, Math.round(fs * 0.125)))}px`;
+  };
+  const overflowX = () => h1.scrollWidth > Math.ceil(h1.clientWidth) + 1 || h1.scrollWidth > root.clientWidth + 1;
+  const fits = (fs: number, withCta: boolean) => {
+    apply(fs);
+    if (overflowX()) return false;
+    return box(h1) + box(claim) + (withCta && cta ? box(cta) : 0) <= budget;
+  };
+  const search = (withCta: boolean) => {
+    let lo = 36, hi = Math.min(320, Math.floor(budget * 0.55)), best = 36;
+    if (!fits(lo, withCta)) return null;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (fits(mid, withCta)) { best = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    apply(best);
+    return best;
+  };
+  if (search(true) == null) search(false);
+}
+
 function Landing(ctx: any) {
   const { t } = ctx;
+  const heroRef = useRef<HTMLElement>(null);
   useEffect(() => { document.title = t.landTitle; }, [t]);
+  useLayoutEffect(() => {
+    const hero = heroRef.current;
+    if (!hero) return;
+    const fit = () => fitLandingHero(hero);
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(hero);
+    document.fonts?.ready.then(fit);
+    addEventListener("resize", fit);
+    return () => { ro.disconnect(); removeEventListener("resize", fit); };
+  }, [t.landH1, t.landClaim]);
   const katho = { slug: KATHO_SLUG, name: KATHO.name, avatar: KATHO.avatar, tagline: KATHO.tagline, place: KATHO.place, works: KATHO.works.slice(0, 3), types: KATHO.types };
   return (
     <>
-      <section className="hero landing-hero">
+      <section className="hero landing-hero" ref={heroRef}>
         <div className="sun" aria-hidden /><div className="band" aria-hidden /><div className="star" aria-hidden>★</div>
         <h1>{t.landH1}</h1>
         <p className="claim">{t.landClaim}</p>
