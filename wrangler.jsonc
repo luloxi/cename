@@ -1,0 +1,10 @@
+{
+  "name": "cename",
+  "main": "worker/index.ts",
+  "account_id": "124b4210ff80c15610ed109083a5cf95",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  "routes": [{ "pattern": "cename.lulox.com.ar", "custom_domain": true }],
+  "observability": { "enabled": true }
+}
