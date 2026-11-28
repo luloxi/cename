@@ -28,8 +28,9 @@ export type TrustlessDeps = {
   priceOk: (artist: string, total: bigint, royaltyBps: number) => Promise<boolean>;
 };
 
-export const trustlessEnabled = (env: TrustlessEnv) =>
-  env.ESCROW_PROVIDER === "trustless" && !!env.TRUSTLESS_WORK_API_KEY && !!env.TW_RESOLVER_SECRET && !!env.CERT_CONTRACT_ID;
+/** Configured: existing Trustless Work commissions keep working. Enabled: new commissions also go to Trustless Work. */
+export const trustlessConfigured = (env: TrustlessEnv) => !!env.TRUSTLESS_WORK_API_KEY && !!env.TW_RESOLVER_SECRET && !!env.CERT_CONTRACT_ID;
+export const trustlessEnabled = (env: TrustlessEnv) => env.ESCROW_PROVIDER === "trustless" && trustlessConfigured(env);
 
 // ---------- Trustless Work REST client ----------
 
@@ -420,14 +421,17 @@ const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { sta
 
 export async function handleTrustless(req: Request, env: TrustlessEnv, path: string, deps: TrustlessDeps): Promise<Response> {
   try {
-    if (!trustlessEnabled(env)) throw new EscrowError("not_configured");
+    if (!trustlessConfigured(env)) throw new EscrowError("not_configured");
     const svc = new TrustlessService(env, deps);
     const m = path.match(/^\/api\/escrow\/tw(?:\/(\d+))?(\/[a-z]+)?$/);
     if (!m) throw new EscrowError("not_found");
     const id = m[1] ? Number(m[1]) : 0, tail = m[2] ?? "", method = req.method;
     if (id && id <= TW_ID_BASE) throw new EscrowError("not_found");
     if (!id && tail === "/count" && method === "GET") return json({ count: await svc.count() });
-    if (!id && !tail && method === "POST") return json(await svc.create(await readBody(req)));
+    if (!id && !tail && method === "POST") {
+      if (!trustlessEnabled(env)) throw new EscrowError("not_configured");
+      return json(await svc.create(await readBody(req)));
+    }
     if (!id && tail === "/submit" && method === "POST") return json(await svc.submit(await readBody(req)));
     if (id && !tail && method === "GET") return json(await svc.view(id));
     if (id && tail === "/build" && method === "POST") return json(await svc.build(id, await readBody(req)));

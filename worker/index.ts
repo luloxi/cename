@@ -8,7 +8,7 @@ import { CONTRACT_ID, FAUCET_LOAD_USDC, FAUCET_MAX_BALANCE_USDC, HORIZON_URL, RP
 import { IMAGE_TYPES, KATHO, KATHO_SLUG, LIMITS, RESERVED, SLUG_RE, checkProfile, validateProfile, type Artist } from "../src/artist";
 import { KATHO_EXAMPLES, type StoredReview } from "../src/reviews";
 import { bindKV, type D1KV } from "./d1kv";
-import { builtFor, handleTrustless, trustlessEnabled, trustlessParties, type TrustlessEnv } from "./trustless";
+import { builtFor, handleTrustless, trustlessConfigured, trustlessEnabled, trustlessParties, type TrustlessEnv } from "./trustless";
 import { isTrustlessId } from "../src/escrow/mapping";
 
 interface Env extends TrustlessEnv { ASSETS: Fetcher; FAUCET_SECRET: string; DB: D1Database; KV: D1KV; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; }
@@ -767,7 +767,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (jm) return journal(req, env, Number(jm[1]));
   if (p === "/api/config") return json({
     google: env.GOOGLE_CLIENT_ID || null, embedded: !!env.WALLET_KEY, email: !!(env.EMAIL && env.EMAIL_FROM), vapid: env.VAPID_PUBLIC || null,
-    escrow: trustlessEnabled(env) ? { provider: "trustless", certContract: env.CERT_CONTRACT_ID } : { provider: "own", certContract: CONTRACT_ID },
+    escrow: { provider: trustlessEnabled(env) ? "trustless" : "own", trustlessCertContract: trustlessConfigured(env) ? env.CERT_CONTRACT_ID : null },
   });
   if (p.startsWith("/api/escrow/tw")) return handleTrustless(req, env, p, {
     sessionAddress: async (r) => (await getSession(r, env))?.address ?? null,

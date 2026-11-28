@@ -1,40 +1,41 @@
 import { ownProvider } from "./own";
 import { trustlessProvider } from "./trustless";
 import { TW_ID_BASE, isTrustlessId } from "./mapping";
+import { EscrowError } from "./errors";
 import type { EscrowProvider } from "./provider";
 
-type EscrowConfig = { provider: "own" | "trustless"; certContract: string };
+type EscrowConfig = { provider: "own" | "trustless"; trustlessCertContract: string | null };
+type Providers = { active: EscrowProvider; trustless: EscrowProvider | null };
 
-let configured: Promise<EscrowProvider> | null = null;
-let trustless: EscrowProvider | null = null;
-
-/** The provider new commissions use, chosen by the Worker's ESCROW_PROVIDER. Falls back to the own contract. */
-export function activeEscrow(): Promise<EscrowProvider> {
-  configured ??= fetch("/api/config", { credentials: "same-origin" })
+let providers: Promise<Providers> | null = null;
+function load(): Promise<Providers> {
+  providers ??= fetch("/api/config", { credentials: "same-origin" })
     .then((r) => r.json() as Promise<{ escrow?: EscrowConfig }>)
     .then(({ escrow }) => {
-      if (escrow?.provider !== "trustless" || !escrow.certContract) return ownProvider;
-      trustless = trustlessProvider(escrow.certContract);
-      return trustless;
+      const trustless = escrow?.trustlessCertContract ? trustlessProvider(escrow.trustlessCertContract) : null;
+      return { trustless, active: escrow?.provider === "trustless" && trustless ? trustless : ownProvider };
     })
-    .catch(() => ownProvider);
-  return configured;
+    .catch(() => ({ active: ownProvider, trustless: null }));
+  return providers;
 }
 
-/** Existing commissions keep the provider they were created with: ids above TW_ID_BASE are Trustless Work. */
+/** The provider new commissions use, chosen by the Worker's ESCROW_PROVIDER. Falls back to the own contract. */
+const activeEscrow = async () => (await load()).active;
+
+/** Existing commissions keep the provider they were created with, even after the flag is turned off. */
 async function forId(id: number): Promise<EscrowProvider> {
-  const active = await activeEscrow();
   if (!isTrustlessId(id)) return ownProvider;
-  return trustless ?? active;
+  const { trustless } = await load();
+  if (!trustless) throw new EscrowError("not_configured");
+  return trustless;
 }
 
 export const escrow = {
-  provider: activeEscrow,
   /** Newest commission ids across both providers, newest provider first. */
   recentIds: async (limit: number) => {
-    const active = await activeEscrow();
     const down = (top: number, floor: number) => Array.from({ length: Math.max(0, Math.min(top - floor, limit)) }, (_, i) => top - i);
-    const tw = active.name === "trustless" ? down(await active.count(), TW_ID_BASE) : [];
+    const { trustless } = await load();
+    const tw = trustless ? down(await trustless.count(), TW_ID_BASE) : [];
     return [...tw, ...down(await ownProvider.count(), 0)].slice(0, limit);
   },
   certContract: async (certId: number) => (await forId(certId)).certContract,
