@@ -197,6 +197,13 @@ export default function App() {
     setToast({ msg: t.sentUsdc, hash: await S.requestUsdc(signer.address) });
   });
   const signIn = () => run(t.signingIn, async () => { if (signer) await API.loginWallet(signer); setEnterOpen(false); });
+  // Guest wallets can sign quietly, so the bell works for ?invitado=1 / ?cuenta=artista.
+  useEffect(() => {
+    if (!demo || !signer || meState.session?.address === signer.address) return;
+    let cancel = false;
+    API.loginWallet(signer).then(() => API.me()).then((m) => { if (!cancel) setMe(m); }).catch(() => {});
+    return () => { cancel = true; };
+  }, [demo, signer?.address, role]);
   const signOut = () => run("…", async () => { await API.logout(); setWallet(null); localStorage.removeItem("cename.wallet"); setMe({ session: null, profile: null }); });
   // first sign-in with an embedded wallet: create the account on testnet, open the dollar line and load $20 of test money
   const readyEmbedded = async (address: string) => {
@@ -266,6 +273,50 @@ export default function App() {
 const FlagAR = () => (<svg viewBox="0 0 16 16" aria-hidden><rect width="16" height="16" fill="#74ACDF" /><rect y="5.2" width="16" height="5.6" fill="#fff" /><circle cx="8" cy="8" r="1.55" fill="#F6B40E" /><circle cx="8" cy="8" r=".85" fill="#DB7A00" /></svg>);
 const FlagUS = () => (<svg viewBox="0 0 16 16" aria-hidden><rect width="16" height="16" fill="#fff" />{[0, 2.46, 4.92, 7.38, 9.85, 12.31, 14.77].map((y) => <rect key={y} y={y} width="16" height="1.23" fill="#B22234" />)}<rect width="7.2" height="7.6" fill="#3C3B6E" /><g fill="#fff">{[[1.4, 1.4], [3.6, 1.4], [5.8, 1.4], [2.5, 2.8], [4.7, 2.8], [1.4, 4.2], [3.6, 4.2], [5.8, 4.2], [2.5, 5.6], [4.7, 5.6]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r=".45" />)}</g></svg>);
 
+function InboxBell({ t, me, tick }: any) {
+  const [open, setOpen] = useState(false);
+  const [box, setBox] = useState<API.Inbox | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const load = () => API.getInbox().then(setBox).catch(() => setBox(null));
+  useEffect(() => { if (me.session?.address) load(); else setBox(null); }, [me.session?.address, tick]);
+  useEffect(() => {
+    if (!me.session?.address) return;
+    const i = setInterval(load, 25000);
+    return () => clearInterval(i);
+  }, [me.session?.address]);
+  useEffect(() => {
+    if (!open) return;
+    const d = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const k = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", d); document.addEventListener("keydown", k);
+    return () => { document.removeEventListener("pointerdown", d); document.removeEventListener("keydown", k); };
+  }, [open]);
+  if (!me.session?.address) return null;
+  const unread = box?.unread || 0;
+  return (
+    <div className="bell" ref={ref}>
+      <button type="button" className="bell-btn" aria-label={t.notifBell} aria-expanded={open} onClick={() => setOpen((o: boolean) => !o)}>
+        <svg viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5" />
+          <path d="M9.5 17a2.5 2.5 0 0 0 5 0" />
+        </svg>
+        {unread > 0 && <span className="bell-count">{unread > 9 ? "9+" : unread}</span>}
+      </button>
+      {open && (
+        <div className="bell-list" role="menu">
+          {!box?.items.length && <p className="small">{t.notifEmpty}</p>}
+          {box?.items.map((it) => (
+            <a key={it.id} role="menuitem" className={`bell-item${it.read ? "" : " unread"}`} href={it.href} onClick={() => { API.readInbox({ id: it.id }).then(setBox).catch(() => {}); setOpen(false); }}>
+              <b>{(t.notifKind && t.notifKind[it.kind]) || it.kind}</b>
+              <span>{it.title}</span>
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Controls({ t, prefs, me, signer, signOut, busy, setEnterOpen, demo, wallet, role, pickRole, P, artistName, prepare, tick, leaveDemo, switchAccount }: any) {
   const [open, setOpen] = useState(false);
   const [bal, setBal] = useState<number | null | undefined>(undefined);
@@ -298,6 +349,7 @@ function Controls({ t, prefs, me, signer, signOut, busy, setEnterOpen, demo, wal
           <button type="button" aria-pressed={prefs.theme === "light"} aria-label={t.light} title={t.light} className={`cp-btn${prefs.theme === "light" ? " on" : ""}`} onClick={() => prefs.setTheme("light")}><span className="cp-chip sw-light" /></button>
         </div>
       </div>
+      <InboxBell t={t} me={me} tick={tick} />
       {sess || signer ? (
         <div className="pm" ref={ref}>
           <button type="button" className="pm-avatar" aria-label={t.account} title={t.account} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -420,15 +472,18 @@ function Profile(ctx: any) {
         <div className="types">
           {a.types.map((ty: CommissionType) => (
             <a key={ty.id} className={`type ${ty.color}`} href={`#/encargar/${ty.id}`}>
-              <span className="label">{ty.medium}</span>
-              <h3>{ty.name}</h3>
-              <p>{ty.blurb}</p>
-              <dl className="terms">
-                <div><dt>{t.value}</dt><dd>{money(ty.priceUsdc)}</dd></div>
-                <div><dt>{t.payment}</dt><dd>{t.in4}</dd></div>
-                <div><dt>{t.delivery}</dt><dd>{t.days(ty.deliveryDays)}</dd></div>
-              </dl>
-              <span className="go">{t.commissionCta}</span>
+              {ty.img ? <img className="type-photo" src={ty.img} alt="" loading="lazy" /> : null}
+              <div className="type-body">
+                <span className="label">{ty.medium}</span>
+                <h3>{ty.name}</h3>
+                <p>{ty.blurb}</p>
+                <dl className="terms">
+                  <div><dt>{t.value}</dt><dd>{money(ty.priceUsdc)}</dd></div>
+                  <div><dt>{t.payment}</dt><dd>{t.in4}</dd></div>
+                  <div><dt>{t.delivery}</dt><dd>{t.days(ty.deliveryDays)}</dd></div>
+                </dl>
+                <span className="go">{t.commissionCta}</span>
+              </div>
             </a>
           ))}
         </div>
@@ -720,7 +775,15 @@ function Ticket({ id, t, signer, run, setToast, tick, busy, demo, nameOf, resolv
   const aName = nameOf(c.artist);
   const st = c.status;
   const open = st <= 4; // refundable after the deadline
-  const step = (label: string, fn: () => Promise<{ hash: string }>, ok: string) => run(label, async () => { const r = await fn(); addLog(id, ok, r.hash); setToast({ msg: ok, hash: r.hash }); });
+  const step = (label: string, fn: () => Promise<{ hash: string }>, ok: string, ev?: API.InboxKind) => run(label, async () => {
+    const r = await fn(); addLog(id, ok, r.hash); setToast({ msg: ok, hash: r.hash });
+    if (!ev) return;
+    try {
+      const m = await API.me();
+      if (m.session?.address !== signer.address) await API.loginWallet(signer);
+      await API.notifyEvent(id, ev);
+    } catch {}
+  });
   // whose turn is it
   const next = st === 7 || st === 6 ? null : open && expired ? "collector" : st === 2 || st === 5 ? "collector" : "artist";
   const nudge = demo && next && ((next === "artist" && !isArtist && demo.artist === c.artist) || (next === "collector" && !isCollector && demo.collector === c.collector));
@@ -774,25 +837,25 @@ function Ticket({ id, t, signer, run, setToast, tick, busy, demo, nameOf, resolv
           {st >= 5 && st !== 7 && c.work_url && <WorkPreview url={c.work_url} alt={t.ms.finals} label={t.ms.finals} />}
           {isArtist && !expired && (<>
             {st === 0 && <><p>{t.acceptText(aName, usd(quarter))}</p>
-              <button className="btn ink wide" disabled={!!busy} onClick={() => step(t.accepting, () => S.accept(signer, id), t.accepted)}>{t.acceptBtn}</button></>}
+              <button className="btn ink wide" disabled={!!busy} onClick={() => step(t.accepting, () => S.accept(signer, id), t.accepted, "accepted")}>{t.acceptBtn}</button></>}
             {(st === 1 || st === 2) && <DeliverForm t={t} run={run} busy={busy} intro={st === 2 ? t.sketchesWait : t.sketchesText} label={st === 2 ? t.resendSketches : t.sendSketches}
-              onSend={(u: string, h: string) => step(t.sending, () => S.submitSketches(signer, id, u, h), t.sketchesSent)} />}
+              onSend={(u: string, h: string) => step(t.sending, () => S.submitSketches(signer, id, u, h), t.sketchesSent, "sketches")} />}
             {st === 3 && <DeliverForm t={t} run={run} busy={busy} intro={t.jpgText(usd(quarter))} label={t.sendJpg}
-              onSend={(u: string, h: string) => step(t.sending, () => S.deliverJpg(signer, id, u, h), t.jpgSent)} />}
+              onSend={(u: string, h: string) => step(t.sending, () => S.deliverJpg(signer, id, u, h), t.jpgSent, "jpg")} />}
             {(st === 4 || st === 5) && <DeliverForm t={t} run={run} busy={busy} dnda intro={st === 5 ? t.finalsWait : t.finalsText} label={st === 5 ? t.resendFinals : t.sendFinals}
               onSend={(u: string, h: string, reg: string) => step(t.sending, async () => {
                 const r = await S.deliverFinals(signer, id, u, h);
                 if (reg) { const m = await API.me(); if (m.session?.address !== signer.address) await API.loginWallet(signer); await API.postJournal(id, { kind: "registry", text: reg }); }
                 return r;
-              }, t.finalsSent)} />}
+              }, t.finalsSent, "finals")} />}
           </>)}
           {isCollector && st === 2 && (<>
             <p>{t.approveSketchesText(aName, usd(quarter))}</p>
-            <button className="btn ink wide" disabled={!!busy} onClick={() => step(t.approving, () => S.approveSketches(signer, id), t.sketchesApproved(aName))}>{t.approveSketchesBtn}</button>
+            <button className="btn ink wide" disabled={!!busy} onClick={() => step(t.approving, () => S.approveSketches(signer, id), t.sketchesApproved(aName), "sketches_ok")}>{t.approveSketchesBtn}</button>
           </>)}
           {isCollector && st === 5 && (<>
             <p>{t.approveText(aName, usd(inEscrow))}</p>
-            <button className="btn ink wide" disabled={!!busy} onClick={() => step(t.approving, () => S.approve(signer, id), t.approved(aName))}>{t.approveBtn}</button>
+            <button className="btn ink wide" disabled={!!busy} onClick={() => step(t.approving, () => S.approve(signer, id), t.approved(aName), "cert")}>{t.approveBtn}</button>
           </>)}
           {isCollector && open && (expired
             ? <><p>{c.released > 0n ? t.partialRefundText(usd(inEscrow), usd(c.released), aName) : t.refundText(usd(inEscrow))}</p>
@@ -869,7 +932,12 @@ const clean = (p: Artist): Artist => ({
   portfolio: p.portfolio && p.portfolio.url.trim() ? { label: "Portfolio", url: withHttps(p.portfolio.url.trim()), note: p.portfolio.note.trim() } : null,
   links: p.links.filter((l) => l.url.trim()).map((l) => ({ label: l.label.trim() || hostOf(l.url), url: withHttps(l.url.trim()), handle: l.handle.trim() })),
   works: p.works.filter((w) => w.src.trim()).map((w) => ({ ...w, src: w.src.startsWith("/") ? w.src : withHttps(w.src.trim()), title: w.title.trim() || "—" })),
-  types: p.types.map((x, i) => ({ ...x, id: x.id || `t${i}`, priceUsdc: +x.priceUsdc, deliveryDays: Math.max(1, Math.round(+x.deliveryDays)), royaltyPct: +x.royaltyPct })),
+  types: p.types.map((x, i) => {
+    const ty = { ...x, id: x.id || `t${i}`, priceUsdc: +x.priceUsdc, deliveryDays: Math.max(1, Math.round(+x.deliveryDays)), royaltyPct: +x.royaltyPct };
+    if (ty.img && String(ty.img).trim()) ty.img = ty.img.startsWith("/") ? ty.img.trim() : withHttps(ty.img.trim());
+    else delete ty.img;
+    return ty;
+  }),
   donation: { enabled: !!p.donation.enabled, suggestedUsdc: +p.donation.suggestedUsdc || 1 },
   googleEmail: (p.googleEmail || "").trim(),
   terms: cleanTerms(p.terms),
@@ -951,12 +1019,19 @@ function LinksWorksFields({ t, d, set, run }: any) {
   </>);
 }
 
-function TypesFields({ t, d, set }: any) {
+function TypesFields({ t, d, set, run }: any) {
   const setType = (i: number, k: keyof CommissionType, v: any) => set({ types: d.types.map((x: CommissionType, j: number) => (j === i ? { ...x, [k]: v } : x)) });
   return (<>
     {d.types.map((x: CommissionType, i: number) => (
       <fieldset key={i} className={`type-edit ${x.color}`}>
         <legend>{x.name || "…"}</legend>
+        <div className="type-photo-edit">
+          {x.img ? <img src={x.img} alt="" /> : null}
+          <div className="row">
+            <Uploader t={t} run={run} label={t.changePhoto} onUrl={(u: string) => setType(i, "img", u)} />
+            {x.img ? <button type="button" className="link" onClick={() => setType(i, "img", undefined)}>{t.removePhoto}</button> : null}
+          </div>
+        </div>
         <label>{t.name}<input value={x.name} onChange={(e) => setType(i, "name", e.target.value)} maxLength={60} /></label>
         <label>{t.technique}<input value={x.medium} onChange={(e) => setType(i, "medium", e.target.value)} maxLength={60} /></label>
         <label>{t.oneLine}<input value={x.blurb} onChange={(e) => setType(i, "blurb", e.target.value)} maxLength={200} /></label>
@@ -999,7 +1074,7 @@ function Editor({ t, P, signer, run, setToast, busy, me, signIn }: any) {
         <p>{t.studioText}</p>
         {P.local && <p className="note">{t.localChanges} <button className="link" onClick={() => P.saveLocal(null)}>{t.discard}</button></p>}
         <div className="form">
-          {d.kind !== "collector" && <TypesFields t={t} d={d} set={set} />}
+          {d.kind !== "collector" && <TypesFields t={t} d={d} set={set} run={run} />}
           {d.kind !== "collector" && <TermsFields t={t} lang={t === DICTS.en ? "en" : "es"} d={d} set={set} />}
           {pub.canEdit && (<>
             <IdentityFields t={t} d={d} set={set} run={run} />
@@ -1085,7 +1160,7 @@ function Create({ t, signer, wallet, demo, setupDemo, connect, run, setToast, bu
         {stepN === 3 && (<div className="form">
           <p className="label">{t.step(3)} · {t.step3}</p>
           <p className="small">{t.step3Text}</p>
-          <TypesFields t={t} d={d} set={set} />
+          <TypesFields t={t} d={d} set={set} run={run} />
           <TermsFields t={t} lang={t === DICTS.en ? "en" : "es"} d={d} set={set} />
           <div className="row between"><button className="link" onClick={() => setStep(2)}>{t.backStep}</button><button className="btn ink" disabled={!!busy} onClick={publish}>{t.publish}</button></div>
         </div>)}
@@ -1127,14 +1202,14 @@ function Extension({ c, t, isArtist, isCollector, busy, step, signer }: any) {
         <p>{t.extPending(newDate(c.ext_deadline))}</p>
         {c.ext_reason && <blockquote>«{c.ext_reason}»</blockquote>}
         {isCollector && <div className="row">
-          <button className="btn ink" disabled={!!busy} onClick={() => step(t.extAccepting, () => S.acceptExtension(signer, c.id), t.extAccepted(newDate(c.ext_deadline)))}>{t.extAccept}</button>
-          <button className="btn rose" disabled={!!busy} onClick={() => step(t.extRejecting, () => S.rejectExtension(signer, c.id), t.extRejected)}>{t.extReject}</button>
+          <button className="btn ink" disabled={!!busy} onClick={() => step(t.extAccepting, () => S.acceptExtension(signer, c.id), t.extAccepted(newDate(c.ext_deadline)), "extension_ok")}>{t.extAccept}</button>
+          <button className="btn rose" disabled={!!busy} onClick={() => step(t.extRejecting, () => S.rejectExtension(signer, c.id), t.extRejected, "extension_no")}>{t.extReject}</button>
         </div>}
         {!isCollector && <p className="small">{t.extWaiting}</p>}
       </>) : isArtist && (
         <details>
           <summary>{t.extAsk}</summary>
-          <form className="form" onSubmit={(e) => { e.preventDefault(); const nd = Number(c.deadline) + Math.round(Number(days) * 86400); step(t.extSending, () => S.requestExtension(signer, c.id, nd, reason.trim()), t.extSent); }}>
+          <form className="form" onSubmit={(e) => { e.preventDefault(); const nd = Number(c.deadline) + Math.round(Number(days) * 86400); step(t.extSending, () => S.requestExtension(signer, c.id, nd, reason.trim()), t.extSent, "extension"); }}>
             <label>{t.extDays}<input type="number" min="1" max="120" step="1" value={days} onChange={(e) => setDays(e.target.value)} required /></label>
             <label>{t.extReason}<input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} required placeholder={t.extReasonPh} /></label>
             <button className="btn wide" disabled={!!busy}>{t.extSend}</button>
@@ -1487,28 +1562,41 @@ function Notifications({ t, me, run, setToast, busy }: any) {
   const [n, setN] = useState<API.Notif | null>(null);
   const [cfg, setCfg] = useState<{ email: boolean; vapid: string | null } | null>(null);
   const [email, setEmail] = useState(""); const [on, setOn] = useState(false);
+  const [pushOn, setPushOn] = useState(false);
   useEffect(() => { API.config().then((c) => setCfg({ email: c.email, vapid: c.vapid })).catch(() => {}); }, []);
   useEffect(() => { if (me.profile) API.getNotif().then((x) => { setN(x); setEmail(x.email); setOn(x.emailOn); }).catch(() => {}); }, [me.profile?.slug]);
+  useEffect(() => {
+    if (!me.session?.address) return setPushOn(false);
+    API.getInbox().then((b) => setPushOn(b.push > 0 && typeof Notification !== "undefined" && Notification.permission === "granted")).catch(() => {});
+  }, [me.session?.address]);
   if (!me.session) return null;
-  if (!me.profile) return (<><h3>{t.notifH}</h3><p className="small">{t.notifNeedProfile}</p></>);
   const pushOk = "serviceWorker" in navigator && "PushManager" in window && !!cfg?.vapid;
-  const enablePush = () => run("…", async () => {
+  const togglePush = (want: boolean) => run("…", async () => {
+    if (!want) {
+      const reg = await navigator.serviceWorker.ready;
+      await (await reg.pushManager.getSubscription())?.unsubscribe();
+      setPushOn(false);
+      return;
+    }
     if (Notification.permission === "denied") throw new Error(t.notifPushDenied);
     if ((await Notification.requestPermission()) !== "granted") throw new Error(t.notifPushDenied);
     const reg = await navigator.serviceWorker.ready;
     const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(cfg!.vapid!) }));
     await API.pushSubscribe(sub.toJSON());
+    setPushOn(true);
     setToast({ msg: t.notifPushDone });
   });
   return (
     <div className="notif">
       <h3>{t.notifH}</h3>
-      <label className="check"><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} /> {t.notifEmail}</label>
-      {on && <label>{t.notifEmailField}<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@mail.com" /></label>}
-      <button className="btn" disabled={!!busy || !n} onClick={() => run("…", async () => { setN(await API.setNotif({ email, emailOn: on })); setToast({ msg: t.notifSaved }); })}>{t.notifSave}</button>
-      {cfg && !cfg.email && on && <p className="small hint">{t.notifEmailOff}</p>}
-      <p className="label">{t.notifPush}</p>
-      {pushOk ? <button className="btn" disabled={!!busy} onClick={enablePush}>{t.notifPushOn}</button> : <p className="small hint">{t.notifPushNo}</p>}
+      {me.profile ? (<>
+        <label className="check"><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} /> {t.notifEmail}</label>
+        {on && <label>{t.notifEmailField}<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@mail.com" /></label>}
+        <button className="btn" disabled={!!busy || !n} onClick={() => run("…", async () => { setN(await API.setNotif({ email, emailOn: on })); setToast({ msg: t.notifSaved }); })}>{t.notifSave}</button>
+        {cfg && !cfg.email && on && <p className="small hint">{t.notifEmailOff}</p>}
+      </>) : <p className="small">{t.notifNeedProfile}</p>}
+      <label className="check"><input type="checkbox" checked={pushOn} disabled={!pushOk || !!busy} onChange={(e) => togglePush(e.target.checked)} /> {t.notifPushPhone}</label>
+      {pushOk ? <p className="small">{t.notifPushPhoneHint}</p> : <p className="small hint">{t.notifPushNo}</p>}
     </div>
   );
 }

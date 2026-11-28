@@ -51,6 +51,12 @@ export const getNotif = () => call<Notif>("/api/notify/settings");
 export const setNotif = (n: { email: string; emailOn: boolean }) => call<Notif>("/api/notify/settings", put(n));
 export const pushSubscribe = (sub: PushSubscriptionJSON) => call("/api/notify/push", put(sub, "POST"));
 export const notifyCommission = (id: number) => call("/api/notify/commission", put({ id }, "POST")).catch(() => null);
+export type InboxKind = "commissioned" | "accepted" | "sketches" | "sketches_ok" | "jpg" | "finals" | "cert" | "review" | "extension" | "extension_ok" | "extension_no";
+export type InboxItem = { id: string; at: number; kind: InboxKind; title: string; href: string; read: boolean; commissionId: number };
+export type Inbox = { items: InboxItem[]; unread: number; push: number };
+export const getInbox = () => call<Inbox>("/api/inbox");
+export const readInbox = (body: { id?: string; all?: boolean }) => call<Inbox>("/api/inbox", put(body, "POST"));
+export const notifyEvent = (id: number, kind: InboxKind) => call("/api/notify/event", put({ id, kind }, "POST")).catch(() => null);
 const nameCache = new Map<string, Promise<{ slug: string; name: string } | null>>();
 export const byAddress = (a: string) => {
   if (!nameCache.has(a)) nameCache.set(a, call<{ slug: string; name: string } | null>(`/api/profiles/by-address/${a}`).catch(() => null));

@@ -1,6 +1,6 @@
 // CENAME service worker: installable PWA + commission alerts.
 // Pushes carry no payload; we ask the API what the latest alert was about.
-const SHELL = "cename-shell-v1";
+const SHELL = "cename-shell-v2";
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(SHELL).then((c) => c.addAll(["/", "/manifest.webmanifest", "/icons/icon-192.png"])).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== SHELL).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 // network first for navigations (always fresh), cached shell only when offline
@@ -10,11 +10,15 @@ self.addEventListener("fetch", (e) => {
 });
 self.addEventListener("push", (e) => {
   e.waitUntil((async () => {
-    let title = "Nuevo encargo en CENAME", body = "Te hicieron un encargo. Tocá para verlo.", url = "/mis-encargos";
+    let title = "CENAME", body = "Tenés un aviso nuevo. Tocá para verlo.", url = "/mis-encargos";
     try {
       const r = await fetch("/api/notify/latest", { credentials: "include" });
       const j = await r.json();
-      if (j.latest) { title = `Nuevo encargo #${j.latest.id}`; body = j.latest.title || body; url = `/@${j.latest.slug}#/encargo/${j.latest.id}`; }
+      if (j.latest) {
+        title = j.latest.title || title;
+        body = j.latest.body || j.latest.title || body;
+        url = j.latest.href || (j.latest.slug ? `/@${j.latest.slug}#/encargo/${j.latest.id}` : url);
+      }
     } catch {}
     await self.registration.showNotification(title, { body, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", data: { url }, tag: "cename-commission" });
   })());

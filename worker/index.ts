@@ -214,9 +214,17 @@ async function verifyGoogle(token: string, aud: string): Promise<{ email: string
   return { email: String(claims.email).toLowerCase(), name: name || undefined };
 }
 
-// ---- notifications: email (Cloudflare Email Sending, when bound) + web push (VAPID, no payload) ----
-type Notif = { email: string; emailOn: boolean; subs: { endpoint: string }[]; latest?: { id: number; title: string; at: number; slug: string } };
+// ---- notifications: in-app inbox (KV per wallet) + email + web push (VAPID, no payload) ----
+type Notif = { email: string; emailOn: boolean; subs: { endpoint: string }[]; latest?: { id: number; title: string; body?: string; href?: string; at: number; slug: string } };
+type InboxItem = { id: string; at: number; kind: string; title: string; href: string; read: boolean; commissionId: number };
+type Inbox = { items: InboxItem[]; subs: { endpoint: string }[] };
+const INBOX_KINDS = new Set(["commissioned", "accepted", "sketches", "sketches_ok", "jpg", "finals", "cert", "review", "extension", "extension_ok", "extension_no"]);
 const getNotif = async (env: Env, slug: string) => ((await env.KV.get(`notif:${slug}`, "json")) as Notif | null) || { email: "", emailOn: false, subs: [] };
+const getInbox = async (env: Env, address: string): Promise<Inbox> => ((await env.KV.get(`inbox:${address}`, "json")) as Inbox | null) || { items: [], subs: [] };
+const targetOf = (kind: string, artist: string, collector: string) => {
+  if (kind === "commissioned" || kind === "sketches_ok" || kind === "review" || kind === "extension_ok" || kind === "extension_no") return artist;
+  return collector;
+};
 async function vapidAuth(env: Env, endpoint: string) {
   const jwk = JSON.parse(env.VAPID_JWK!);
   const key = await crypto.subtle.importKey("jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
@@ -236,23 +244,68 @@ async function sendPush(env: Env, n: Notif): Promise<{ sent: number; gone: strin
   }));
   return { sent, gone };
 }
+async function commissionHref(env: Env, id: number, artist: string): Promise<{ slug: string; href: string }> {
+  const meta = (await env.KV.get(`cmeta:${CONTRACT_ID}:${id}`, "json")) as { slug?: string } | null;
+  const slug = meta?.slug || (await slugByAddress(env, artist)) || KATHO_SLUG;
+  return { slug, href: `/@${slug}#/encargo/${id}` };
+}
+const PUSH_COPY: Record<string, (title: string, id: number) => { title: string; body: string }> = {
+  commissioned: (title, id) => ({ title: `Nuevo encargo Nº ${id}`, body: title }),
+  accepted: (title) => ({ title: "Aceptaron tu encargo", body: title }),
+  sketches: (title) => ({ title: "Llegaron los bocetos", body: title }),
+  sketches_ok: (title) => ({ title: "Aprobaron los bocetos", body: title }),
+  jpg: (title) => ({ title: "Llegó el JPG", body: title }),
+  finals: (title) => ({ title: "Llegaron los finales", body: title }),
+  cert: (title) => ({ title: "Ya está el certificado", body: title }),
+  review: (title) => ({ title: "Dejaron una reseña", body: title }),
+  extension: (title) => ({ title: "Pidieron una prórroga", body: title }),
+  extension_ok: (title) => ({ title: "Aceptaron la prórroga", body: title }),
+  extension_no: (title) => ({ title: "No aceptaron la prórroga", body: title }),
+};
+async function deliverAlert(env: Env, address: string, item: InboxItem, latest: NonNullable<Notif["latest"]>): Promise<number> {
+  const box = await getInbox(env, address);
+  box.items = [item, ...box.items.filter((x) => x.id !== item.id)].slice(0, 80);
+  const pushTargets: { endpoint: string }[] = [...box.subs];
+  const slug = await slugByAddress(env, address);
+  let artistNotif: Notif | null = null;
+  if (slug) {
+    artistNotif = await getNotif(env, slug);
+    artistNotif.latest = latest;
+    for (const sub of artistNotif.subs) if (!pushTargets.some((s) => s.endpoint === sub.endpoint)) pushTargets.push(sub);
+  }
+  const packed: Notif = { email: "", emailOn: false, subs: pushTargets, latest };
+  const push = await sendPush(env, packed);
+  box.subs = box.subs.filter((s) => !push.gone.includes(s.endpoint));
+  await env.KV.put(`inbox:${address}`, JSON.stringify(box));
+  if (slug && artistNotif) {
+    artistNotif.subs = artistNotif.subs.filter((s) => !push.gone.includes(s.endpoint));
+    await env.KV.put(`notif:${slug}`, JSON.stringify(artistNotif));
+  }
+  return push.sent;
+}
+async function postAlert(env: Env, kind: string, id: number, c: { artist: string; collector: string; title: string }): Promise<{ ok: true; push: number; to: string }> {
+  const to = targetOf(kind, c.artist, c.collector);
+  const { slug, href } = await commissionHref(env, id, c.artist);
+  const copy = (PUSH_COPY[kind] || PUSH_COPY.commissioned)(c.title, id);
+  const at = Date.now();
+  const item: InboxItem = { id: `${kind}:${id}:${at}`, at, kind, title: c.title, href, read: false, commissionId: id };
+  const latest = { id, title: copy.title, body: copy.body, href, at, slug };
+  const sent = await deliverAlert(env, to, item, latest);
+  return { ok: true, push: sent, to };
+}
 async function notifyCommission(req: Request, env: Env): Promise<Response> {
   const b = (await req.json().catch(() => null)) as { id?: number } | null;
   const id = Number(b?.id);
   if (!Number.isInteger(id) || id <= 0) return json({ error: "bad_request" }, 400);
   const doneKey = `notified:${CONTRACT_ID}:${id}`;
-  if (await env.KV.get(doneKey)) return json({ ok: true, already: true }); // one alert per commission, whoever calls
+  if (await env.KV.get(doneKey)) return json({ ok: true, already: true });
   const c = await commissionParties(id);
   if (!c) return json({ error: "not_found" }, 404);
   await env.KV.put(doneKey, "1", { expirationTtl: 60 * 60 * 24 * 90 });
-  const slug = await slugByAddress(env, c.artist);
-  if (!slug) return json({ ok: true, artist: false });
-  const n = await getNotif(env, slug);
-  n.latest = { id, title: c.title, at: Date.now(), slug };
-  const push = await sendPush(env, n);
-  n.subs = n.subs.filter((s) => !push.gone.includes(s.endpoint));
-  await env.KV.put(`notif:${slug}`, JSON.stringify(n));
+  const out = await postAlert(env, "commissioned", id, c);
+  const slug = (await commissionHref(env, id, c.artist)).slug;
   let mailed = false;
+  const n = await getNotif(env, slug);
   if (n.emailOn && n.email && env.EMAIL && env.EMAIL_FROM) {
     const link = `https://cename.lulox.com.ar/@${slug}#/encargo/${id}`;
     try {
@@ -262,7 +315,36 @@ async function notifyCommission(req: Request, env: Env): Promise<Response> {
       mailed = true;
     } catch {}
   }
-  return json({ ok: true, push: push.sent, mailed });
+  return json({ ok: true, push: out.push, mailed });
+}
+async function notifyEvent(req: Request, env: Env): Promise<Response> {
+  const s = await getSession(req, env);
+  if (!s?.address) return json({ error: "login" }, 401);
+  const b = (await req.json().catch(() => null)) as { id?: number; kind?: string } | null;
+  const id = Number(b?.id);
+  const kind = String(b?.kind || "");
+  if (!Number.isInteger(id) || id <= 0 || !INBOX_KINDS.has(kind) || kind === "commissioned") return json({ error: "bad_request" }, 400);
+  const c = await commissionParties(id);
+  if (!c) return json({ error: "not_found" }, 404);
+  if (s.address !== c.artist && s.address !== c.collector) return json({ error: "forbidden" }, 403);
+  const to = targetOf(kind, c.artist, c.collector);
+  if (s.address === to) return json({ error: "forbidden" }, 403);
+  const dedupe = `notified:${CONTRACT_ID}:${id}:${kind}`;
+  if (await env.KV.get(dedupe)) return json({ ok: true, already: true });
+  await env.KV.put(dedupe, "1", { expirationTtl: 60 * 60 * 24 * 90 });
+  return json(await postAlert(env, kind, id, c));
+}
+async function readInbox(req: Request, env: Env): Promise<Response> {
+  const s = await getSession(req, env);
+  if (!s?.address) return json({ error: "login" }, 401);
+  const box = await getInbox(env, s.address);
+  if (req.method === "GET") return json({ items: box.items, unread: box.items.filter((x) => !x.read).length, push: box.subs.length });
+  const b = (await req.json().catch(() => null)) as { id?: string; all?: boolean } | null;
+  if (b?.all) box.items = box.items.map((x) => ({ ...x, read: true }));
+  else if (b?.id) box.items = box.items.map((x) => (x.id === b.id ? { ...x, read: true } : x));
+  else return json({ error: "bad_request" }, 400);
+  await env.KV.put(`inbox:${s.address}`, JSON.stringify(box));
+  return json({ items: box.items, unread: box.items.filter((x) => !x.read).length, push: box.subs.length });
 }
 /** The profile this session may edit: by wallet address, or by the Google email the profile lists (Katho: kathonejo@gmail.com). */
 async function ownedProfile(env: Env, s: Session | null): Promise<Artist | null> {
@@ -284,23 +366,38 @@ async function notifySettings(req: Request, env: Env): Promise<Response> {
     n.email = email; n.emailOn = !!b?.emailOn && !!email;
     await env.KV.put(`notif:${prof.slug}`, JSON.stringify(n));
   }
-  return json({ email: n.email, emailOn: n.emailOn, push: n.subs.length });
+  const box = s.address ? await getInbox(env, s.address) : { items: [], subs: [] };
+  return json({ email: n.email, emailOn: n.emailOn, push: Math.max(n.subs.length, box.subs.length) });
 }
 async function pushSubscribe(req: Request, env: Env): Promise<Response> {
   const s = await getSession(req, env);
-  const prof = await ownedProfile(env, s);
-  if (!s || !prof || !canEdit(s, prof)) return json({ error: "not_owner" }, 403);
+  if (!s?.address) return json({ error: "login" }, 401);
   const b = (await req.json().catch(() => null)) as { endpoint?: string } | null;
   const ep = String(b?.endpoint || "");
   if (!/^https:\/\//.test(ep) || ep.length > 1000) return json({ error: "bad_request" }, 400);
-  const n = await getNotif(env, prof.slug);
-  if (!n.subs.some((x) => x.endpoint === ep)) n.subs = [...n.subs, { endpoint: ep }].slice(-10);
-  await env.KV.put(`notif:${prof.slug}`, JSON.stringify(n));
-  return json({ ok: true, push: n.subs.length });
+  const box = await getInbox(env, s.address);
+  if (!box.subs.some((x) => x.endpoint === ep)) box.subs = [...box.subs, { endpoint: ep }].slice(-10);
+  await env.KV.put(`inbox:${s.address}`, JSON.stringify(box));
+  const prof = await ownedProfile(env, s);
+  if (prof) {
+    const n = await getNotif(env, prof.slug);
+    if (!n.subs.some((x) => x.endpoint === ep)) n.subs = [...n.subs, { endpoint: ep }].slice(-10);
+    await env.KV.put(`notif:${prof.slug}`, JSON.stringify(n));
+  }
+  return json({ ok: true, push: box.subs.length });
 }
 /** The service worker asks what the last push was about (pushes carry no payload). */
 async function notifyLatest(req: Request, env: Env): Promise<Response> {
   const s = await getSession(req, env);
+  if (s?.address) {
+    const box = await getInbox(env, s.address);
+    const last = box.items[0];
+    if (last) {
+      const copy = (PUSH_COPY[last.kind] || PUSH_COPY.commissioned)(last.title, last.commissionId);
+      const slug = (last.href.match(/^\/@([^#/]+)/) || [])[1] || "";
+      return json({ latest: { id: last.commissionId, title: copy.title, body: copy.body, href: last.href, at: last.at, slug, kind: last.kind } });
+    }
+  }
   const prof = await ownedProfile(env, s);
   if (!prof) return json({ latest: null });
   return json({ latest: (await getNotif(env, prof.slug)).latest || null });
@@ -430,6 +527,7 @@ async function reviews(req: Request, env: Env, slug: string): Promise<Response> 
   const list = stored.filter((r) => r.commissionId !== id);
   list.unshift(next);
   await env.KV.put(`reviews:${slug}`, JSON.stringify(list.slice(0, 200)));
+  try { await postAlert(env, "review", id, parties); } catch {}
   return json({ ok: true });
 }
 async function commissionTerms(req: Request, env: Env, id: number): Promise<Response> {
@@ -510,9 +608,11 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (jm) return journal(req, env, Number(jm[1]));
   if (p === "/api/config") return json({ google: env.GOOGLE_CLIENT_ID || null, embedded: !!env.WALLET_KEY, email: !!(env.EMAIL && env.EMAIL_FROM), vapid: env.VAPID_PUBLIC || null });
   if (p === "/api/notify/commission" && method === "POST") return notifyCommission(req, env);
+  if (p === "/api/notify/event" && method === "POST") return notifyEvent(req, env);
   if (p === "/api/notify/settings") return notifySettings(req, env);
   if (p === "/api/notify/push" && method === "POST") return pushSubscribe(req, env);
   if (p === "/api/notify/latest") return notifyLatest(req, env);
+  if (p === "/api/inbox") return readInbox(req, env);
 
   // ---- auth ----
   if (p === "/api/auth/challenge") {
