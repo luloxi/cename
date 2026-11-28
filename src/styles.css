@@ -383,3 +383,19 @@ button:disabled { cursor:not-allowed; }
 .pm-bal .small { color:var(--soft); font-size:12px; }
 .kind-switch { margin:4px 0 2px; }
 main { padding-top:6px; }
+/* minimal sign-in modal */
+.modal.login { max-width:360px; padding:22px 20px 16px; display:grid; gap:12px; }
+.modal.login .h { margin:0 40px 2px 0; font-size:28px; }
+.modal.login .gbtn { display:flex; justify-content:center; min-height:44px; }
+.modal.login .or { display:flex; align-items:center; gap:10px; margin:0; color:var(--soft); font:13px var(--mono); }
+.modal.login .or::before, .modal.login .or::after { content:""; flex:1; height:1px; background:var(--rule2); }
+.login-form { display:grid; gap:10px; }
+.login-form input { min-height:46px; }
+.login-err { margin:0; font-size:14px; color:#B3261E; }
+html.dark .login-err { color:#FFB4AB; }
+.login-busy { margin:0; font-size:14px; color:var(--soft); }
+.ghost-btn { box-shadow:none; background:transparent; }
+.wallet-opts { display:grid; gap:8px; }
+.login-foot { margin:2px 0 0; text-align:center; color:var(--soft); }
+.modal-veil { align-items:center; padding:16px; }
+.modal.login { max-height:calc(100dvh - 32px); }

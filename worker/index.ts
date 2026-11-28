@@ -3,7 +3,7 @@
 // - Artist profiles (KV), wallet login (signed challenge, SEP-53 style) with a cookie session
 // - Optional Google sign-in (ID token) when GOOGLE_CLIENT_ID is set
 // - Image uploads to R2, served from /media/*
-import { Account, Address, Asset, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, StrKey, TransactionBuilder, hash, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
+import { Account, Address, Asset, xdr, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, StrKey, TransactionBuilder, hash, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
 import { CONTRACT_ID, RPC_URL } from "../src/config";
 import { KATHO, KATHO_SLUG, RESERVED, SLUG_RE, validateProfile, type Artist } from "../src/artist";
 
@@ -141,11 +141,17 @@ async function walletSign(req: Request, env: Env): Promise<Response> {
 async function checkCreate(env: Env, ops: any[]): Promise<string | null> {
   for (const o of ops) {
     if (o.type !== "invokeHostFunction") continue;
-    let ic;
-    try { ic = o.func.invokeContract(); } catch { continue; }
-    if (Address.fromScAddress(ic.contractAddress()).toString() !== CONTRACT_ID) return "bad_contract";
-    if (ic.functionName().toString() !== "create") continue;
-    const a = ic.args().map((x: any) => scValToNative(x));
+    // stellar-sdk 17 exposes the host function as plain objects; older versions as XDR unions
+    const f: any = typeof o.func?.invokeContract === "function" ? o.func.invokeContract() : o.func?.invokeContract;
+    if (!f) return "bad_op"; // only contract calls (no uploads / deploys)
+    const val = (x: any) => (typeof x === "function" ? x() : x);
+    const fnRaw = val.call(f, f.functionName);
+    const fn = typeof fnRaw === "string" ? fnRaw : fnRaw?.bytes ? Buffer.from(fnRaw.bytes).toString() : String(fnRaw);
+    const ca = val.call(f, f.contractAddress);
+    let cid = ""; try { cid = Address.fromScAddress(ca).toString(); } catch { try { cid = scValToNative(xdr.ScVal.scvAddress(ca)); } catch {} }
+    if (cid !== CONTRACT_ID) return "bad_contract";
+    if (fn !== "create") continue;
+    const a = (val.call(f, f.args) as any[]).map((x: any) => scValToNative(x));
     const artist = String(a[1]), total = BigInt(a[5]), royaltyBps = Number(a[7]);
     const slug = await slugByAddress(env, artist);
     const prof = slug ? await getProfile(env, slug) : null;

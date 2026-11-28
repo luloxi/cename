@@ -933,7 +933,7 @@ function GoogleButton({ t, run, onCredential, quiet }: any) {
     const init = () => {
       const g = (window as any).google?.accounts?.id; if (!g) return;
       g.initialize({ client_id: cid, callback: (r: any) => (onCredential ? onCredential(r.credential) : run(t.signingIn, async () => { await API.loginGoogle(r.credential); })) });
-      g.renderButton(ref.current, { theme: "outline", size: "large", text: "continue_with", width: 280 });
+      g.renderButton(ref.current, { theme: "outline", size: "large", text: "continue_with", width: 320 });
     };
     if ((window as any).google?.accounts?.id) return init();
     const sc = document.createElement("script"); sc.src = "https://accounts.google.com/gsi/client"; sc.async = true; sc.onload = init; document.head.appendChild(sc);
@@ -1182,46 +1182,46 @@ function Tip({ id, label, text, link }: { t: T; id: string; label: string; text:
 
 // ---------- login modal: Google · username + password · wallet (and the test accounts) ----------
 function LoginModal({ t, busy, onClose, loginPassword, loginGoogle, loginFreighter, loginKit, setupDemo, signer, signIn, run, toast, clearToast }: any) {
-  const [mode, setMode] = useState<"signin" | "signup">("signup");
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [u, setU] = useState(""); const [pw, setPw] = useState("");
+  const [walletOpen, setWalletOpen] = useState(false);
   const [gid, setGid] = useState<string | null | undefined>(undefined);
+  const [local, setLocal] = useState("");
   useEffect(() => { API.config().then((c) => setGid(c.google)).catch(() => setGid(null)); }, []);
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, []);
-  const submit = (e: React.FormEvent) => { e.preventDefault(); loginPassword(u.trim().toLowerCase(), pw, mode); };
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault(); clearToast(); setLocal("");
+    const user = u.trim().toLowerCase();
+    if (!/^[a-z0-9_.]{3,32}$/.test(user) || pw.length < 8) return setLocal(t.errors.bad_credentials_format);
+    loginPassword(user, pw, mode);
+  };
+  const err = local || (toast?.err ? toast.msg : "");
   return (
     <div className="modal-veil" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="login-title">
+      <div className="modal login" role="dialog" aria-modal="true" aria-labelledby="login-title">
         <button className="x" onClick={onClose} aria-label={t.close}>×</button>
-        <p className="label">CENAME</p>
-        <h2 className="h" id="login-title">{t.loginTitle}</h2>
-        <p className="small">{t.loginLede}</p>
-        {toast?.err && <div className="note err" role="alert"><span>{toast.msg}</span><button className="x" onClick={clearToast} aria-label={t.close}>×</button></div>}
-        {busy && <div className="note busy" role="status"><span className="dots" />{busy}</div>}
-        <div className="login-opt">
-          <p className="label">Google</p>
-          {gid ? <GoogleButton t={t} run={run} onCredential={loginGoogle} quiet /> : gid === null ? (
-            <><button className="btn wide" disabled aria-disabled="true">{t.withGoogle}</button><p className="small hint">{t.googleSoon}</p></>
-          ) : <p className="small">…</p>}
-        </div>
-        <form className="login-opt form" onSubmit={submit}>
-          <p className="label">{t.withPassword}</p>
-          <div className="switch small-switch" role="tablist">
-            <button type="button" role="tab" aria-selected={mode === "signup"} className={mode === "signup" ? "on" : ""} onClick={() => setMode("signup")}>{t.newAccount}</button>
-            <button type="button" role="tab" aria-selected={mode === "signin"} className={mode === "signin" ? "on" : ""} onClick={() => setMode("signin")}>{t.haveAccount}</button>
-          </div>
-          <label>{t.username}<input autoComplete="username" value={u} onChange={(e) => setU(e.target.value)} minLength={3} maxLength={32} pattern="[A-Za-z0-9_.]{3,32}" required /></label>
-          <label>{t.password}<input type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} value={pw} onChange={(e) => setPw(e.target.value)} minLength={8} required /></label>
-          <p className="small hint">{t.passHint}</p>
-          <button className="btn ink wide" disabled={!!busy}>{mode === "signup" ? t.signUpBtn : t.signInBtn}</button>
+        <h2 className="h" id="login-title">{mode === "signup" ? t.signUpTitle : t.login}</h2>
+        {gid ? <GoogleButton t={t} run={run} onCredential={loginGoogle} quiet /> : <button className="btn wide" disabled>{t.withGoogle}</button>}
+        <p className="or" aria-hidden><span>{t.or}</span></p>
+        <form className="login-form" onSubmit={submit} noValidate>
+          <input aria-label={t.username} placeholder={t.username} autoComplete="username" autoCapitalize="none" value={u} onChange={(e) => setU(e.target.value)} />
+          <input aria-label={t.password} placeholder={t.password} type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} value={pw} onChange={(e) => setPw(e.target.value)} />
+          {err && <p className="login-err" role="alert">{err}</p>}
+          {busy && <p className="login-busy" role="status"><span className="dots" />{busy}</p>}
+          <button className="btn ink wide" disabled={!!busy}>{mode === "signup" ? t.signUpBtn : t.login}</button>
         </form>
-        <div className="login-opt">
-          <p className="label">{t.withWallet}</p>
-          <p className="small hint">{t.walletHint}</p>
-          <button className="btn wide" disabled={!!busy} onClick={loginFreighter}>{t.connectFreighter}</button>
-          <button className="btn wide" disabled={!!busy} onClick={loginKit}>{t.otherWallet}</button>
-          {signer?.kind === "local" && <button className="btn wide" disabled={!!busy} onClick={signIn}>{t.signIn} · {short(signer.address)}</button>}
-        </div>
-        <p className="small login-try">{t.orTry} <button className="link" disabled={!!busy} onClick={() => { onClose(); setupDemo(false); }}>{t.useTestAccounts}</button></p>
+        {!walletOpen ? <button className="btn wide ghost-btn" disabled={!!busy} onClick={() => setWalletOpen(true)}>{t.useWallet}</button> : (
+          <div className="wallet-opts">
+            <button className="btn wide" disabled={!!busy} onClick={loginFreighter}>Freighter</button>
+            <button className="btn wide" disabled={!!busy} onClick={loginKit}>{t.otherWalletShort}</button>
+            {signer?.kind === "local" && <button className="btn wide" disabled={!!busy} onClick={signIn}>{t.signIn}</button>}
+          </div>
+        )}
+        <p className="small login-foot">
+          {mode === "signin" ? <>{t.noAccount} <button className="link" onClick={() => { setMode("signup"); setLocal(""); clearToast(); }}>{t.register}</button></>
+            : <>{t.haveAccountQ} <button className="link" onClick={() => { setMode("signin"); setLocal(""); clearToast(); }}>{t.login}</button></>}
+          <span className="sep"> · </span><button className="link" disabled={!!busy} onClick={() => { onClose(); setupDemo(false); }}>{t.tryDemo}</button>
+        </p>
       </div>
     </div>
   );
