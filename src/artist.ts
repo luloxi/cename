@@ -2,6 +2,8 @@
 export type CommissionType = {
   id: string; name: string; medium: string; blurb: string;
   priceUsdc: number; /** v1 only; v2 pays in 4 x 25% */ advancePct?: number; deliveryDays: number; royaltyPct: number; color: "sol" | "rosa" | "cielo";
+  /** false = digital delivery only. Omitted: inferred from the medium (not "digital"). */
+  physical?: boolean;
 };
 export type Artwork = { src: string; title: string; detail?: string; certified?: boolean };
 export type Donation = { enabled: boolean; suggestedUsdc: number };
@@ -77,10 +79,10 @@ export const KATHO: Artist = {
     { src: "/katho/manos-conejo.webp", title: "Manos y conejo" },
   ],
   types: [
-    { id: "boceto", name: "Boceto mágico", medium: "tinta sobre papel", blurb: "Un conejito rápido, a mano, con la energía del momento.", priceUsdc: 5, deliveryDays: 5, royaltyPct: 5, color: "cielo" },
-    { id: "digital", name: "Conejito digital", medium: "ilustración digital", blurb: "Tu idea convertida en un ser mágico, lista para pantalla o impresión.", priceUsdc: 12, deliveryDays: 10, royaltyPct: 10, color: "rosa" },
-    { id: "retrato", name: "Retrato en conejo", medium: "acuarela y lápices", blurb: "Vos, alguien que quieras o tu mascota, en versión conejo.", priceUsdc: 20, deliveryDays: 14, royaltyPct: 10, color: "sol" },
-    { id: "lienzo", name: "Pintura en lienzo", medium: "acrílico y medios mixtos", blurb: "Una pieza única, con símbolos y colores pensados para vos.", priceUsdc: 40, deliveryDays: 30, royaltyPct: 15, color: "cielo" },
+    { id: "boceto", name: "Boceto mágico", medium: "tinta sobre papel", blurb: "Un conejito rápido, a mano, con la energía del momento.", priceUsdc: 5, deliveryDays: 5, royaltyPct: 5, color: "cielo", physical: true },
+    { id: "digital", name: "Conejito digital", medium: "ilustración digital", blurb: "Tu idea convertida en un ser mágico, lista para pantalla o impresión.", priceUsdc: 12, deliveryDays: 10, royaltyPct: 10, color: "rosa", physical: false },
+    { id: "retrato", name: "Retrato en conejo", medium: "acuarela y lápices", blurb: "Vos, alguien que quieras o tu mascota, en versión conejo.", priceUsdc: 20, deliveryDays: 14, royaltyPct: 10, color: "sol", physical: true },
+    { id: "lienzo", name: "Pintura en lienzo", medium: "acrílico y medios mixtos", blurb: "Una pieza única, con símbolos y colores pensados para vos.", priceUsdc: 40, deliveryDays: 30, royaltyPct: 15, color: "cielo", physical: true },
   ],
 };
 
@@ -106,10 +108,14 @@ export function validateProfile(p: any): string | null {
   const okType = (t: any) => str(t.id, 24) && str(t.name, 60) && t.name.trim() && str(t.medium, 60) && str(t.blurb, 200)
     && t.priceUsdc > 0 && t.priceUsdc <= 50
     && Number.isInteger(t.deliveryDays) && t.deliveryDays >= 1 && t.deliveryDays <= 365 && t.royaltyPct >= 0 && t.royaltyPct <= 50
-    && ["sol", "rosa", "cielo"].includes(t.color);
+    && ["sol", "rosa", "cielo"].includes(t.color) && (t.physical === undefined || typeof t.physical === "boolean");
   if (!p.types.every(okType)) return "types";
   if (!p.donation || typeof p.donation.enabled !== "boolean" || !(p.donation.suggestedUsdc > 0 && p.donation.suggestedUsdc <= 50)) return "donation";
   if (p.copy !== undefined && (typeof p.copy !== "object" || p.copy === null || Object.entries(p.copy).some(([k, v]) => !(COPY_KEYS as readonly string[]).includes(k) || !str(v, k === "commissionLede" || k === "donateText" ? 400 : 120)))) return "text";
   if (p.googleEmail !== undefined && p.googleEmail !== "" && !(str(p.googleEmail, 120) && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.googleEmail))) return "email";
   return null;
 }
+
+/** A physical original (paper, canvas, etc.), as opposed to a digital file. */
+export const isPhysical = (t: { id?: string; medium?: string; title?: string; physical?: boolean }) =>
+  t.physical !== undefined ? !!t.physical : !/digital/i.test(`${t.id || ""} ${t.medium || ""} ${t.title || ""}`);

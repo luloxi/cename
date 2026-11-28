@@ -9,7 +9,7 @@ import { KATHO, KATHO_SLUG, RESERVED, SLUG_RE, validateProfile, type Artist } fr
 
 interface Env { ASSETS: Fetcher; FAUCET_SECRET: string; KV: KVNamespace; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; }
 /** kind: "wallet" = the user signs (Freighter / test keys); "google" | "password" = an embedded wallet signs on the server. */
-type Session = { address?: string; email?: string; username?: string; kind?: "wallet" | "google" | "password" };
+type Session = { address?: string; email?: string; username?: string; name?: string; kind?: "wallet" | "google" | "password" };
 
 const USDC = new Asset("USDC", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5");
 const json = (d: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -117,7 +117,8 @@ async function passwordAuth(req: Request, env: Env): Promise<Response> {
     if (!u || h !== u.hash) { await env.KV.put(rl, String(tries + 1), { expirationTtl: 600 }); return json({ error: "bad_credentials" }, 403); }
   }
   const w = await walletFor(env, `u:${username}`);
-  return json({ ok: true, address: w.address }, 200, { "set-cookie": await newSession(env, { kind: "password", username, address: w.address }) });
+  await rememberLabel(env, w.address, username);
+  return json({ ok: true, address: w.address }, 200, { "set-cookie": await newSession(env, { kind: "password", username, address: w.address, name: username }) });
 }
 /** Sign a TESTNET transaction with the session's embedded wallet. Only transactions whose source is that wallet. */
 async function walletSign(req: Request, env: Env): Promise<Response> {
@@ -185,7 +186,11 @@ async function profileProof(req: Request, env: Env, s: Session, slug: string, bo
 let jwksCache: { at: number; keys: any[] } | null = null;
 const b64uDec = (s: string) => Uint8Array.from(Buffer.from(s.replace(/-/g, "+").replace(/_/g, "/"), "base64"));
 const b64uEnc = (u: Uint8Array | ArrayBuffer) => Buffer.from(u instanceof Uint8Array ? u : new Uint8Array(u)).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-async function verifyGoogle(token: string, aud: string): Promise<{ email: string } | null> {
+async function rememberLabel(env: Env, address: string, name?: string) {
+  const n = String(name || "").trim().slice(0, 80);
+  if (address && n) await env.KV.put(`label:${address}`, n);
+}
+async function verifyGoogle(token: string, aud: string): Promise<{ email: string; name?: string } | null> {
   const [h, p, sg] = token.split(".");
   if (!h || !p || !sg) return null;
   const head = JSON.parse(Buffer.from(b64uDec(h)).toString()), claims = JSON.parse(Buffer.from(b64uDec(p)).toString());
@@ -197,7 +202,8 @@ async function verifyGoogle(token: string, aud: string): Promise<{ email: string
   const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64uDec(sg), new TextEncoder().encode(`${h}.${p}`));
   const now = Date.now() / 1000;
   if (!ok || claims.aud !== aud || !["accounts.google.com", "https://accounts.google.com"].includes(claims.iss) || !(claims.exp > now) || claims.email_verified !== true || !claims.email) return null;
-  return { email: String(claims.email).toLowerCase() };
+  const name = String(claims.name || claims.given_name || "").trim().slice(0, 80);
+  return { email: String(claims.email).toLowerCase(), name: name || undefined };
 }
 
 // ---- notifications: email (Cloudflare Email Sending, when bound) + web push (VAPID, no payload) ----
@@ -396,7 +402,9 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     if (!g) return json({ error: "bad_token" }, 403);
     const email = g.email;
     const w = await walletFor(env, `g:${email}`);
-    return json({ ok: true, email, address: w.address }, 200, { "set-cookie": await newSession(env, { kind: "google", email, address: w.address }) });
+    const name = g.name || email.split("@")[0];
+    await rememberLabel(env, w.address, name);
+    return json({ ok: true, email, name, address: w.address }, 200, { "set-cookie": await newSession(env, { kind: "google", email, name, address: w.address }) });
   }
   if (p === "/api/auth/password" && method === "POST") return passwordAuth(req, env);
   if (p === "/api/wallet/sign" && method === "POST") return walletSign(req, env);
@@ -422,7 +430,9 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if ((m = p.match(/^\/api\/profiles\/by-address\/(G[A-Z2-7]{55})$/))) {
     const slug = await slugByAddress(env, m[1]);
     const prof = slug ? await getProfile(env, slug) : null;
-    return json(prof ? { slug: prof.slug, name: prof.name } : null);
+    if (prof) return json({ slug: prof.slug, name: prof.name });
+    const label = await env.KV.get(`label:${m[1]}`);
+    return json(label ? { name: label } : null);
   }
   if (p === "/api/profiles" && method === "POST") {
     const s = await getSession(req, env);
@@ -439,6 +449,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     if (await slugByAddress(env, s.address)) return json({ error: "has_profile" }, 409);
     await env.KV.put(`profile:${prof.slug}`, JSON.stringify(prof));
     await env.KV.put(`addr:${s.address}`, prof.slug);
+    await rememberLabel(env, s.address, prof.name);
     await env.KV.put(`proof:${prof.slug}`, JSON.stringify(pr.proof));
     return json({ ok: true, slug: prof.slug });
   }
@@ -467,6 +478,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       if (next.googleEmail) await env.KV.put(`email:${next.googleEmail.toLowerCase()}`, slug);
       await env.KV.put(`profile:${slug}`, JSON.stringify(next));
       await env.KV.put(`proof:${slug}`, JSON.stringify(pr.proof));
+      await rememberLabel(env, cur.address, next.name);
       if (slug !== KATHO_SLUG) await env.KV.put(`addr:${cur.address}`, slug);
       return json({ ok: true });
     }

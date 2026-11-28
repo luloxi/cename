@@ -2,7 +2,7 @@ import type { Artist } from "./artist";
 import type { Signer } from "./stellar";
 import { err } from "./i18n";
 
-export type Me = { session: { address?: string; email?: string; username?: string; kind?: "wallet" | "google" | "password" } | null; profile: { slug: string; name: string; avatar: string } | null };
+export type Me = { session: { address?: string; email?: string; username?: string; name?: string; kind?: "wallet" | "google" | "password" } | null; profile: { slug: string; name: string; avatar: string } | null };
 export type ProfileView = Artist & { canEdit: boolean; hasGoogle: boolean };
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {

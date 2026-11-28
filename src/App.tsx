@@ -3,7 +3,7 @@ import { Keypair } from "@stellar/stellar-sdk";
 import * as S from "./stellar";
 import * as API from "./api";
 import { CONTRACT_ID, accLink, txLink } from "./config";
-import { COPY_KEYS, KATHO, KATHO_SLUG, SLUG_RE, type Artist, type CommissionType, type CopyKey, type LinkItem } from "./artist";
+import { COPY_KEYS, KATHO, KATHO_SLUG, SLUG_RE, isPhysical, type Artist, type CommissionType, type CopyKey, type LinkItem } from "./artist";
 import { DICTS, setLangGlobal, type Lang, type T } from "./i18n";
 import { DNDA, TOKEN, type Page } from "./content";
 
@@ -26,6 +26,45 @@ const go = (h: string) => { location.hash = h; window.scrollTo(0, 0); };
 const DEMO = new URLSearchParams(location.search).get("demo") === "1";
 
 const short = (a: string) => (a ? `${a.slice(0, 4)}…${a.slice(-4)}` : "");
+const emailLocal = (e?: string) => { const s = (e || "").trim(); const i = s.indexOf("@"); return i > 0 ? s.slice(0, i) : ""; };
+/** Visible name: profile, username, Google name, email local part; abbreviated wallet only as last resort. */
+function selfName(me: { profile?: { name?: string } | null; session?: { name?: string; username?: string; email?: string } | null }, signer?: { address?: string } | null, fallback = "") {
+  return (me.profile?.name || me.session?.name || me.session?.username || emailLocal(me.session?.email) || fallback || (signer?.address ? short(signer.address) : "")).trim();
+}
+
+const RAMPS = [
+  { name: "MoneyGram", href: "https://xramps.moneygram.com/", hint: "rampMoneyGram" as const },
+  { name: "Bitso", href: "https://bitso.com/ar", hint: "rampBitso" as const },
+];
+const SHIPPERS = [
+  { name: "DHL Express", href: "https://www.dhl.com/ar-es/home/express.html" },
+  { name: "FedEx", href: "https://www.fedex.com/es-ar/home.html" },
+  { name: "Correo Argentino", href: "https://www.correoargentino.com.ar/serviciosinternacionales" },
+];
+function SoonList({ items, tag, hints }: { items: { name: string; href: string; hint?: string }[]; tag: string; hints?: Record<string, string> }) {
+  return (
+    <ul className="soon-list">
+      {items.map((x) => (
+        <li key={x.name}>
+          <a className="soon-item" href={x.href} target="_blank" rel="noreferrer">
+            <span><b>{x.name}</b>{x.hint && hints && hints[x.hint] ? <span className="small"> {hints[x.hint]}</span> : null}</span>
+            <span className="soon-tag">{tag}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+function ShipBlock({ t, href }: { t: any; href: string }) {
+  return (
+    <div className="ship-block">
+      <p className="label">{t.shipH}</p>
+      <p className="small">{t.shipLede}</p>
+      <a className="btn ink wide" href={href}>{t.shipWithArtist}</a>
+      <SoonList items={SHIPPERS} tag={t.shipSoon} />
+    </div>
+  );
+}
 const pad = (n: number) => String(n).padStart(4, "0");
 type Demo = { collector: string; artist: string };
 type Log = { step: string; hash: string; at: number };
@@ -110,7 +149,7 @@ export default function App() {
   const artistAddrs = useMemo(() => [P.artist?.address, ...(P.isKatho ? [KATHO.address, demoAddrs?.artist] : [])].filter(Boolean) as string[], [P.artist?.address, P.isKatho, demoAddrs]);
   const [names, setNames] = useState<Record<string, string>>({});
   const resolve = (a: string) => { if (names[a] !== undefined) return; setNames((n) => ({ ...n, [a]: "" })); API.byAddress(a).then((r) => r && setNames((n) => ({ ...n, [a]: r.name }))); };
-  const nameOf = (a: string) => (artistAddrs.includes(a) ? artistName : mine.includes(a) ? (t === DICTS.en ? "you" : "vos") : names[a] || short(a));
+  const nameOf = (a: string) => (artistAddrs.includes(a) ? artistName : mine.includes(a) ? (t === DICTS.en ? "you" : "vos") : names[a] || t.aCollector);
 
   const run = useCallback(async (label: string, fn: () => Promise<any>) => {
     setBusy(label); setToast(null);
@@ -151,10 +190,11 @@ export default function App() {
       setToast({ msg: t.accountReady });
     }
   };
-  const loginPassword = (u: string, pw: string, mode: "signin" | "signup") => run(mode === "signup" ? t.creatingAccount : t.signingIn, async () => { const r = await API.loginPassword(u, pw, mode); await readyEmbedded(r.address); });
-  const loginGoogle = (credential: string) => run(t.signingIn, async () => { const r: any = await API.loginGoogle(credential); await readyEmbedded(r.address); });
-  const loginKit = () => run(t.openingWallet, async () => { const w = await S.kitSigner(); setWallet(w); await API.loginWallet(w); setEnterOpen(false); });
-  const loginFreighter = () => run(t.openingFreighter, async () => { const w = await S.freighterSigner(); setWallet(w); localStorage.setItem("cename.wallet", "freighter"); await API.loginWallet(w); setEnterOpen(false); });
+  const takeSession = async () => { try { setMe(await API.me()); } catch {} };
+  const loginPassword = (u: string, pw: string, mode: "signin" | "signup") => run(mode === "signup" ? t.creatingAccount : t.signingIn, async () => { const r = await API.loginPassword(u, pw, mode); await takeSession(); await readyEmbedded(r.address); });
+  const loginGoogle = (credential: string) => run(t.signingIn, async () => { const r: any = await API.loginGoogle(credential); await takeSession(); await readyEmbedded(r.address); });
+  const loginKit = () => run(t.openingWallet, async () => { const w = await S.kitSigner(); setWallet(w); await API.loginWallet(w); await takeSession(); setEnterOpen(false); });
+  const loginFreighter = () => run(t.openingFreighter, async () => { const w = await S.freighterSigner(); setWallet(w); localStorage.setItem("cename.wallet", "freighter"); await API.loginWallet(w); await takeSession(); setEnterOpen(false); });
   const ctx = { t, lang: prefs.lang, signer, wallet, demo: demoAddrs, role, pickRole, setupDemo, connect, prepare, busy, tick, run, setToast, mine, nameOf, resolve, P, artistName, me: meState, signIn, enterOpen, setEnterOpen, signOut };
 
   return (
@@ -208,7 +248,8 @@ function Controls({ t, prefs, me, signer, signOut, busy, setEnterOpen, demo, wal
     return () => { document.removeEventListener("pointerdown", d); document.removeEventListener("keydown", k); };
   }, [open]);
   const sess = me.session;
-  const initial = (me.profile?.name || sess?.email || sess?.username || (demo && role === "artist" ? artistName : "") || (demo ? "✦" : signer?.address) || "·").trim().charAt(0).toUpperCase();
+  const who = selfName(me, signer, demo ? (role === "artist" ? artistName : t.testAccount) : "");
+  const initial = (who || "·").charAt(0).toUpperCase();
   return (
     <aside className="cp">
       <div className="cp-lang" role="group" aria-label={t.langLabel}>
@@ -233,7 +274,7 @@ function Controls({ t, prefs, me, signer, signOut, busy, setEnterOpen, demo, wal
           </button>
           {open && (
             <div className="pm-menu" role="menu" onClick={(e) => { if ((e.target as HTMLElement).closest("a,button")) setOpen(false); }}>
-              <p className="pm-who mono small">{me.profile?.name || sess?.email || sess?.username || (demo ? t.testAccount : short(signer?.address))}</p>
+              <p className="pm-who">{who}</p>
               {demo && !wallet && (
                 <div className="pm-roles" role="group" aria-label={t.switchAccount}>
                   <button role="menuitemradio" aria-checked={role === "collector"} className={`pm-item${role === "collector" ? " on" : ""}`} onClick={() => pickRole("collector")}>{t.actAs(t.collector)}</button>
@@ -246,7 +287,8 @@ function Controls({ t, prefs, me, signer, signOut, busy, setEnterOpen, demo, wal
               </>) : <a role="menuitem" className="pm-item" href="/crear">{t.createProfile}</a>}
               <a role="menuitem" className="pm-item" href="/mis-encargos">{t.myCommissions}</a>
               {signer && <div className="pm-bal"><span>{t.balanceLabel} <b>{bal === undefined ? "…" : bal === null || bal === -1 ? t.noUsdc : money(bal)}</b></span><a className="small" href="/configuracion">{t.balDetail}</a></div>}
-              {signer && <button role="menuitem" className="pm-item" disabled={!!busy} onClick={prepare}>{t.addTestFunds}</button>}
+              {signer && <button role="menuitem" className="pm-item faucet" disabled={!!busy} onClick={prepare}>{t.addTestFunds}</button>}
+              <a role="menuitem" className="pm-item" href="/configuracion#dinero">{t.withdrawBank}</a>
               <a role="menuitem" className="pm-item" href="/configuracion">{t.settings}</a>
               <button role="menuitem" className="pm-item" onClick={switchAccount}>{t.switchAccount}</button>
               <button role="menuitem" className="pm-item" onClick={() => { if (sess) signOut(); if (demo) leaveDemo(); }}>{t.logout}</button>
@@ -279,6 +321,11 @@ function Profile(ctx: any) {
   const [zoom, setZoom] = useState<number | null>(null);
   useEffect(() => { document.title = `${a.name} · CENAME`; }, [a.name]);
   useEffect(() => {
+    if (location.hash !== "#contacto") return;
+    const go = () => document.getElementById("contacto")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    go(); const t = setTimeout(go, 50); return () => clearTimeout(t);
+  }, [a.slug]);
+  useEffect(() => {
     if (zoom === null) return;
     document.documentElement.classList.add("lb-open");
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") setZoom(null); if (e.key === "ArrowRight") setZoom((z) => (z! + 1) % a.works.length); if (e.key === "ArrowLeft") setZoom((z) => (z! - 1 + a.works.length) % a.works.length); };
@@ -303,7 +350,7 @@ function Profile(ctx: any) {
         </div>}
       </section>
 
-      <section className="block linkhub" aria-label="Links">
+      <section className="block linkhub" id="contacto" aria-label="Links">
         {a.portfolio && (
           <a className="biglink portfolio" href={a.portfolio.url} target="_blank" rel="noreferrer">
             <span className="label">{t.portfolio}</span>
@@ -511,7 +558,7 @@ function Letters({ mine, tick, nameOf, t, artistName }: any) {
   );
 }
 
-function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, connect, artistName, setEnterOpen }: any) {
+function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, connect, artistName, setEnterOpen, me }: any) {
   const a: Artist = P.artist;
   // price, delivery and royalties come from the published profile (server), never from local edits
   const ty: CommissionType | undefined = (P.published?.types || a.types).find((x: CommissionType) => x.id === typeId);
@@ -545,7 +592,7 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, co
           <span className="sr">{t.imagine}</span>
           <textarea value={text} onChange={(e) => setText(e.target.value)} rows={6} maxLength={400} placeholder={t.placeholder} />
         </label>
-        <p className="sign-off">{t.love}<br /><span className="mono">{signer ? short(signer.address) : t.yourSign}</span></p>
+        <p className="sign-off">{t.love}<br /><span className="sign-name">{signer ? (selfName(me || {}, signer, demo ? t.testAccount : "") || t.yourSign) : t.yourSign}</span></p>
         <div className="ticket">
           <p className="label">{t.whatYouSign}</p>
           <dl>
@@ -566,6 +613,7 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, co
             <button className="btn" disabled={!!busy} onClick={() => setEnterOpen(true)}>{t.login}</button>
           </div>
         )}
+        {ty && isPhysical(ty) && <ShipBlock t={t} href={`/@${a.slug || P.published?.slug || ""}#contacto`} />}
       </section>
     </>
   );
@@ -709,6 +757,7 @@ function Ticket({ id, t, signer, run, setToast, tick, busy, demo, pickRole, name
         </div>
         {st <= 5 && <Extension c={c} t={t} signer={signer} isArtist={isArtist} isCollector={isCollector} busy={busy} step={step} />}
         {c.extensions > 0 && <p className="small mono">{t.extCount(c.extensions)}</p>}
+        {isPhysical({ title: c.title }) && <ShipBlock t={t} href={`${location.pathname}#contacto`} />}
         <Journal id={id} t={t} isArtist={isArtist} run={run} tick={tick} signer={signer} artistAddr={c.artist} />
         {logs.length > 0 && (
           <div className="diary">
@@ -913,7 +962,7 @@ function Editor({ t, P, signer, run, setToast, busy, me, signIn }: any) {
           {P.isKatho && !pub.canEdit && <button className="btn wide" onClick={() => { const c = clean(d); P.saveLocal({ types: c.types, bio: c.bio, donation: c.donation }); setToast({ msg: t.savedLocal }); }}>{t.saveLocal}</button>}
           {pub.canEdit ? <button className="btn ink wide" disabled={!!busy} onClick={save}>{t.saveProfile}</button>
             : canSign ? <button className="btn ink wide" disabled={!!busy} onClick={signIn}>{t.signToEdit}</button>
-            : <p className="small">{t.notOwnerDemo(short(pub.address))}</p>}
+            : <p className="small">{t.notOwnerDemo()}</p>}
           {!pub.canEdit && pub.hasGoogle && <GoogleButton t={t} run={run} />}
         </div>
       </section>
@@ -963,7 +1012,7 @@ function Create({ t, signer, wallet, demo, setupDemo, connect, run, setToast, bu
             <p>{t.alreadyProfile} <a href={`/@${me.profile.slug}`}>{t.viewProfile}</a></p>
           ) : (<>
             {!wallet && demo && role !== "artist" && <p className="small"><button className="link" onClick={() => pickRole("artist")}>{t.lookAs(t.artist)}</button></p>}
-            <p className="mono small">{short(signer.address)}</p>
+            <p className="small">{selfName(me || {}, signer)}</p>
             <button className="btn ink wide" disabled={!!busy} onClick={signIn}>{t.signIn}</button>
           </>)}
         </>)}
@@ -974,7 +1023,7 @@ function Create({ t, signer, wallet, demo, setupDemo, connect, run, setToast, bu
             <button type="button" role="radio" aria-checked={d.kind === "collector"} className={d.kind === "collector" ? "on" : ""} onClick={() => set({ kind: "collector" })}>{t.iAmCollector}</button>
           </div>
           <p className="small hint">{d.kind === "collector" ? t.collectorHint : t.artistHint}</p>
-          <p className="small mono">{t.signedAs(me.session?.email || me.session?.username || short(signer?.address || ""))}</p>
+          <p className="small">{t.signedAs(selfName(me || {}, signer))}</p>
           <IdentityFields t={t} d={d} set={set} run={run} create slugState={{ touched, touch: () => setTouched(true), free }} />
           <button className="btn ink wide" disabled={!can1} onClick={() => (can1 ? setStep(2) : setToast({ msg: t.needName, err: true }))}>{t.continue}</button>
         </div>)}
@@ -1171,7 +1220,7 @@ function Mine(ctx: any) {
             <li key={c.id}><a href={`${c.slug ? `/@${c.slug}` : "/"}#/encargo/${c.id}`}>
               <span className="mono small">N.º {pad(c.id)}</span>
               <b>{c.title}</b>
-              <span className="small">{t.to} {c.slug ? nameOf(c.artist) === short(c.artist) ? `@${c.slug}` : nameOf(c.artist) : nameOf(c.artist)} · {usd(c.total)}</span>
+              <span className="small">{t.to} {nameOf(c.artist) === t.aCollector && c.slug ? `@${c.slug}` : nameOf(c.artist)} · {usd(c.total)}</span>
               <span className="small mono">{t.msProgress(Number(c.released * 100n / (c.total || 1n)))}</span>
               <span className={`stamp s${c.status}`}>{t.stamp(nameOf(c.artist))[c.status]}</span>
             </a></li>))}</ul>}
@@ -1302,7 +1351,7 @@ function LoginModal({ t, busy, onClose, loginPassword, loginGoogle, loginFreight
 
 // ---------- settings: everything crypto lives here ----------
 function Settings(ctx: any) {
-  const { t, me, signer, demo, signOut, tick } = ctx;
+  const { t, me, signer, demo, signOut, tick, prepare, busy } = ctx;
   const s = me.session;
   const kind = s?.kind === "google" || s?.kind === "password" ? s.kind : s ? "wallet" : demo ? "demo" : "none";
   const [bal, setBal] = useState<number | null | undefined>(undefined);
@@ -1314,7 +1363,7 @@ function Settings(ctx: any) {
       <p className="small">{t.setLede}</p>
       <h3>{t.setAccountH}</h3>
       <p>{t.setKind[kind]}</p>
-      {s && <p className="mono small">{s.email || s.username || short(s.address)}</p>}
+      {s && <p>{selfName(me, signer)}</p>}
       {signer && (
         <dl className="kv">
           <div><dt>{t.balanceLabel}</dt><dd>{bal === undefined ? "…" : bal === null || bal === -1 ? t.noUsdc : `${money(bal)} · ${fmt(bal)} USDC`}</dd></div>
@@ -1326,6 +1375,14 @@ function Settings(ctx: any) {
       {!signer && <dl className="kv"><div><dt>{t.setNetwork}</dt><dd>Stellar Testnet</dd></div><div><dt>{t.setContract}</dt><dd className="mono wrap">{CONTRACT_ID} <a href={accLink(CONTRACT_ID)} target="_blank" rel="noreferrer">{t.setExplorer}</a></dd></div></dl>}
       <h3>{t.setMoneyH}</h3>
       <p>{t.setMoney}</p>
+      <div id="dinero" className="ramps">
+        <h3>{t.rampsH}</h3>
+        <p>{t.rampsLede}</p>
+        {signer && <button className="btn ink wide faucet-btn" disabled={!!busy} onClick={prepare}>{t.addTestFunds}</button>}
+        {signer && <p className="small">{t.testFaucetHint}</p>}
+        <p className="label">{t.withdrawBank}</p>
+        <SoonList items={RAMPS} tag={t.moneySoon} hints={t} />
+      </div>
       <Notifications {...ctx} />
       <InstallApp t={t} />
       {s && <button className="btn" onClick={signOut}>{t.setLogout}</button>}
