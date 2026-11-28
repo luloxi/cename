@@ -49,3 +49,14 @@ export async function upload(file: File): Promise<string> {
   if (!r.ok) throw new Error(err("upload"));
   return j.url;
 }
+
+export type JournalEntry = { at: number; kind: "note" | "sketch" | "progress" | "registry"; text: string; img?: string; hash?: string };
+export const getJournal = (id: number) => call<{ entries: JournalEntry[] }>(`/api/journal/${id}`).then((r) => r.entries);
+export const postJournal = (id: number, e: Omit<JournalEntry, "at">) => call<{ entries: JournalEntry[] }>(`/api/journal/${id}`, put(e, "POST")).then((r) => r.entries);
+
+export type Card = { slug: string; name: string; avatar: string; tagline: string; place: string; works: { src: string; title: string }[]; types: { id: string; name: string; priceUsdc: number; color: string }[] };
+export type Follows = { slugs: string[]; session: boolean; profiles?: Card[] };
+export const getFollows = () => call<Follows>("/api/follows");
+export const follow = (slug: string) => call<Follows>(`/api/follows/${slug}`, { method: "POST" });
+export const unfollow = (slug: string) => call<Follows>(`/api/follows/${slug}`, { method: "DELETE" });
+export const directory = () => call<{ profiles: Card[] }>("/api/profiles").then((r) => r.profiles);

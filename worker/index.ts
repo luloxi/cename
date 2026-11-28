@@ -3,7 +3,8 @@
 // - Artist profiles (KV), wallet login (signed challenge, SEP-53 style) with a cookie session
 // - Optional Google sign-in (ID token) when GOOGLE_CLIENT_ID is set
 // - Image uploads to R2, served from /media/*
-import { Asset, Horizon, Keypair, Networks, Operation, StrKey, TransactionBuilder, hash } from "@stellar/stellar-sdk";
+import { Account, Asset, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, StrKey, TransactionBuilder, hash, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
+import { CONTRACT_ID, RPC_URL } from "../src/config";
 import { KATHO, KATHO_SLUG, RESERVED, SLUG_RE, validateProfile, type Artist } from "../src/artist";
 
 interface Env { ASSETS: Fetcher; FAUCET_SECRET: string; KV: KVNamespace; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; }
@@ -66,9 +67,77 @@ async function faucet(req: Request, env: Env) {
   return json({ error: "faucet_failed" }, 502);
 }
 
+// ---- commission journal ("bitácora del taller"): notes, sketches and free progress marks by the artist ----
+type Entry = { at: number; kind: "note" | "sketch" | "progress" | "registry"; text: string; img?: string; hash?: string };
+const KINDS = new Set(["note", "sketch", "progress", "registry"]);
+async function commissionParties(id: number): Promise<{ artist: string; collector: string } | null> {
+  try {
+    const server = new rpc.Server(RPC_URL);
+    const tx = new TransactionBuilder(new Account("GACCLHPYOUDSE762U3NU2XCPQE27EVNVVS7PQIOSZAUT75ZRJFNW7ZFA", "0"), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
+      .addOperation(new Contract(CONTRACT_ID).call("get", nativeToScVal(id, { type: "u32" }))).setTimeout(30).build();
+    const sim = await server.simulateTransaction(tx);
+    if (rpc.Api.isSimulationError(sim) || !sim.result) return null;
+    const c = scValToNative(sim.result.retval);
+    return { artist: c.artist, collector: c.collector };
+  } catch { return null; }
+}
+async function journal(req: Request, env: Env, id: number): Promise<Response> {
+  const key = `journal:${CONTRACT_ID}:${id}`;
+  const list = ((await env.KV.get(key, "json")) as Entry[] | null) || [];
+  if (req.method === "GET") return json({ entries: list });
+  if (req.method !== "POST") return json({ error: "method" }, 405);
+  const sess = await getSession(req, env);
+  if (!sess?.address) return json({ error: "login_wallet" }, 401);
+  const parties = await commissionParties(id);
+  if (!parties) return json({ error: "not_found" }, 404);
+  if (parties.artist !== sess.address) return json({ error: "not_artist" }, 403);
+  const b = (await req.json().catch(() => null)) as Partial<Entry> | null;
+  const text = String(b?.text || "").trim().slice(0, 600);
+  const kind = String(b?.kind || "note");
+  const img = b?.img ? String(b.img) : undefined;
+  if (!KINDS.has(kind) || (!text && !img) || (img && !img.startsWith("/media/")) || list.length >= 60) return json({ error: "invalid" }, 400);
+  const e: Entry = { at: Date.now(), kind: kind as Entry["kind"], text, ...(img ? { img } : {}), ...(b?.hash ? { hash: String(b.hash).slice(0, 80) } : {}) };
+  list.push(e);
+  await env.KV.put(key, JSON.stringify(list));
+  return json({ entries: list });
+}
+
+// ---- collector network: follow artists, artist directory ----
+const whoKey = (s: Session | null) => (s?.address ? `follow:${s.address}` : s?.email ? `follow:${s.email.toLowerCase()}` : null);
+async function follows(req: Request, env: Env, slug?: string): Promise<Response> {
+  const sess = await getSession(req, env);
+  const key = whoKey(sess);
+  if (!key) return req.method === "GET" ? json({ slugs: [], session: false }) : json({ error: "login_wallet" }, 401);
+  let list = ((await env.KV.get(key, "json")) as string[] | null) || [];
+  if (req.method === "POST" && slug) {
+    if (!(await getProfile(env, slug))) return json({ error: "not_found" }, 404);
+    if (!list.includes(slug)) list = [slug, ...list].slice(0, 200);
+    await env.KV.put(key, JSON.stringify(list));
+  } else if (req.method === "DELETE" && slug) {
+    list = list.filter((x) => x !== slug);
+    await env.KV.put(key, JSON.stringify(list));
+  }
+  const profiles = (await Promise.all(list.map((s) => getProfile(env, s)))).filter(Boolean) as Artist[];
+  return json({ slugs: list, session: true, profiles: profiles.map(card) });
+}
+const card = (p: Artist) => ({ slug: p.slug, name: p.name, avatar: p.avatar, tagline: p.tagline, place: p.place, works: p.works.slice(0, 4), types: p.types.map((t) => ({ id: t.id, name: t.name, priceUsdc: t.priceUsdc, color: t.color })) });
+async function directory(env: Env): Promise<Response> {
+  const l = await env.KV.list({ prefix: "profile:", limit: 100 });
+  const ps = (await Promise.all(l.keys.map((k) => env.KV.get(k.name, "json")))).filter(Boolean) as Artist[];
+  if (!ps.some((p) => p.slug === KATHO_SLUG)) ps.unshift(KATHO);
+  // automated test artists (e2e "prueba…") stay reachable by URL but out of the directory
+  return json({ profiles: ps.filter((p) => !/^prueba/.test(p.slug)).map(card) });
+}
+
 async function api(req: Request, env: Env, url: URL): Promise<Response> {
   const p = url.pathname, method = req.method;
   if (p === "/api/faucet" && method === "POST") return faucet(req, env);
+  if (p === "/api/follows") return follows(req, env);
+  const fm = p.match(/^\/api\/follows\/([a-z0-9_]{3,24})$/);
+  if (fm) return follows(req, env, fm[1]);
+  if (p === "/api/profiles" && method === "GET") return directory(env);
+  const jm = p.match(/^\/api\/journal\/(\d+)$/);
+  if (jm) return journal(req, env, Number(jm[1]));
   if (p === "/api/config") return json({ google: env.GOOGLE_CLIENT_ID || null });
 
   // ---- auth ----

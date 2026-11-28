@@ -5,6 +5,7 @@ import * as API from "./api";
 import { CONTRACT_ID, accLink, txLink } from "./config";
 import { KATHO, KATHO_SLUG, SLUG_RE, type Artist, type CommissionType, type LinkItem } from "./artist";
 import { DICTS, setLangGlobal, type Lang, type T } from "./i18n";
+import { DNDA, TOKEN, type Page } from "./content";
 
 // ---------- routing ----------
 type Sub = { page: "perfil" } | { page: "encargar"; type: string } | { page: "encargo"; id: number } | { page: "cert"; id: number } | { page: "artista" };
@@ -18,6 +19,8 @@ const parseSub = (): Sub => {
 };
 const pathSlug = () => { const m = decodeURIComponent(location.pathname).match(/^\/@([a-z0-9_]+)\/?$/); return m ? m[1] : null; };
 const isCreate = () => /^\/(crear|create)\/?$/.test(location.pathname);
+const isTerms = () => /^\/(terminos|terms)\/?$/.test(location.pathname);
+const infoPage = (): "dnda" | "token" | "mine" | null => { const p = location.pathname.replace(/\/$/, ""); return p === "/manual-dnda" ? "dnda" : p === "/tokenizacion" ? "token" : p === "/mis-encargos" ? "mine" : null; };
 const go = (h: string) => { location.hash = h; window.scrollTo(0, 0); };
 // Hidden demo mode for the video: ?demo=1 makes every deadline 2 minutes so the refund can be shown live.
 const DEMO = new URLSearchParams(location.search).get("demo") === "1";
@@ -68,7 +71,9 @@ export default function App() {
   const [sub, setSub] = useState<Sub>(parseSub());
   useEffect(() => { const f = () => setSub(parseSub()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
   const create = isCreate();
-  const slug = create ? null : pathSlug() || KATHO_SLUG;
+  const terms = isTerms();
+  const info = infoPage();
+  const slug = create || terms || info ? null : pathSlug() || KATHO_SLUG;
 
   const [demo, setDemo] = useState<Demo | null>(() => JSON.parse(localStorage.getItem("cename.demo") || "null"));
   const [role, setRole] = useState<"collector" | "artist">(() => (localStorage.getItem("cename.role") as any) || "collector");
@@ -136,7 +141,7 @@ export default function App() {
       )}
       {busy && <div className="note busy" role="status"><span className="dots" />{busy}</div>}
       <main>
-        {create ? <Create {...ctx} /> : !P.artist ? (
+        {terms ? <Terms t={t} /> : info === "dnda" ? <DndaManual t={t} /> : info === "token" ? <Tokenization t={t} /> : info === "mine" ? <Mine {...ctx} /> : create ? <Create {...ctx} /> : !P.artist ? (
           <section className="sheet"><p className="mono">{P.loading ? t.loading : t.notFoundProfile}</p>{!P.loading && <a href="/">{t.back}</a>}</section>
         ) : (<>
           {sub.page === "perfil" && <Profile {...ctx} />}
@@ -148,7 +153,7 @@ export default function App() {
       </main>
       <footer className="foot">
         <p>{t.footer}</p>
-        <p><a href={accLink(CONTRACT_ID)} target="_blank" rel="noreferrer">{t.contract} {short(CONTRACT_ID)} ↗</a> · <a href="https://github.com/luloxi/cename" target="_blank" rel="noreferrer">{t.code} ↗</a> · <a href="#/artista">{t.artistMode}</a> · <a href="/crear">{t.createProfile}</a></p>
+        <p><a href={accLink(CONTRACT_ID)} target="_blank" rel="noreferrer">{t.contract} {short(CONTRACT_ID)} ↗</a> · <a href="https://github.com/luloxi/cename" target="_blank" rel="noreferrer">{t.code} ↗</a> · <a href="#/artista">{t.artistMode}</a> · <a href="/crear">{t.createProfile}</a> · <a href="/terminos">{t.termsLink}</a> · <a href="/mis-encargos">{t.myCommissions}</a> · <a href="/tokenizacion">{t.tokenLink}</a></p>
       </footer>
     </div>
   );
@@ -199,6 +204,7 @@ function Controls({ t, prefs, me, signer, signIn, signOut, busy, setEnterOpen }:
                 <a role="menuitem" className="pm-item" href={`/@${me.profile.slug}`}>{t.myProfile}</a>
                 <a role="menuitem" className="pm-item" href={`/@${me.profile.slug}#/artista`}>{t.editProfile}</a>
               </>) : <a role="menuitem" className="pm-item" href="/crear">{t.createProfile}</a>}
+              <a role="menuitem" className="pm-item" href="/mis-encargos">{t.myCommissions}</a>
               <button role="menuitem" className="pm-item" onClick={() => { setOpen(false); signOut(); }}>{t.logout}</button>
             </div>
           )}
@@ -260,7 +266,6 @@ function Profile(ctx: any) {
     <>
       <section className="hero">
         <div className="sun" aria-hidden /><div className="band" aria-hidden /><div className="star" aria-hidden>★</div>
-        <p className="label">{t.hubLabel}</p>
         <div className="hero-in">
           {a.avatar ? <img className="avatar" src={a.avatar} alt={a.name} width={168} height={168} /> : <span className="avatar initial" aria-hidden>{a.name.charAt(0)}</span>}
           <div>
@@ -268,7 +273,12 @@ function Profile(ctx: any) {
             <p className="sub">{[a.tagline, a.place].filter(Boolean).join(" · ")}</p>
           </div>
         </div>
-        <p className="claim">{t.claim(artistName)}</p>
+        <div className="hero-actions"><FollowButton {...ctx} slug={a.slug} /></div>
+        {(a.bio || a.awards.length > 0) && <div className="hero-about">
+          <h2 className="h">{t.about(artistName)}</h2>
+          {a.bio && <p className="bio">{a.bio}</p>}
+          {a.awards.length > 0 && <ul className="awards">{a.awards.map((w) => <li key={w}>✦ {w}</li>)}</ul>}
+        </div>}
       </section>
 
       <section className="block linkhub" aria-label="Links">
@@ -301,7 +311,7 @@ function Profile(ctx: any) {
 
       <section className="block" id="encargar">
         <h2 className="h">{t.commissionHer}</h2>
-        <p className="lede">{t.commissionLede}</p>
+        <p className="lede">{t.commissionLedeA}<CertTip t={t} />.</p>
         <div className="types">
           {a.types.map((ty: CommissionType) => (
             <a key={ty.id} className={`type ${ty.color}`} href={`#/encargar/${ty.id}`}>
@@ -322,11 +332,6 @@ function Profile(ctx: any) {
 
       {a.donation.enabled && <Donate {...ctx} />}
 
-      {(a.bio || a.awards.length > 0) && <section className="block about">
-        <h2 className="h">{t.about(artistName)}</h2>
-        {a.bio && <p className="bio">{a.bio}</p>}
-        <ul className="awards">{a.awards.map((w) => <li key={w}>✦ {w}</li>)}</ul>
-      </section>}
 
       {P.isKatho && <section className="block"><a className="biglink invite" href="/crear"><span className="label">{t.areYouArtist}</span><b>{t.createYours}</b></a></section>}
 
@@ -457,7 +462,8 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, co
           <p className="small">{t.refundNote}</p>
         </div>
         {signer ? (
-          <button className="btn ink wide" disabled={!!busy} onClick={sign}>{t.signAndKeep(fmt(ty.priceUsdc))}</button>
+          <><p className="small terms-ok">{t.bySigning} <a href="/terminos" target="_blank" rel="noreferrer">{t.termsLink}</a>.</p>
+          <button className="btn ink wide" disabled={!!busy} onClick={sign}>{t.signAndKeep(fmt(ty.priceUsdc))}</button></>
         ) : (
           <div className="enter">
             <p className="small">{t.toSign}</p>
@@ -488,16 +494,28 @@ function WorkPreview({ url, alt, label }: { url: string; alt: string; label?: st
 // The four 25% milestones of the v2 contract, in order, with the status at which each one is paid.
 const MILESTONES = [{ k: "budget", paidAt: 1 }, { k: "sketches", paidAt: 3 }, { k: "jpg", paidAt: 4 }, { k: "finals", paidAt: 6 }] as const;
 
-function DeliverForm({ t, busy, label, intro, onSend }: any) {
+function DeliverForm({ t, busy, label, intro, onSend, run, dnda }: any) {
   const [url, setUrl] = useState("");
   const [hash, setHash] = useState("");
-  const onFile = async (e: any) => { const f = e.target.files?.[0]; if (!f) return; setHash("sha256:" + (await S.sha256(await f.arrayBuffer()))); if (!url) setUrl(f.name); };
+  const [reg, setReg] = useState("");
+  // the file's fingerprint goes on-chain; images are also stored in R2 so the collector can see them
+  const onFile = async (e: any) => {
+    const f: File | undefined = e.target.files?.[0]; if (!f) return;
+    setHash("sha256:" + (await S.sha256(await f.arrayBuffer())));
+    if (f.type.startsWith("image/")) await run(t.uploading, async () => setUrl(location.origin + (await API.upload(f))));
+    else if (!url) setUrl(f.name);
+  };
   return (
-    <form className="form" onSubmit={(e) => { e.preventDefault(); onSend(url.trim(), hash || "url:" + url.trim()); }}>
+    <form className="form" onSubmit={(e) => { e.preventDefault(); onSend(url.trim(), hash || "url:" + url.trim(), reg.trim()); }}>
       <p>{intro}</p>
       <label>{t.workLink}<input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" required /></label>
       <label className="file">{t.fileOpt}<input type="file" accept="image/*,application/pdf,application/zip" onChange={onFile} /></label>
       {hash && <p className="mono small wrap">{hash}</p>}
+      {dnda && <div className="dnda">
+        <p className="label">{t.dndaTitle}</p>
+        <p className="small">{t.dndaText} <a href="/manual-dnda" target="_blank" rel="noreferrer">{t.dndaManualLink}</a> · <a href="/tokenizacion" target="_blank" rel="noreferrer">{t.tokenLink}</a></p>
+        <label>{t.dndaField}<input value={reg} onChange={(e) => setReg(e.target.value)} placeholder="EX-2026-12345678-APN-DNDA#MJ" maxLength={80} /></label>
+      </div>}
       <button className="btn ink wide" disabled={!!busy}>{label}</button>
     </form>
   );
@@ -567,12 +585,16 @@ function Ticket({ id, t, signer, run, setToast, tick, busy, demo, pickRole, name
           {isArtist && !expired && (<>
             {st === 0 && <><p>{t.acceptText(aName, usd(quarter))}</p>
               <button className="btn ink wide" disabled={!!busy} onClick={() => step(t.accepting, () => S.accept(signer, id), t.accepted)}>{t.acceptBtn}</button></>}
-            {(st === 1 || st === 2) && <DeliverForm t={t} busy={busy} intro={st === 2 ? t.sketchesWait : t.sketchesText} label={st === 2 ? t.resendSketches : t.sendSketches}
+            {(st === 1 || st === 2) && <DeliverForm t={t} run={run} busy={busy} intro={st === 2 ? t.sketchesWait : t.sketchesText} label={st === 2 ? t.resendSketches : t.sendSketches}
               onSend={(u: string, h: string) => step(t.sending, () => S.submitSketches(signer, id, u, h), t.sketchesSent)} />}
-            {st === 3 && <DeliverForm t={t} busy={busy} intro={t.jpgText(usd(quarter))} label={t.sendJpg}
+            {st === 3 && <DeliverForm t={t} run={run} busy={busy} intro={t.jpgText(usd(quarter))} label={t.sendJpg}
               onSend={(u: string, h: string) => step(t.sending, () => S.deliverJpg(signer, id, u, h), t.jpgSent)} />}
-            {(st === 4 || st === 5) && <DeliverForm t={t} busy={busy} intro={st === 5 ? t.finalsWait : t.finalsText} label={st === 5 ? t.resendFinals : t.sendFinals}
-              onSend={(u: string, h: string) => step(t.sending, () => S.deliverFinals(signer, id, u, h), t.finalsSent)} />}
+            {(st === 4 || st === 5) && <DeliverForm t={t} run={run} busy={busy} dnda intro={st === 5 ? t.finalsWait : t.finalsText} label={st === 5 ? t.resendFinals : t.sendFinals}
+              onSend={(u: string, h: string, reg: string) => step(t.sending, async () => {
+                const r = await S.deliverFinals(signer, id, u, h);
+                if (reg) { const m = await API.me(); if (m.session?.address !== signer.address) await API.loginWallet(signer); await API.postJournal(id, { kind: "registry", text: reg }); }
+                return r;
+              }, t.finalsSent)} />}
           </>)}
           {isCollector && st === 2 && (<>
             <p>{t.approveSketchesText(aName, usd(quarter))}</p>
@@ -590,6 +612,9 @@ function Ticket({ id, t, signer, run, setToast, tick, busy, demo, pickRole, name
           {st === 6 && <button className="btn ink wide" onClick={() => go(`#/certificado/${c.cert_id}`)}>{t.seeCert}</button>}
           {st === 7 && <p>{t.closedRefund(usd(c.refunded))}</p>}
         </div>
+        {st <= 5 && <Extension c={c} t={t} signer={signer} isArtist={isArtist} isCollector={isCollector} busy={busy} step={step} />}
+        {c.extensions > 0 && <p className="small mono">{t.extCount(c.extensions)}</p>}
+        <Journal id={id} t={t} isArtist={isArtist} run={run} tick={tick} signer={signer} artistAddr={c.artist} />
         {logs.length > 0 && (
           <div className="diary">
             <p className="label">{t.diary}</p>
@@ -605,6 +630,8 @@ function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: 
   const [c, setC] = useState<S.Certificate | null | undefined>(undefined);
   const [reg, setReg] = useState("");
   useEffect(() => { S.getCertificate(id).then((x) => { setC(x); resolve(x.artist); }).catch(() => setC(null)); }, [id, tick]);
+  // the DNDA number the artist left when delivering the finals (journal) pre-fills the on-chain link
+  useEffect(() => { if (c && !c.registry) API.getJournal(c.commission_id).then((es) => { const r = es.filter((e) => e.kind === "registry").pop(); if (r) setReg((v) => v || r.text); }).catch(() => {}); }, [c?.commission_id]);
   if (c === undefined) return <section className="sheet"><p className="mono">{t.loading}</p></section>;
   if (c === null) return <section className="sheet"><p>{t.notFoundCert(pad(id))}</p><a href="#/">{t.back}</a></section>;
   const d = new Date(Number(c.issued_at) * 1000);
@@ -624,13 +651,13 @@ function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: 
           <div className="full"><dt>{t.registry}</dt><dd>{c.registry || t.noRegistry}</dd></div>
         </dl>
         {P.isKatho ? <img className="seal" src="/katho/sello.webp" alt={t.stampAlt} width={120} height={120} /> : <span className="seal seal-text" aria-hidden>CENAME</span>}
-        <p className="small"><a href={accLink(CONTRACT_ID)} target="_blank" rel="noreferrer">{t.verify}</a></p>
+        <p className="small"><a href={accLink(CONTRACT_ID)} target="_blank" rel="noreferrer">{t.verify}</a> · <a href="/tokenizacion">{t.tokenLink}</a></p>
       </section>
       <section className="sheet">
         <details>
           <summary>{t.howRegister}</summary>
           <ol className="howto"><li><a href="https://www.argentina.gob.ar/justicia/derechodeautor" target="_blank" rel="noreferrer">{t.reg1}</a></li><li>{t.reg2}</li><li>{t.reg3}</li></ol>
-          <p className="small">{t.regOther}</p>
+          <p className="small">{t.regOther} <a href="/manual-dnda">{t.dndaManualLink}</a> · <a href="/tokenizacion">{t.tokenLink}</a></p>
         </details>
         {isArtist ? (
           <form className="form" onSubmit={(e) => { e.preventDefault(); run(t.savingReg, async () => { const r = await S.setRegistry(signer, id, reg.trim()); setToast({ msg: t.regSaved, hash: r.hash }); }); }}>
@@ -882,4 +909,240 @@ function GoogleButton({ t, run }: any) {
   }, [cid]);
   if (cid === undefined) return null;
   return cid ? <div className="gbtn" ref={ref} aria-label={t.googleSignIn} /> : <p className="small">{t.googleOff}</p>;
+}
+
+// Official extension: the artist asks (new date + reason, on-chain), the collector accepts or rejects.
+function Extension({ c, t, isArtist, isCollector, busy, step, signer }: any) {
+  const [days, setDays] = useState("3");
+  const [reason, setReason] = useState("");
+  const pending = c.ext_deadline > 0n;
+  const newDate = (d: bigint) => hora(new Date(Number(d) * 1000));
+  if (!pending && !isArtist) return null;
+  return (
+    <div className="ext">
+      <p className="label">{t.extTitle}</p>
+      {pending ? (<>
+        <p>{t.extPending(newDate(c.ext_deadline))}</p>
+        {c.ext_reason && <blockquote>«{c.ext_reason}»</blockquote>}
+        {isCollector && <div className="row">
+          <button className="btn ink" disabled={!!busy} onClick={() => step(t.extAccepting, () => S.acceptExtension(signer, c.id), t.extAccepted(newDate(c.ext_deadline)))}>{t.extAccept}</button>
+          <button className="btn rose" disabled={!!busy} onClick={() => step(t.extRejecting, () => S.rejectExtension(signer, c.id), t.extRejected)}>{t.extReject}</button>
+        </div>}
+        {!isCollector && <p className="small">{t.extWaiting}</p>}
+      </>) : isArtist && (
+        <details>
+          <summary>{t.extAsk}</summary>
+          <form className="form" onSubmit={(e) => { e.preventDefault(); const nd = Number(c.deadline) + Math.round(Number(days) * 86400); step(t.extSending, () => S.requestExtension(signer, c.id, nd, reason.trim()), t.extSent); }}>
+            <label>{t.extDays}<input type="number" min="1" max="120" step="1" value={days} onChange={(e) => setDays(e.target.value)} required /></label>
+            <label>{t.extReason}<input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} required placeholder={t.extReasonPh} /></label>
+            <button className="btn wide" disabled={!!busy}>{t.extSend}</button>
+          </form>
+        </details>
+      )}
+    </div>
+  );
+}
+
+// The studio journal: sketches (R2), notes and free progress marks by the artist. Dated, visible to the collector; they release no money.
+function Journal({ id, t, isArtist, run, tick, signer, artistAddr }: any) {
+  const [items, setItems] = useState<API.JournalEntry[] | null>(null);
+  const [kind, setKind] = useState<"note" | "sketch" | "progress">("note");
+  const [text, setText] = useState("");
+  const [img, setImg] = useState<{ url: string; hash: string } | null>(null);
+  const [me, setMe] = useState<string | null>(null);
+  useEffect(() => { API.getJournal(id).then(setItems).catch(() => setItems([])); API.me().then((m) => setMe(m.session?.address || null)).catch(() => {}); }, [id, tick]);
+  const signedAsArtist = me === artistAddr;
+  const post = () => run(t.jSaving, async () => { setItems(await API.postJournal(id, { kind, text: text.trim(), ...(img ? { img: img.url, hash: img.hash } : {}) })); setText(""); setImg(null); });
+  if (!items) return null;
+  if (!items.length && !isArtist) return null;
+  return (
+    <div className="journal">
+      <p className="label">{t.jTitle}</p>
+      {items.length === 0 && <p className="small">{t.jEmpty}</p>}
+      <ul className="jlist">
+        {items.map((e, i) => (
+          <li key={i} className={`j ${e.kind}`}>
+            <span className="mono small">{hora(new Date(e.at))} · <b>{t.jKinds[e.kind]}</b></span>
+            {e.text && <p>{e.text}</p>}
+            {e.img && <a href={e.img} target="_blank" rel="noreferrer"><img src={e.img} alt={e.text || t.jKinds.sketch} loading="lazy" /></a>}
+            {e.hash && <span className="mono small wrap">{e.hash}</span>}
+          </li>
+        ))}
+      </ul>
+      {isArtist && (signedAsArtist ? (
+        <form className="form jform" onSubmit={(e) => { e.preventDefault(); post(); }}>
+          <div className="switch" role="radiogroup" aria-label={t.jKind}>
+            {(["note", "sketch", "progress"] as const).map((k) => <button type="button" key={k} role="radio" aria-checked={kind === k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{t.jKinds[k]}</button>)}
+          </div>
+          <label>{t.jText}<textarea rows={3} maxLength={600} value={text} onChange={(e) => setText(e.target.value)} placeholder={t.jPh[kind]} /></label>
+          <div className="row">
+            <label className="btn small-btn file">{img ? t.jImgOk : t.jImg}<input type="file" accept="image/*" className="sr" onChange={async (e) => {
+              const f = e.target.files?.[0]; if (!f) return;
+              const h = "sha256:" + (await S.sha256(await f.arrayBuffer()));
+              await run(t.uploading, async () => setImg({ url: await API.upload(f), hash: h }));
+            }} /></label>
+            {img && <img className="jthumb" src={img.url} alt="" />}
+          </div>
+          <button className="btn ink wide" disabled={!text.trim() && !img}>{t.jPost}</button>
+        </form>
+      ) : signer?.address === artistAddr ? (
+        <button className="btn wide" onClick={() => run(t.signingIn, async () => { await API.loginWallet(signer); setMe(signer.address); })}>{t.jSignIn}</button>
+      ) : null)}
+    </div>
+  );
+}
+
+function Terms({ t }: any) {
+  useEffect(() => { document.title = `${t.termsTitle} · CENAME`; }, [t]);
+  return (
+    <>
+      <a className="back" href="/">{t.back}</a>
+      <section className="sheet terms">
+        <p className="label">{t.termsKicker}</p>
+        <h1 className="h">{t.termsTitle}</h1>
+        {t.termsBody.map(([h, p]: [string, string]) => (<div key={h} className="term"><h2>{h}</h2><p>{p}</p></div>))}
+        <p className="small">{t.termsUpdated}</p>
+      </section>
+    </>
+  );
+}
+
+// ---------- collector network ----------
+let followCache: API.Follows | null = null;
+const followSubs = new Set<(f: API.Follows) => void>();
+const setFollows = (f: API.Follows) => { followCache = f; followSubs.forEach((x) => x(f)); };
+function useFollows(tick: number) {
+  const [f, setF] = useState<API.Follows | null>(followCache);
+  useEffect(() => { followSubs.add(setF); return () => { followSubs.delete(setF); }; }, []);
+  useEffect(() => { API.getFollows().then(setFollows).catch(() => {}); }, [tick]);
+  return f;
+}
+function FollowButton({ t, slug, signer, run, setEnterOpen, setToast, tick, me }: any) {
+  const f = useFollows(tick);
+  const on = !!f?.slugs.includes(slug);
+  const toggle = () => {
+    if (!signer && !me.session) { setEnterOpen(true); return setToast({ msg: t.enterToFollowArtist }); }
+    run(on ? t.unfollowing : t.following, async () => {
+      if (signer && me.session?.address !== signer.address) await API.loginWallet(signer);
+      setFollows(await (on ? API.unfollow(slug) : API.follow(slug)));
+    });
+  };
+  return <button className={`chip follow ${on ? "on" : ""}`} aria-pressed={on} onClick={toggle}>{on ? t.followingLabel : t.followBtn}</button>;
+}
+
+function Mine(ctx: any) {
+  const { t, mine, tick, nameOf, artistName, me, signer, signIn, busy, setEnterOpen } = ctx;
+  const f = useFollows(tick);
+  const [dir, setDir] = useState<API.Card[] | null>(null);
+  const [items, setItems] = useState<(S.Commission & { slug?: string })[] | null>(null);
+  useEffect(() => { API.directory().then(setDir).catch(() => setDir([])); document.title = `${t.myCommissions} · CENAME`; }, []);
+  useEffect(() => {
+    let off = false;
+    (async () => {
+      const n = await S.getCount();
+      const ids = Array.from({ length: Math.min(n, 40) }, (_, i) => n - i);
+      const res = (await Promise.all(ids.map((i) => S.getCommission(i).catch(() => null)))).filter(Boolean) as S.Commission[];
+      const minec = res.filter((c) => mine.includes(c.collector));
+      const withSlug = await Promise.all(minec.map(async (c) => ({ ...c, slug: (await API.byAddress(c.artist))?.slug })));
+      if (!off) setItems(withSlug);
+    })().catch(() => setItems([]));
+    return () => { off = true; };
+  }, [tick, mine.join()]);
+  const feed = (f?.profiles || []).flatMap((p) => p.works.slice(0, 2).map((w) => ({ p, w })));
+  return (
+    <>
+      <section className="hero create-hero">
+        <div className="sun" aria-hidden /><div className="band" aria-hidden /><div className="star" aria-hidden>★</div>
+        <p className="label">{t.networkKicker}</p>
+        <h1 className="h1-sm">{t.myCommissions}</h1>
+        <p className="claim">{t.networkText}</p>
+      </section>
+      <section className="block">
+        <h2 className="h">{t.yourCommissions}</h2>
+        {!signer ? <div className="enter"><p>{t.enterToSeeMine}</p><button className="btn ink" onClick={() => setEnterOpen(true)}>{t.login}</button></div>
+          : items === null ? <p className="mono">{t.loading}</p>
+          : items.length === 0 ? <p>{t.noCommissionsYet}</p>
+          : <ul className="envelopes">{items.map((c) => (
+            <li key={c.id}><a href={`${c.slug ? `/@${c.slug}` : "/"}#/encargo/${c.id}`}>
+              <span className="mono small">N.º {pad(c.id)}</span>
+              <b>{c.title}</b>
+              <span className="small">{t.to} {c.slug ? nameOf(c.artist) === short(c.artist) ? `@${c.slug}` : nameOf(c.artist) : nameOf(c.artist)} · {usd(c.total)}</span>
+              <span className="small mono">{t.msProgress(Number(c.released * 100n / (c.total || 1n)))}</span>
+              <span className={`stamp s${c.status}`}>{t.stamp(nameOf(c.artist))[c.status]}</span>
+            </a></li>))}</ul>}
+      </section>
+      <section className="block">
+        <h2 className="h">{t.followedArtists}</h2>
+        {!f?.session ? <div className="enter"><p>{t.signToFollow}</p>{signer && <button className="btn" disabled={!!busy} onClick={signIn}>{t.signIn}</button>}</div>
+          : !f.profiles?.length ? <p>{t.noFollowsYet}</p>
+          : <><div className="artist-cards">{f.profiles.map((p) => <ArtistCard key={p.slug} p={p} {...ctx} />)}</div>
+            {feed.length > 0 && <><h3 className="h small-h">{t.feedTitle}</h3>
+              <div className="gallery">{feed.map(({ p, w }) => (
+                <a key={p.slug + w.src} className="work" href={`/@${p.slug}`}><img src={w.src} alt={w.title} loading="lazy" /><span className="cap">{w.title} · <b>{p.name}</b></span></a>))}</div></>}</>}
+      </section>
+      <section className="block">
+        <h2 className="h">{t.discover}</h2>
+        <div className="artist-cards">{(dir || []).filter((p) => !f?.slugs.includes(p.slug)).map((p) => <ArtistCard key={p.slug} p={p} {...ctx} />)}</div>
+      </section>
+    </>
+  );
+}
+function ArtistCard(props: any) {
+  const { p, t } = props;
+  const from = p.types.length ? Math.min(...p.types.map((x: any) => x.priceUsdc)) : null;
+  return (
+    <div className="acard">
+      <a href={`/@${p.slug}`} className="acard-top">
+        {p.avatar ? <img className="avatar mini" src={p.avatar} alt="" /> : <span className="avatar mini initial" aria-hidden>{p.name.charAt(0)}</span>}
+        <span><b>{p.name}</b><span className="small">{[p.tagline, p.place].filter(Boolean).join(" · ")}</span></span>
+      </a>
+      <div className="row">
+        <a className="chip" href={`/@${p.slug}#encargar`}>{from !== null ? t.commissionFrom(fmt(from)) : t.commissionCta}</a>
+        <FollowButton {...props} slug={p.slug} />
+      </div>
+    </div>
+  );
+}
+
+function LongPage({ page, t }: { page: Page; t: T }) {
+  useEffect(() => { document.title = `${page.title} · CENAME`; }, [page.title]);
+  return (
+    <>
+      <a className="back" href="/">{t.back}</a>
+      <article className="sheet terms longpage">
+        <p className="label">{page.kicker}</p>
+        <h1 className="h">{page.title}</h1>
+        <p className="lede-big">{page.lede}</p>
+        {page.secs.map((sec) => (
+          <section key={sec.h} className="term">
+            <h2>{sec.h}</h2>
+            {sec.p.map((x) => <p key={x}>{x}</p>)}
+            {sec.src && <p className="small src">{t.sources}: {sec.src.map((x, i) => <span key={x.url}>{i ? " · " : ""}<a href={x.url} target="_blank" rel="noreferrer">{x.label} ↗</a></span>)}</p>}
+          </section>
+        ))}
+        <p className="disclaimer">{page.note}</p>
+      </article>
+    </>
+  );
+}
+const DndaManual = ({ t }: any) => <LongPage t={t} page={DNDA[t === DICTS.en ? "en" : "es"]} />;
+const Tokenization = ({ t }: any) => <LongPage t={t} page={TOKEN[t === DICTS.en ? "en" : "es"]} />;
+
+// "certificado de origen ⓘ" with a tooltip that works on hover (desktop) and on tap (mobile)
+function CertTip({ t }: any) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const d = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const k = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", d); document.addEventListener("keydown", k);
+    return () => { document.removeEventListener("pointerdown", d); document.removeEventListener("keydown", k); };
+  }, [open]);
+  return (
+    <span className={`tip${open ? " open" : ""}`} ref={ref}>
+      <button type="button" className="tip-btn" aria-expanded={open} aria-describedby="cert-tip" onClick={() => setOpen(!open)}>{t.certWord}<span aria-hidden>ⓘ</span></button>
+      <span className="tip-box" id="cert-tip" role="tooltip">{t.certTip} <a href="/tokenizacion">{t.tokenLink} →</a></span>
+    </span>
+  );
 }

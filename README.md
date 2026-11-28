@@ -11,9 +11,20 @@ Built for the **Sin Coordenadas / FLAT 2026 × Stellar** hackathon (Art track). 
 
 | What | ID |
 | --- | --- |
-| **CENAME v2 escrow (4 milestones) + certificate** (Soroban), used by the app since v4 | [`CBJLM7FSP54F7OLRDOSLYD3PLXDGBCAQLL374IUJQ2BRVOWJIKANFMM2`](https://stellar.expert/explorer/testnet/contract/CBJLM7FSP54F7OLRDOSLYD3PLXDGBCAQLL374IUJQ2BRVOWJIKANFMM2) |
+| **CENAME v3 escrow (4 milestones + official extensions) + certificate** (Soroban), used by the app | [`CBPHVBAW4A5AA2XFEBQNJSDUX4CRBY4T5DM3V6LB2CXJVV34JSMUEGPP`](https://stellar.expert/explorer/testnet/contract/CBPHVBAW4A5AA2XFEBQNJSDUX4CRBY4T5DM3V6LB2CXJVV34JSMUEGPP) |
+| CENAME v2 escrow (4 milestones, no extensions), first v4 release | [`CBJLM7FSP54F7OLRDOSLYD3PLXDGBCAQLL374IUJQ2BRVOWJIKANFMM2`](https://stellar.expert/explorer/testnet/contract/CBJLM7FSP54F7OLRDOSLYD3PLXDGBCAQLL374IUJQ2BRVOWJIKANFMM2) |
 | CENAME v1 escrow (advance + balance), used up to v3 | [`CCYULRO4ML6VUOCTYGPDIGJV6FDUO2X7U5LTVDMFRSH26NTIHIUKFZBV`](https://stellar.expert/explorer/testnet/contract/CCYULRO4ML6VUOCTYGPDIGJV6FDUO2X7U5LTVDMFRSH26NTIHIUKFZBV) |
 | Testnet USDC (Circle) Stellar Asset Contract | [`CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`](https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA) (`USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`) |
+
+## Verified transactions, contract v3
+
+Four milestones on Katho's profile (5 USDC): `create` [775957da…](https://stellar.expert/explorer/testnet/tx/775957da6e077476398f8ee832a5480ab69a039016d0ac09284fe0c2aba568f4) · `accept` 25% [f6663302…](https://stellar.expert/explorer/testnet/tx/f666330260f5591386eeaf9d20cb56fee79ff1979174030e8686723e071dd2e2) · `submit_sketches` [1e278d96…](https://stellar.expert/explorer/testnet/tx/1e278d964e091cecf4ddc73dc1e262f007caa847aa109400dcd943f1b32be435) · `approve_sketches` 25% [6b8b196c…](https://stellar.expert/explorer/testnet/tx/6b8b196c86bbe84f09d66b15ff7ce9cf18023205006f6d94a2c6531044b8fd9b) · `deliver_jpg` 25% [3dc01fb8…](https://stellar.expert/explorer/testnet/tx/3dc01fb8cbc4b0bf3be1e9192103195b3fd77542a643a3919b35a88b6211e440) · `deliver_finals` (with DNDA number) [95e29078…](https://stellar.expert/explorer/testnet/tx/95e290781fc19971e24e7f017c26cadd8602560d60da9bd5f5b09d1b5b419582) · `approve` last 25% + certificate [1a7ca569…](https://stellar.expert/explorer/testnet/tx/1a7ca569c1dec9084b6473f37558fbcc91434c1571f1085b165d5c28e8052b24) · `set_registry` (DNDA) [35c150e5…](https://stellar.expert/explorer/testnet/tx/35c150e59fac5489ef7b67d3c8961650cacf5c68365aa6788bee143f24f7b095).
+
+Partial refund (2 USDC, `?demo=1`): `create` [e2296a29…](https://stellar.expert/explorer/testnet/tx/e2296a2970b520f5ea6e73221379716582f4a2e38ccec261f1be3fd5a98ce930) · `accept` [f5e634ae…](https://stellar.expert/explorer/testnet/tx/f5e634ae5c75c76d0094b8b576c9d40a806ebf5cc2b02fd9ecdb8350eefe5601) · `submit_sketches` [675d0e6c…](https://stellar.expert/explorer/testnet/tx/675d0e6cf04d18659a6a077bae996d204e54c69b7a58d0eadd02587e375ff3d2) · `approve_sketches` [893d01ff…](https://stellar.expert/explorer/testnet/tx/893d01fffb6ac6376d58c464900d32c7fd7ba3c893fed97aafb589a38d542fe0) · `refund` 50% back, tranche 1 and 2 stay with the artist [71d831e1…](https://stellar.expert/explorer/testnet/tx/71d831e1fe5dd4bc38ada9d95e7bf04891c01da18f97bac6299d8eaaf46fab0e).
+
+### Official extension
+
+Katho's profile, `?demo=1` (2-minute deadline): `create` [9524e37f…](https://stellar.expert/explorer/testnet/tx/9524e37f9840877fd6fc8da5ec75a7bcec0254bce160c4ae64ff659e9e411e67) · `accept` (25%) [8c00ee1a…](https://stellar.expert/explorer/testnet/tx/8c00ee1a25d66b65c041937f1a71f645d1b539b5efd869beeda22ef17750d6dd) · `request_extension` (+1 day, with a reason) [ffa4bd12…](https://stellar.expert/explorer/testnet/tx/ffa4bd125bf5b4b57a0fde54d72513b8a27c918439d767ebd14e936bbfb34372) · `accept_extension` by the collector [e8756baf…](https://stellar.expert/explorer/testnet/tx/e8756baf237741a0135d8ff3e600bb62e8f9f38fd3c894af8d35be756287d35a). After the original 2 minutes, the refund was not offered: it follows the extended deadline (also covered by the `extension_moves_the_refund_deadline` unit test).
 
 ## Verified transactions, contract v2 (Stellar Expert, testnet)
 
@@ -64,9 +75,10 @@ Refund path (commission #2, 2 USDC, 20-second deadline):
 | 2. Sketches | artist, then collector | `submit_sketches(id, url, hash)` → `approve_sketches(id)` | 25% → artist |
 | 3. JPG | artist | `deliver_jpg(id, url, hash)` | 25% → artist, on delivery |
 | 4. Finals | artist, then collector | `deliver_finals(id, url, hash)` → `approve(id) -> cert_id` | last 25% (+ rounding) → artist, certificate → collector |
+| Official extension | artist, then collector | `request_extension(id, new_deadline, reason)` → `accept_extension(id)` or `reject_extension(id)` | – (the deadline moves; refunds use it) |
 | Deadline passed | collector | `refund(id)` | whatever was not released → collector (status ≤ JPG only; once finals are delivered the artist is protected) |
 
-Status codes: 0 created · 1 budget ok · 2 sketches sent · 3 sketches ok · 4 JPG · 5 finals sent · 6 completed · 7 refunded. The artist can resend sketches or finals while they wait for approval. Other functions: `set_registry(cert_id, registry)` (artist links an official registry such as Argentina's DNDA), `transfer(from, to, cert_id)`, reads `get`, `count`, `certificate`, `cert_count`, `owner_of`, `royalty_info` (ERC-2981 style), `name`, `symbol`. Every step requires the right party's signature (`require_auth`). Unit tests: `four_milestones`, `partial_refund_after_deadline`, `no_refund_once_finals_delivered`.
+**The first 25% is never refunded:** once the artist accepts the budget it is released, and `refund` only returns `total − released`. Status codes: 0 created · 1 budget ok · 2 sketches sent · 3 sketches ok · 4 JPG · 5 finals sent · 6 completed · 7 refunded. The artist can resend sketches or finals while they wait for approval. Other functions: `set_registry(cert_id, registry)` (artist links an official registry such as Argentina's DNDA), `transfer(from, to, cert_id)`, reads `get`, `count`, `certificate`, `cert_count`, `owner_of`, `royalty_info` (ERC-2981 style), `name`, `symbol`. Every step requires the right party's signature (`require_auth`). Unit tests: `four_milestones`, `partial_refund_after_deadline`, `no_refund_once_finals_delivered`, `extension_moves_the_refund_deadline`.
 
 The certificate is an NFT-style record held by the contract (`owner_of`, `transfer`, `name`, `symbol`) with: commission id, collector, artist, title, work URL, work SHA-256 hash, amount, token, royalty basis points, issue timestamp and official registry reference.
 
@@ -90,6 +102,12 @@ The root opens on **Kathonejo** (Katherine Sánchez Carrasco), also at `/@kathon
 | Pintura en lienzo (acrylic, mixed media) | 15 | 30 days | 15% |
 
 All types are paid in 4 parts of 25%. **Hidden demo mode:** `?demo=1` gives every new commission a **2-minute deadline**, so the (partial) refund can be shown live. **Artist mode** (`#/artista`): the owner edits everything and saves to KV; anyone else can try changes saved only in their browser.
+
+**Studio journal (bitácora):** on every commission the artist posts dated notes, sketches (images uploaded to R2, with their SHA-256) and free progress marks. They release no money and the collector sees them on the ticket. Milestone deliverables (sketches, JPG, finals) can also be uploaded to R2 from the delivery form; their hash goes on-chain. Stored in Workers KV (`journal:<contract>:<id>`), since D1 is at the account limit.
+
+**Collector network:** with the same login, collectors follow artists (`/api/follows`) and get **Mis encargos** (`/mis-encargos`): every commission they made with its milestone status, the artists they follow with their latest works, and a directory to discover more.
+
+**DNDA + tokenization:** when delivering the finals the artist can enter her DNDA (Argentina's National Copyright Office) file number; it pre-fills the on-chain `set_registry` once the certificate exists. `/manual-dnda` is a short guide based on the official argentina.gob.ar procedures, and `/tokenizacion` explains tokenization (CNV RG 1069/2025 and RG 1150/2026 sandbox, PSAV registry, trusts, verified real cases) with links to every source. It is not legal or financial advice. `/terminos` holds the terms and conditions (first 25% not refundable, later parts refundable until released, extensions, royalties, testnet only); the commission letter links to them ("by signing you accept…").
 
 **Theme and language:** a header copied from lulox.com.ar (language flags ES/EN, theme swatches, avatar menu). Dark theme is carbon paper: the background goes dark, while the yellow, pink and sky-blue blocks keep their pastel tones with dark ink on them (AA contrast). The choice is remembered and the default follows `prefers-color-scheme`.
 

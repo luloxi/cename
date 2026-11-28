@@ -72,6 +72,7 @@ export type Commission = {
   id: number; collector: string; artist: string; token: string; title: string; brief: string;
   total: bigint; released: bigint; refunded: bigint; royalty_bps: number;
   created_at: bigint; deadline: bigint; status: number; sketch_url: string; sketch_hash: string; jpg_url: string; jpg_hash: string; work_url: string; work_hash: string; cert_id: number;
+  ext_deadline: bigint; ext_reason: string; extensions: number;
 };
 export type Certificate = {
   id: number; commission_id: number; owner: string; collector: string; artist: string; title: string;
@@ -120,6 +121,9 @@ export const deliverJpg = (s: Signer, id: number, url: string, hash: string) => 
 export const deliverFinals = (s: Signer, id: number, url: string, hash: string) => invoke(s, "deliver_finals", u32(id), str(url), str(hash));
 export const approve = (s: Signer, id: number) => invoke(s, "approve", u32(id));
 export const refund = (s: Signer, id: number) => invoke(s, "refund", u32(id));
+export const requestExtension = (s: Signer, id: number, newDeadline: number, reason: string) => invoke(s, "request_extension", u32(id), u64(newDeadline), str(reason));
+export const acceptExtension = (s: Signer, id: number) => invoke(s, "accept_extension", u32(id));
+export const rejectExtension = (s: Signer, id: number) => invoke(s, "reject_extension", u32(id));
 export const setRegistry = (s: Signer, certId: number, reg: string) => invoke(s, "set_registry", u32(certId), str(reg));
 
 // ---------- account setup (testnet) ----------

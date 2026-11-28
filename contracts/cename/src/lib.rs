@@ -8,6 +8,8 @@
 //! 3. The artist `deliver_jpg` (link + hash): 25% is released on delivery.
 //! 4. The artist `deliver_finals`; the collector `approve`s: the last 25% is released and a
 //!    certificate of origin is minted to the collector, with ERC-2981 style royalty info.
+//! Official extension: the artist `request_extension`s (new deadline + reason) and the collector
+//! `accept_extension`s (the deadline moves) or `reject_extension`s. Refunds use the current deadline.
 //! If the deadline passes before the finals are delivered, the collector can `refund`
 //! whatever has not been released yet (a partial refund once milestones were paid).
 
@@ -27,6 +29,8 @@ pub enum Error {
     DeadlinePassed = 5,
     BadRoyalty = 6,
     NotOwner = 7,
+    NoExtension = 8,
+    BadDeadline = 9,
 }
 
 #[contracttype]
@@ -66,6 +70,11 @@ pub struct Commission {
     pub work_url: String,
     pub work_hash: String,
     pub cert_id: u32,
+    /// Pending extension requested by the artist (0 = none) and its reason.
+    pub ext_deadline: u64,
+    pub ext_reason: String,
+    /// How many extensions the collector accepted.
+    pub extensions: u32,
 }
 
 #[contracttype]
@@ -202,8 +211,11 @@ impl Cename {
             jpg_url: empty.clone(),
             jpg_hash: empty.clone(),
             work_url: empty.clone(),
-            work_hash: empty,
+            work_hash: empty.clone(),
             cert_id: 0,
+            ext_deadline: 0,
+            ext_reason: empty,
+            extensions: 0,
         };
         save(&env, &c);
         env.events().publish((symbol_short!("created"), id), (collector, artist, total));
@@ -343,6 +355,52 @@ impl Cename {
         save(&env, &c);
         env.events().publish((symbol_short!("refunded"), id), amount);
         amount
+    }
+
+    /// The artist officially asks for more time: a new (later) deadline and a reason.
+    /// Allowed until the finals are approved or the commission is refunded.
+    pub fn request_extension(env: Env, id: u32, new_deadline: u64, reason: String) {
+        let mut c = load(&env, id);
+        c.artist.require_auth();
+        if (c.status as u32) > (Status::Finals as u32) {
+            panic_with_error!(&env, Error::BadStatus);
+        }
+        if new_deadline <= c.deadline || new_deadline <= env.ledger().timestamp() {
+            panic_with_error!(&env, Error::BadDeadline);
+        }
+        c.ext_deadline = new_deadline;
+        c.ext_reason = reason;
+        save(&env, &c);
+        env.events().publish((symbol_short!("ext_req"), id), new_deadline);
+    }
+
+    /// The collector accepts the pending extension: the deadline moves (refunds respect it).
+    pub fn accept_extension(env: Env, id: u32) {
+        let mut c = load(&env, id);
+        c.collector.require_auth();
+        if c.ext_deadline == 0 {
+            panic_with_error!(&env, Error::NoExtension);
+        }
+        if (c.status as u32) > (Status::Finals as u32) {
+            panic_with_error!(&env, Error::BadStatus);
+        }
+        c.deadline = c.ext_deadline;
+        c.ext_deadline = 0;
+        c.extensions += 1;
+        save(&env, &c);
+        env.events().publish((symbol_short!("ext_ok"), id), c.deadline);
+    }
+
+    /// The collector rejects the pending extension; the deadline stays as it was.
+    pub fn reject_extension(env: Env, id: u32) {
+        let mut c = load(&env, id);
+        c.collector.require_auth();
+        if c.ext_deadline == 0 {
+            panic_with_error!(&env, Error::NoExtension);
+        }
+        c.ext_deadline = 0;
+        save(&env, &c);
+        env.events().publish((symbol_short!("ext_no"), id), ());
     }
 
     /// Artist links the official registry reference (e.g. DNDA file number) to the certificate.

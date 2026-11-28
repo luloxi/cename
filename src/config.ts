@@ -1,8 +1,9 @@
 export const NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
 export const RPC_URL = "https://soroban-testnet.stellar.org";
 export const HORIZON_URL = "https://horizon-testnet.stellar.org";
-// v2 contract (4 milestones of 25%). The v1 contract CCYULRO4…KFZBV keeps serving the v3 site.
-export const CONTRACT_ID = "CBJLM7FSP54F7OLRDOSLYD3PLXDGBCAQLL374IUJQ2BRVOWJIKANFMM2";
+// v3 contract: 4 milestones of 25% + official extensions. Older deployments: v2 CBJLM7FS…NFMM2 (4 milestones, no extensions), v1 CCYULRO4…KFZBV (v3 site).
+export const CONTRACT_ID = "CBPHVBAW4A5AA2XFEBQNJSDUX4CRBY4T5DM3V6LB2CXJVV34JSMUEGPP";
+export const CONTRACT_V2 = "CBJLM7FSP54F7OLRDOSLYD3PLXDGBCAQLL374IUJQ2BRVOWJIKANFMM2";
 export const CONTRACT_V1 = "CCYULRO4ML6VUOCTYGPDIGJV6FDUO2X7U5LTVDMFRSH26NTIHIUKFZBV";
 export const USDC_SAC = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
 export const USDC_ISSUER = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";

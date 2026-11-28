@@ -23,6 +23,9 @@ const closeNote = async () => { const x = page.locator(".note .x"); if (await x.
 const deck = async (n, sel) => { await closeNote(); if (sel) await page.evaluate((q) => { const e = document.querySelector(q); if (e) scrollTo(0, e.getBoundingClientRect().top + scrollY - 12); }, sel); await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/deck-${W}-${n}.png` }); };
 
 await page.goto(URL0); await page.waitForTimeout(1500); await shot("01-perfil");
+const heroTxt = await page.locator(".hero").innerText();
+if (/el link de las artistas|Todas sus redes/.test(heroTxt) || !/Sobre Katho/.test(heroTxt) || !/Creer, crear, conectar/.test(heroTxt) || !/LEO Art, Gamma.Stacks 2026/.test(heroTxt)) throw new Error("hero about not as requested");
+if (await page.locator("section.about").count()) throw new Error("duplicated about section");
 if (!REFUND) { await deck("1-perfil"); await page.evaluate(() => document.querySelector(".gallery").scrollIntoView()); await page.waitForTimeout(600); await page.screenshot({ path: `${OUT}/deck-${W}-2-obras.png` }); await page.evaluate(() => scrollTo(0, 0)); }
 await page.locator(".work").first().click(); await page.waitForSelector(".lightbox"); await shot("02-obra");
 await page.getByRole("button", { name: "cerrar" }).click();
@@ -60,13 +63,15 @@ if (REFUND) {
   await shot("05-bocetos-ok");
   await role("Katho");
   await link(BASE + "/katho/conejos-amarillos.webp"); await click("Entregar el JPG"); // hito 3 · 75%
-  await link(BASE + "/katho/conejos-dorados.webp"); await click("Entregar los finales");
+  await link(BASE + "/katho/conejos-dorados.webp");
+  await page.getByLabel("N.º de expediente o registro DNDA").fill("EX-2026-00000002-APN-DNDA#MJ (demo)");
+  await click("Entregar los finales");
   await role("Coleccionista");
   await shot("06-entregada"); await deck("4-ticket", ".milestones");
   await click("Aprobar los finales");                                    // hito 4 · 100% + certificado
   await page.getByRole("button", { name: "Ver el certificado de origen" }).click();
   await page.waitForSelector(".cert"); await role("Katho");
-  await page.getByLabel("Número de expediente").fill("EX-2026-00000002 (demo)");
+  await page.waitForFunction(() => /DNDA/.test(document.querySelector(".cert ~ .sheet input")?.value || ""), null, { timeout: 15000 }); // pre-filled from the finals step
   await page.getByRole("button", { name: "Unir al certificado" }).click(); await waitIdle(); await grab();
   await shot("07-certificado"); await deck("5-certificado", ".cert");
   // artist mode: change a price locally and see it on the profile

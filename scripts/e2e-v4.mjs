@@ -97,6 +97,16 @@ const certUrl = page.url();
 // artist got paid: read balance of the artist from Horizon
 const bal = await page.evaluate(async (a) => { const r = await (await fetch(`https://horizon-testnet.stellar.org/accounts/${a}`)).json(); return r.balances.find((b) => b.asset_code === "USDC")?.balance; }, artistAddr);
 await page.goto(`${BASE}/@${slug}`); await page.waitForTimeout(1500); await shot("03-perfil-con-encargos");
+// collector network: follow the artist as the collector, then "Mis encargos" shows the commission and the artist
+await role(/Coleccionista|Collector/);
+await page.locator(".hero .follow").click(); await waitIdle();
+await page.waitForSelector(".hero .follow.on", { timeout: 15000 });
+await page.goto(`${BASE}/mis-encargos`); await page.waitForSelector(".envelopes li", { timeout: 60000 }); await page.waitForTimeout(1500);
+const mineTxt = await page.locator("main").innerText();
+if (!mineTxt.includes(LANG === "en" ? "Lu Test Painter" : "Lu Pintora de Prueba")) throw new Error("followed artist missing in Mis encargos");
+if (!(await page.locator(`.envelopes a[href*="#/encargo/${cid}"]`).count())) throw new Error("commission missing in Mis encargos");
+await shot("04-mis-encargos"); await deck("mis-encargos");
+await page.goto(`${BASE}/@${slug}`); await page.waitForTimeout(1200);
 // header: avatar menu (signed in as the artist)
 await page.locator(".pm-avatar").click(); await page.waitForSelector(".pm-menu"); await deck("menu");
 const bad = await page.evaluate(() => [...document.querySelectorAll("button:not(:disabled),a,summary,[role=tab],.work,.type,label.file")].filter((e) => getComputedStyle(e).cursor !== "pointer").map((e) => e.outerHTML.slice(0, 80)));

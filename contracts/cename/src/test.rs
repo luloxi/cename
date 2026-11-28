@@ -79,3 +79,28 @@ fn no_refund_once_finals_delivered() {
     c.approve(&id);
     let _ = (token, collector, artist);
 }
+
+#[test]
+fn extension_moves_the_refund_deadline() {
+    let (env, c, token, collector, artist) = setup();
+    let t = TokenClient::new(&env, &token);
+    let s = |x: &str| String::from_str(&env, x);
+    let id = c.create(&collector, &artist, &token, &s("t"), &s("b"), &100, &60, &0);
+    c.accept(&id);
+    let d0 = c.get(&id).deadline;
+    assert!(c.try_request_extension(&id, &d0, &s("same")).is_err());
+    assert!(c.try_accept_extension(&id).is_err());
+    c.request_extension(&id, &(d0 + 600), &s("el lienzo tarda en secar"));
+    c.reject_extension(&id);
+    assert_eq!(c.get(&id).deadline, d0);
+    c.request_extension(&id, &(d0 + 600), &s("el lienzo tarda en secar"));
+    c.accept_extension(&id);
+    let k = c.get(&id);
+    assert_eq!((k.deadline, k.ext_deadline, k.extensions), (d0 + 600, 0, 1));
+    env.ledger().with_mut(|l| l.timestamp += 61);
+    assert!(c.try_refund(&id).is_err()); // the old deadline passed, but the extension holds
+    c.submit_sketches(&id, &s("u"), &s("h")); // the artist can keep working
+    env.ledger().with_mut(|l| l.timestamp += 600);
+    assert_eq!(c.refund(&id), 75);
+    assert_eq!(t.balance(&artist), 25);
+}
