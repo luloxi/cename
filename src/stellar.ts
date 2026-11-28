@@ -1,5 +1,5 @@
 import {
-  Account, Address, Asset, BASE_FEE, Contract, Horizon, Keypair, Operation, TransactionBuilder,
+  Account, Address, Asset, BASE_FEE, Contract, Horizon, Keypair, Memo, Operation, TransactionBuilder,
   nativeToScVal, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
 import * as freighter from "@stellar/freighter-api";
@@ -161,4 +161,20 @@ function friendly(msg: string): string {
   if (/balance|underfunded|insufficient/i.test(msg)) return "No te alcanza el saldo de USDC de prueba.";
   if (/trustline|non-existent/i.test(msg)) return "Tu cuenta todavía no acepta USDC. Tocá «Preparar cuenta».";
   return "Algo salió mal en la red. Probá de nuevo.";
+}
+
+// Direct USDC payment (donation) to the artist, signed by the visitor.
+export async function donate(s: Signer, to: string, amount: number): Promise<string> {
+  const acc = await horizon.loadAccount(s.address);
+  const tx = new TransactionBuilder(acc, { fee: "1000", networkPassphrase: NETWORK_PASSPHRASE })
+    .addOperation(Operation.payment({ destination: to, asset: USDC, amount: amount.toFixed(7) }))
+    .addMemo(Memo.text("CENAME donacion")).setTimeout(120).build();
+  const signed = TransactionBuilder.fromXDR(await s.sign(tx.toXDR()), NETWORK_PASSPHRASE);
+  try { const r = await horizon.submitTransaction(signed as any); return r.hash; }
+  catch (e: any) {
+    const codes = JSON.stringify(e?.response?.data?.extras?.result_codes || "");
+    if (/underfunded/.test(codes)) throw new Error("No te alcanza el saldo de USDC de prueba.");
+    if (/no_trust|no_destination/.test(codes)) throw new Error("La cuenta de la artista todavía no puede recibir USDC.");
+    throw new Error("No pudimos enviar la donación. Probá de nuevo.");
+  }
 }

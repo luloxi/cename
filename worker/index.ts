@@ -6,13 +6,14 @@ interface Env { ASSETS: Fetcher; FAUCET_SECRET: string; KV: KVNamespace; }
 const USDC = new Asset("USDC", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5");
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { "content-type": "application/json" } });
 
-type Settings = { types: any[]; bio: string; address: string };
+type Settings = { types: any[]; bio: string; address: string; donation: { enabled: boolean; suggestedUsdc: number } };
 
 function validSettings(s: any): s is Settings {
   if (!s || typeof s.bio !== "string" || s.bio.length > 800 || !StrKey.isValidEd25519PublicKey(s.address) || !Array.isArray(s.types)) return false;
   if (s.types.length < 1 || s.types.length > 6) return false;
+  if (!s.donation || typeof s.donation.enabled !== "boolean" || !(s.donation.suggestedUsdc > 0 && s.donation.suggestedUsdc <= 50)) return false;
   return s.types.every((t: any) => typeof t.id === "string" && typeof t.name === "string" && t.name.length <= 60 && typeof t.medium === "string" && typeof t.blurb === "string" && t.blurb.length <= 200
-    && t.priceUsdc > 0 && t.priceUsdc <= 50 && t.advancePct >= 0 && t.advancePct <= 100 && t.deliveryMinutes >= 1 && t.deliveryMinutes <= 60 * 24 * 90 && t.royaltyPct >= 0 && t.royaltyPct <= 50);
+    && t.priceUsdc > 0 && t.priceUsdc <= 50 && t.advancePct >= 0 && t.advancePct <= 100 && Number.isInteger(t.deliveryDays) && t.deliveryDays >= 1 && t.deliveryDays <= 365 && t.royaltyPct >= 0 && t.royaltyPct <= 50);
 }
 
 // SEP-53 style signed message: ed25519 over sha256("Stellar Signed Message:\n" + message)

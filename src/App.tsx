@@ -21,7 +21,9 @@ const usd = (u: bigint | number) => `${num(S.fromUnits(u))} USDC`;
 const pad = (n: number) => String(n).padStart(4, "0");
 const fecha = (d: Date) => d.toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" });
 const hora = (d: Date) => d.toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-const plazo = (min: number) => (min < 60 ? `${min} min` : min < 1440 ? `${Math.round(min / 60)} h` : `${Math.round(min / 1440)} días`);
+const plazo = (d: number) => `${d} ${d === 1 ? "día" : "días"}`;
+// Hidden demo mode for the video: ?demo=1 makes every deadline 2 minutes so the refund can be shown live.
+const DEMO = new URLSearchParams(location.search).get("demo") === "1";
 const STAMP = ["Esperando a Katho", "En el taller", "Entregada", "Completada", "Reembolsada"];
 
 type Demo = { collector: string; artist: string };
@@ -29,7 +31,7 @@ type Log = { step: string; hash: string; at: number };
 const logsKey = (id: number) => `cename.log.${id}`;
 const getLogs = (id: number): Log[] => JSON.parse(localStorage.getItem(logsKey(id)) || "[]");
 const addLog = (id: number, step: string, hash: string) => localStorage.setItem(logsKey(id), JSON.stringify([...getLogs(id), { step, hash, at: Date.now() }]));
-const LOCAL_ARTIST = "cename.artist.local";
+const LOCAL_ARTIST = "cename.artist.local.v3";
 
 function useArtist(tick: number) {
   const [remote, setRemote] = useState<Partial<Artist> | null>(null);
@@ -145,7 +147,8 @@ function WalletBar({ signer, wallet, demo, role, pickRole, setupDemo, connect, p
   );
 }
 
-function Profile({ A, mine, tick, signer, nameOf }: any) {
+function Profile(ctx: any) {
+  const { A, mine, tick, signer, nameOf } = ctx;
   const a: Artist = A.artist;
   const [zoom, setZoom] = useState<number | null>(null);
   useEffect(() => {
@@ -157,22 +160,48 @@ function Profile({ A, mine, tick, signer, nameOf }: any) {
     <>
       <section className="hero">
         <div className="sun" aria-hidden /><div className="band" aria-hidden /><div className="star" aria-hidden>★</div>
+        <p className="label">el link de las artistas visuales</p>
         <div className="hero-in">
           <img className="avatar" src={a.avatar} alt={`${a.name}, retrato`} width={168} height={168} />
           <div>
-            <p className="label">artista · {a.place}</p>
             <h1>{a.name}</h1>
-            <p className="sub">{a.tagline}</p>
+            <p className="sub">{a.tagline} · {a.place}</p>
           </div>
         </div>
-        <p className="bio">{a.bio}</p>
-        <ul className="links">{a.links.map((l) => <li key={l.url}><a href={l.url} target="_blank" rel="noreferrer">{l.label} ↗</a></li>)}</ul>
-        <ul className="awards">{a.awards.map((w) => <li key={w}>✦ {w}</li>)}</ul>
+        <p className="claim">Todas sus redes, sus obras destacadas y encargos con el pago guardado. Cada obra encargada nace con certificado de origen en Stellar, lista para registrar y enviar.</p>
+      </section>
+
+      <section className="block linkhub" aria-label="Links">
+        <a className="biglink portfolio" href={a.portfolio.url} target="_blank" rel="noreferrer">
+          <span className="label">portfolio</span>
+          <b>{a.portfolio.url.replace(/^https?:\/\//, "")}</b>
+          <span className="small">{a.portfolio.note}</span>
+          <span className="arrow" aria-hidden>↗</span>
+        </a>
+        <a className="biglink commission" href="#encargar">
+          <b>Encargale una obra</b><span className="small">pago guardado hasta que la recibas</span><span className="arrow" aria-hidden>↓</span>
+        </a>
+        <ul className="linklist">
+          {a.links.map((l) => <li key={l.url}><a className="biglink" href={l.url} target="_blank" rel="noreferrer"><b>{l.label}</b><span className="small">{l.handle}</span><span className="arrow" aria-hidden>↗</span></a></li>)}
+        </ul>
       </section>
 
       <section className="block">
+        <h2 className="h">Obras destacadas</h2>
+        <p className="lede">Los originales llevan certificado de autenticidad firmado por Katho.</p>
+        <div className="gallery">
+          {a.works.map((w, i) => (
+            <button key={w.src} className="work" onClick={() => setZoom(i)} aria-label={`Ver ${w.title}`}>
+              <img src={w.src} alt={w.title} loading="lazy" />
+              <span className="cap">{w.title}{w.certified && <span className="seal-tag">✓ original certificado</span>}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="block" id="encargar">
         <h2 className="h">Encargale una obra</h2>
-        <p className="lede">Elegí el tipo de obra. Katho ya definió el precio y el plazo: vos solo le contás qué imaginás. Tu pago queda guardado hasta que recibas la obra.</p>
+        <p className="lede">Elegí el tipo de obra. Katho ya definió el precio y el plazo: vos solo le contás qué imaginás. Tu pago queda guardado hasta que recibas la obra, y la obra nace con su certificado de origen.</p>
         <div className="types">
           {a.types.map((t: CommissionType) => (
             <a key={t.id} className={`type ${t.color}`} href={`#/encargar/${t.id}`}>
@@ -182,7 +211,7 @@ function Profile({ A, mine, tick, signer, nameOf }: any) {
               <dl className="terms">
                 <div><dt>valor</dt><dd>{num(t.priceUsdc)} USDC</dd></div>
                 <div><dt>anticipo</dt><dd>{t.advancePct}%</dd></div>
-                <div><dt>entrega</dt><dd>{plazo(t.deliveryMinutes)}</dd></div>
+                <div><dt>entrega</dt><dd>{plazo(t.deliveryDays)}</dd></div>
                 <div><dt>regalías</dt><dd>{t.royaltyPct}%</dd></div>
               </dl>
               <span className="go">Encargar →</span>
@@ -191,16 +220,12 @@ function Profile({ A, mine, tick, signer, nameOf }: any) {
         </div>
       </section>
 
-      <section className="block">
-        <h2 className="h">Obras anteriores</h2>
-        <div className="gallery">
-          {a.works.map((w, i) => (
-            <button key={w.src} className="work" onClick={() => setZoom(i)} aria-label={`Ver ${w.title}`}>
-              <img src={w.src} alt={w.title} loading="lazy" />
-              <span className="cap">{w.title}</span>
-            </button>
-          ))}
-        </div>
+      {a.donation.enabled && <Donate {...ctx} />}
+
+      <section className="block about">
+        <h2 className="h">Sobre Katho</h2>
+        <p className="bio">{a.bio}</p>
+        <ul className="awards">{a.awards.map((w) => <li key={w}>✦ {w}</li>)}</ul>
       </section>
 
       {signer && <Letters mine={mine} tick={tick} nameOf={nameOf} />}
@@ -219,6 +244,40 @@ function Profile({ A, mine, tick, signer, nameOf }: any) {
         </div>
       )}
     </>
+  );
+}
+
+function Donate({ A, signer, run, setToast, busy, setupDemo, connect }: any) {
+  const a: Artist = A.artist;
+  const [free, setFree] = useState("");
+  const give = (amount: number) => {
+    if (!(amount > 0) || amount > 50) return setToast({ msg: "Elegí un monto entre 0,1 y 50 USDC de prueba.", err: true });
+    if (signer.address === a.address) return setToast({ msg: "Esa es la cuenta de Katho. Pasá a Coleccionista para donar.", err: true });
+    run("Enviando tu donación…", async () => { const h = await S.donate(signer, a.address, amount); setToast({ msg: `Gracias. Le llegaron ${num(amount)} USDC a Katho.`, hash: h }); setFree(""); });
+  };
+  return (
+    <section className="block">
+      <div className="sheet donate">
+        <p className="label">apoyá su arte</p>
+        <h2 className="h">Invitale un café a Katho</h2>
+        <p>Si te gusta lo que hace, podés mandarle una donación. Le llega directo, sin intermediarios.</p>
+        {signer ? (
+          <div className="donate-row">
+            <button className="btn ink" disabled={!!busy} onClick={() => give(+a.donation.suggestedUsdc)}>Donar {num(+a.donation.suggestedUsdc)} USDC</button>
+            <form className="free" onSubmit={(e) => { e.preventDefault(); give(Number(free.replace(",", "."))); }}>
+              <label className="sr" htmlFor="free">Otro monto en USDC</label>
+              <input id="free" inputMode="decimal" placeholder="otro monto" value={free} onChange={(e) => setFree(e.target.value)} />
+              <button className="btn" disabled={!!busy || !free}>Donar</button>
+            </form>
+          </div>
+        ) : (
+          <div className="enter">
+            <button className="btn ink" disabled={!!busy} onClick={setupDemo}>Usar cuentas de prueba</button>
+            <button className="btn" disabled={!!busy} onClick={connect}>Conectar Freighter</button>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -265,7 +324,7 @@ function Letter({ typeId, A, signer, demo, run, setToast, busy, setupDemo, conne
     run("Firmando tu encargo…", async () => {
       const r = await S.createCommission(signer, {
         artist: artistAddr, title: `${t.name} · ${t.medium}`, brief: text.trim(), total: S.toUnits(t.priceUsdc), advance: S.toUnits(advance),
-        deadlineSecs: Math.round(t.deliveryMinutes * 60), royaltyBps: Math.round(t.royaltyPct * 100),
+        deadlineSecs: DEMO ? 120 : Math.round(t.deliveryDays * 86400), royaltyBps: Math.round(t.royaltyPct * 100),
       });
       addLog(r.value, "Encargo firmado. Tu pago quedó guardado", r.hash);
       setToast({ msg: "Tu carta llegó a Katho. El pago quedó guardado.", hash: r.hash });
@@ -291,7 +350,7 @@ function Letter({ typeId, A, signer, demo, run, setToast, busy, setupDemo, conne
             <div><dt>valor de la obra</dt><dd>{num(t.priceUsdc)} USDC</dd></div>
             <div><dt>Katho recibe al aceptar</dt><dd>{num(advance)} USDC</dd></div>
             <div><dt>al aprobar la obra</dt><dd>{num(t.priceUsdc - advance)} USDC</dd></div>
-            <div><dt>entrega en</dt><dd>{plazo(t.deliveryMinutes)}</dd></div>
+            <div><dt>entrega en</dt><dd>{plazo(t.deliveryDays)}</dd></div>
             <div><dt>regalías para Katho</dt><dd>{t.royaltyPct}% en reventas</dd></div>
           </dl>
           <p className="small">Si el plazo vence sin obra, recuperás lo que siga guardado.</p>
@@ -311,7 +370,7 @@ function Letter({ typeId, A, signer, demo, run, setToast, busy, setupDemo, conne
 }
 
 function useNow() { const [n, setN] = useState(Date.now()); useEffect(() => { const t = setInterval(() => setN(Date.now()), 1000); return () => clearInterval(t); }, []); return n; }
-function fmtLeft(ms: number) { const s = Math.max(0, Math.floor(ms / 1000)); const m = Math.floor(s / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m}:${String(s % 60).padStart(2, "0")}`; }
+function fmtLeft(ms: number) { const s = Math.max(0, Math.floor(ms / 1000)); const m = Math.floor(s / 60); if (s >= 86400) { const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600); return `${plazo(d)}${h ? ` y ${h} h` : ""}`; } return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m}:${String(s % 60).padStart(2, "0")}`; }
 
 function Ticket({ id, signer, run, setToast, tick, busy, demo, pickRole, nameOf }: any) {
   const [c, setC] = useState<S.Commission | null | undefined>(undefined);
@@ -455,7 +514,7 @@ function ArtistMode({ A, signer, run, setToast, busy }: any) {
   const [draft, setDraft] = useState<Artist>(A.artist);
   useEffect(() => setDraft(A.artist), [A.artist.address, JSON.stringify(A.artist.types)]);
   const setType = (i: number, k: keyof CommissionType, v: any) => setDraft({ ...draft, types: draft.types.map((t, j) => (j === i ? { ...t, [k]: v } : t)) });
-  const settings = () => ({ types: draft.types.map((t) => ({ ...t, priceUsdc: +t.priceUsdc, advancePct: +t.advancePct, deliveryMinutes: +t.deliveryMinutes, royaltyPct: +t.royaltyPct })), bio: draft.bio, address: draft.address.trim() });
+  const settings = () => ({ types: draft.types.map((t) => ({ ...t, priceUsdc: +t.priceUsdc, advancePct: +t.advancePct, deliveryDays: Math.max(1, Math.round(+t.deliveryDays)), royaltyPct: +t.royaltyPct })), bio: draft.bio, address: draft.address.trim(), donation: { enabled: !!draft.donation.enabled, suggestedUsdc: +draft.donation.suggestedUsdc || 1 } });
   const owner = A.published.address;
   const canPublish = signer && signer.address === owner;
   const publish = () => run("Firmando los cambios…", async () => {
@@ -473,7 +532,7 @@ function ArtistMode({ A, signer, run, setToast, busy }: any) {
       <section className="sheet">
         <p className="label">modo artista</p>
         <h2 className="h">Tu taller, tus reglas</h2>
-        <p>Definí qué obras ofrecés, cuánto valen, cuánto querés de anticipo, en cuánto tiempo entregás y qué porcentaje te queda en cada reventa. Quien te encarga solo elige y te cuenta su idea.</p>
+        <p>Definí qué obras ofrecés, cuánto valen, cuánto querés de anticipo, en cuántos días entregás y qué porcentaje te queda en cada reventa. Quien te encarga solo elige y te cuenta su idea.</p>
         {A.local && <p className="note">Estás viendo cambios guardados en este navegador. <button className="link" onClick={() => A.saveLocal(null)}>Descartarlos</button></p>}
         <div className="form">
           {draft.types.map((t, i) => (
@@ -485,11 +544,16 @@ function ArtistMode({ A, signer, run, setToast, busy }: any) {
               <div className="grid4">
                 <label>Valor (USDC)<input type="number" min="0.1" max="50" step="0.1" value={t.priceUsdc} onChange={(e) => setType(i, "priceUsdc", e.target.value)} /></label>
                 <label>Anticipo %<input type="number" min="0" max="100" value={t.advancePct} onChange={(e) => setType(i, "advancePct", e.target.value)} /></label>
-                <label>Entrega (min)<input type="number" min="1" value={t.deliveryMinutes} onChange={(e) => setType(i, "deliveryMinutes", e.target.value)} /></label>
+                <label>Entrega (días)<input type="number" min="1" max="365" step="1" value={t.deliveryDays} onChange={(e) => setType(i, "deliveryDays", e.target.value)} /></label>
                 <label>Regalías %<input type="number" min="0" max="50" value={t.royaltyPct} onChange={(e) => setType(i, "royaltyPct", e.target.value)} /></label>
               </div>
             </fieldset>
           ))}
+          <fieldset className="type-edit sol">
+            <legend>Donaciones</legend>
+            <label className="check"><input type="checkbox" checked={draft.donation.enabled} onChange={(e) => setDraft({ ...draft, donation: { ...draft.donation, enabled: e.target.checked } })} /> Mostrar el botón de donación en mi perfil</label>
+            <label>Monto sugerido (USDC)<input type="number" min="0.5" max="50" step="0.5" value={draft.donation.suggestedUsdc} onChange={(e) => setDraft({ ...draft, donation: { ...draft.donation, suggestedUsdc: e.target.value as any } })} /></label>
+          </fieldset>
           <label>Tu bio<textarea rows={4} value={draft.bio} onChange={(e) => setDraft({ ...draft, bio: e.target.value })} maxLength={800} /></label>
           <label>Dónde cobrás (dirección Stellar)<input className="mono" value={draft.address} onChange={(e) => setDraft({ ...draft, address: e.target.value })} /></label>
           <button className="btn wide" onClick={() => { A.saveLocal(settings()); setToast({ msg: "Guardado en este navegador. Mirá el perfil para ver cómo queda." }); }}>Guardar en este navegador</button>

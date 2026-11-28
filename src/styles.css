@@ -137,3 +137,26 @@ fieldset legend { font:20px var(--head); background:var(--paper); border:1.5px s
 .preview img { display:block; width:100%; max-height:420px; object-fit:contain; }
 .preview figcaption { padding-top:6px; }
 .next p, .typed-list dd { overflow-wrap:anywhere; }
+/* v3: link hub */
+.hero > .label { position:relative; }
+.claim { max-width:56ch; margin:16px 0 0; font-size:18px; background:rgba(250,244,230,.88); padding:2px 0; }
+.linkhub { display:grid; gap:12px; max-width:760px; margin-top:22px; }
+.biglink { position:relative; display:grid; gap:2px; padding:16px 48px 16px 18px; border:2px solid var(--line); background:#fffdf6; text-decoration:none; box-shadow:4px 4px 0 var(--ink); transition:transform .08s, box-shadow .08s; }
+.biglink:hover { transform:translate(-2px,-2px); box-shadow:6px 6px 0 var(--ink); background:var(--cielo); }
+.biglink b { font:22px/1.15 var(--head); font-weight:400; }
+.biglink .arrow { position:absolute; right:16px; top:50%; transform:translateY(-50%); font-size:22px; }
+.biglink.portfolio { background:var(--sol); padding-top:14px; padding-bottom:18px; }
+.biglink.portfolio b { font-size:clamp(28px,7vw,40px); }
+.biglink.portfolio .label { background:transparent; justify-self:start; }
+.biglink.commission { background:var(--rosa); }
+.linklist { list-style:none; margin:0; padding:0; display:grid; gap:12px; }
+@media (min-width:700px) { .linklist { grid-template-columns:1fr 1fr; } }
+.seal-tag { display:block; font:600 10px var(--mono); text-transform:uppercase; letter-spacing:.06em; color:#2b6b3f; margin-top:2px; }
+.about .bio { margin:0 0 12px; }
+.donate { max-width:760px; margin:0; background:var(--rosa); }
+.donate-row { display:flex; flex-wrap:wrap; gap:12px; align-items:stretch; }
+.free { display:flex; gap:8px; flex:1; min-width:220px; }
+.free input { flex:1; min-width:0; }
+.check { display:flex !important; align-items:center; gap:10px; text-transform:none !important; font:16px var(--type) !important; cursor:pointer; }
+.check input { width:20px; height:20px; cursor:pointer; }
+.sun, .band, .star { pointer-events:none; } .note, .bar { position:relative; z-index:2; }

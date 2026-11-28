@@ -65,18 +65,20 @@ Artist    ──set_registry(cert, "DNDA EX-…")──────────�
 
 The certificate is an NFT-style record held by the contract (`owner_of`, `transfer`, `name`, `symbol`) with: commission id, collector, artist, title, work URL, work SHA-256 hash, amount, token, royalty basis points, issue timestamp and official registry reference.
 
-### Artist profile (v2)
+### Artist profile: a better Linktree for visual artists
+
+The profile is the center of the app: one link that gathers the artist's portfolio (highlighted: [kathonejo.com](https://kathonejo.com)) and social networks, then her featured works, then commissions with escrowed payment and an on-chain certificate of origin, ready to register and ship. An optional **donation** button sends testnet USDC straight to the artist with a classic Stellar payment (suggested amount + free amount); the artist turns it on or off and sets the suggested amount in artist mode.
 
 The app opens on the profile of the artist **Kathonejo** (Katherine Sánchez Carrasco): photo, bio, social links, a gallery of 12 previous works and the commission types she offers. The artist sets each type's **price, advance %, delivery time and royalty %**; the collector only picks a type and writes what they imagine in a letter, then signs. Those values are passed straight to `create`, so the contract did not change.
 
 | Type | Price (testnet USDC) | Advance | Delivery | Royalties |
 | --- | --- | --- | --- | --- |
-| Boceto mágico (ink) | 2 | 50% | 2 min | 5% |
-| Conejito digital (digital illustration) | 5 | 30% | 10 min | 10% |
-| Retrato en conejo (watercolor) | 8 | 40% | 15 min | 10% |
-| Pintura en lienzo (acrylic, mixed media) | 15 | 50% | 30 min | 15% |
+| Boceto mágico (ink) | 2 | 50% | 5 days | 5% |
+| Conejito digital (digital illustration) | 5 | 30% | 10 days | 10% |
+| Retrato en conejo (watercolor) | 8 | 40% | 14 days | 10% |
+| Pintura en lienzo (acrylic, mixed media) | 15 | 50% | 30 days | 15% |
 
-Delivery times are in minutes so the refund can be shown live. Defaults live in `src/artist.ts`. **Artist mode** (`/#/artista`) edits them: in the demo, changes are saved in the browser; to publish for everyone, the profile owner signs a SEP-53-style message (`"Stellar Signed Message:\n" + message`) and the Worker verifies it before writing to Workers KV (`PUT /api/artist/katho`). `scripts/sign-profile.mjs` does the same from the command line.
+**Hidden demo mode:** open the app with `?demo=1` (e.g. `https://cename.lulox.com.ar/?demo=1`) and every new commission gets a **2-minute deadline**, so the refund can be shown live in a video or pitch. It is not linked anywhere in the UI; without it, deadlines use the artist's days. Defaults live in `src/artist.ts`. **Artist mode** (`/#/artista`) edits them (delivery in days, donation toggle and suggested amount): in the demo, changes are saved in the browser; to publish for everyone, the profile owner signs a SEP-53-style message (`"Stellar Signed Message:\n" + message`) and the Worker verifies it before writing to Workers KV (`PUT /api/artist/katho`). `scripts/sign-profile.mjs` does the same from the command line.
 
 Artwork and photo come from Kathonejo's public pages ([linktr.ee/kathonejo](https://linktr.ee/kathonejo) and [kathonejo-obras.vercel.app](https://kathonejo-obras.vercel.app)) and are served from `public/katho/`. They belong to the artist and are used with her participation in the team.
 
@@ -124,12 +126,13 @@ End-to-end UI test (Playwright, real testnet transactions):
 
 ```bash
 BASE=http://localhost:8787 W=390 node scripts/e2e.mjs            # full happy path
-BASE=http://localhost:8787 W=1280 REFUND=1 node scripts/e2e.mjs  # refund after a 1-minute deadline
+BASE=http://localhost:8787 W=1280 REFUND=1 node scripts/e2e.mjs  # refund, uses ?demo=1 (2-minute deadline)
 ```
 
-## Out of scope for the MVP
+## Out of scope for the MVP / coming soon
 
-Card on-ramp, marketplace, international shipping, profiles/ratings/messaging, full tokenization. The certificate and royalty info are designed so those can be added later.
+- **Coming soon:** email newsletters from the artist to her collectors and followers.
+- Card on-ramp, marketplace, international shipping, ratings/messaging, full tokenization. The certificate and royalty info are designed so those can be added later.
 
 ## License
 
