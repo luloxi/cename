@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import * as S from "./stellar";
+import { escrow } from "./escrow";
 import * as API from "./api";
 import { averageStars } from "./reviews";
 import type { T } from "./i18n";
@@ -48,13 +49,11 @@ export function PastCommissions({ t, lang, slug, artistAddress, signer, tick }: 
     let gone = false;
     (async () => {
       try {
-        const n = await S.getCount();
-        const from = Math.max(1, n - 29);
         const found: Eligible[] = [];
         const reviews = await API.getReviews(slug).catch(() => ({ items: [] as API.ReviewItem[] }));
-        for (let i = n; i >= from; i--) {
+        for (const i of await escrow.recentIds(30)) {
           let c: S.Commission;
-          try { c = await S.getCommission(i); } catch { continue; }
+          try { c = await escrow.get(i); } catch { continue; }
           if (c.collector !== signer.address || c.status !== 6) continue;
           let belongs = c.artist === artistAddress;
           if (!belongs) {
