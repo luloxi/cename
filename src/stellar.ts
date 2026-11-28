@@ -3,6 +3,7 @@ import {
   nativeToScVal, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
 import * as freighter from "@stellar/freighter-api";
+import { Buffer } from "buffer";
 import { CONTRACT_ID, HORIZON_URL, NETWORK_PASSPHRASE, RPC_URL, USDC_ISSUER, USDC_SAC } from "./config";
 
 export const server = new rpc.Server(RPC_URL);
@@ -11,13 +12,16 @@ const contract = new Contract(CONTRACT_ID);
 const USDC = new Asset("USDC", USDC_ISSUER);
 const READER = "GACCLHPYOUDSE762U3NU2XCPQE27EVNVVS7PQIOSZAUT75ZRJFNW7ZFA";
 
-export type Signer = { address: string; kind: "freighter" | "local"; sign: (xdr: string) => Promise<string> };
+export type Signer = { address: string; kind: "freighter" | "local"; sign: (xdr: string) => Promise<string>; signMessage: (msg: string) => Promise<string> };
+
+const sep53 = async (msg: string) => Buffer.from(await crypto.subtle.digest("SHA-256", Buffer.concat([Buffer.from("Stellar Signed Message:\n"), Buffer.from(msg)])));
 
 export function localSigner(secret: string): Signer {
   const kp = Keypair.fromSecret(secret);
   return {
     address: kp.publicKey(), kind: "local",
     sign: async (x) => { const tx = TransactionBuilder.fromXDR(x, NETWORK_PASSPHRASE); tx.sign(kp); return tx.toXDR(); },
+    signMessage: async (m) => Buffer.from(kp.sign(await sep53(m))).toString("base64"),
   };
 }
 
@@ -34,6 +38,12 @@ export async function freighterSigner(): Promise<Signer> {
       const r = await freighter.signTransaction(x, { networkPassphrase: NETWORK_PASSPHRASE, address: a.address });
       if (r.error) throw new Error(String(r.error));
       return r.signedTxXdr;
+    },
+    signMessage: async (m) => {
+      const r: any = await freighter.signMessage(m, { networkPassphrase: NETWORK_PASSPHRASE, address: a.address });
+      if (r.error) throw new Error(String(r.error));
+      const sm = r.signedMessage;
+      return typeof sm === "string" ? sm : Buffer.from(sm).toString("base64");
     },
   };
 }

@@ -65,6 +65,23 @@ Artist    ──set_registry(cert, "DNDA EX-…")──────────�
 
 The certificate is an NFT-style record held by the contract (`owner_of`, `transfer`, `name`, `symbol`) with: commission id, collector, artist, title, work URL, work SHA-256 hash, amount, token, royalty basis points, issue timestamp and official registry reference.
 
+### Artist profile (v2)
+
+The app opens on the profile of the artist **Kathonejo** (Katherine Sánchez Carrasco): photo, bio, social links, a gallery of 12 previous works and the commission types she offers. The artist sets each type's **price, advance %, delivery time and royalty %**; the collector only picks a type and writes what they imagine in a letter, then signs. Those values are passed straight to `create`, so the contract did not change.
+
+| Type | Price (testnet USDC) | Advance | Delivery | Royalties |
+| --- | --- | --- | --- | --- |
+| Boceto mágico (ink) | 2 | 50% | 2 min | 5% |
+| Conejito digital (digital illustration) | 5 | 30% | 10 min | 10% |
+| Retrato en conejo (watercolor) | 8 | 40% | 15 min | 10% |
+| Pintura en lienzo (acrylic, mixed media) | 15 | 50% | 30 min | 15% |
+
+Delivery times are in minutes so the refund can be shown live. Defaults live in `src/artist.ts`. **Artist mode** (`/#/artista`) edits them: in the demo, changes are saved in the browser; to publish for everyone, the profile owner signs a SEP-53-style message (`"Stellar Signed Message:\n" + message`) and the Worker verifies it before writing to Workers KV (`PUT /api/artist/katho`). `scripts/sign-profile.mjs` does the same from the command line.
+
+Artwork and photo come from Kathonejo's public pages ([linktr.ee/kathonejo](https://linktr.ee/kathonejo) and [kathonejo-obras.vercel.app](https://kathonejo-obras.vercel.app)) and are served from `public/katho/`. They belong to the artist and are used with her participation in the team.
+
+Visual language follows the pitch deck: Special Elite / Courier Prime / IBM Plex Mono, cream paper texture, pastel yellow, pink and sky blue blocks with ink borders. The commission is a letter; its follow-up is a typewriter ticket with a log; the certificate carries the artist's stamp.
+
 ### Frontend: `src/` (Vite + React + `@stellar/stellar-sdk` + Freighter)
 
 - Spanish UI, mobile first.
@@ -74,7 +91,7 @@ The certificate is an NFT-style record held by the contract (`owner_of`, `transf
 
 ### Worker: `worker/index.ts` (Cloudflare Workers)
 
-Serves the static app and `POST /api/faucet`, a **testnet-only** USDC faucet that sends 20 testnet USDC to an account that already trusts USDC (the faucet account bought testnet USDC with Friendbot XLM on the testnet DEX). The faucet key is a Cloudflare secret (`FAUCET_SECRET`), never in the repo.
+Serves the static app, `GET/PUT /api/artist/:slug` (signed artist settings in KV) and `POST /api/faucet`, a **testnet-only** USDC faucet that sends 20 testnet USDC to an account that already trusts USDC (the faucet account bought testnet USDC with Friendbot XLM on the testnet DEX). The faucet key is a Cloudflare secret (`FAUCET_SECRET`), never in the repo.
 
 ## Why a custom Soroban escrow instead of Trustless Work
 
