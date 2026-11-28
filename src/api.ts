@@ -84,3 +84,25 @@ export const getFollows = () => call<Follows>("/api/follows");
 export const follow = (slug: string) => call<Follows>(`/api/follows/${slug}`, { method: "POST" });
 export const unfollow = (slug: string) => call<Follows>(`/api/follows/${slug}`, { method: "DELETE" });
 export const directory = () => call<{ profiles: Card[] }>("/api/profiles").then((r) => r.profiles);
+
+export type ReviewItem = { id: string; example?: boolean; name: string; type: string; typeEn?: string; img: string; date: string; stars: number; text: string; textEn?: string; commissionId?: number };
+export const getReviews = (slug: string) => call<{ items: ReviewItem[] }>(`/api/reviews/${slug}`);
+export async function putReview(slug: string, body: { commissionId: number; stars: number; text: string }, signer?: Signer | null) {
+  const payload: any = { ...body };
+  if (signer && signer.kind !== "embedded") {
+    const d = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body.text)))].map((x) => x.toString(16).padStart(2, "0")).join("");
+    payload.address = signer.address;
+    try { payload.signature = await signer.signMessage(`CENAME review\n${slug}\n${body.commissionId}\n${body.stars}\n${d}`); } catch { /* session may still be enough */ }
+  }
+  return call(`/api/reviews/${slug}`, put(payload));
+}
+export type TermsSnap = { slug?: string; hash: string; text?: string; at?: number };
+export const getCommissionTerms = (id: number) => call<TermsSnap | null>(`/api/commissions/${id}/terms`);
+export async function saveCommissionTerms(id: number, body: { hash: string; text: string; slug: string }, signer?: Signer | null) {
+  const payload: any = { ...body };
+  if (signer && signer.kind !== "embedded") {
+    payload.address = signer.address;
+    try { payload.signature = await signer.signMessage(`CENAME terms\n${id}\n${body.hash}`); } catch {}
+  }
+  return call(`/api/commissions/${id}/terms`, put(payload, "POST")).catch(() => null);
+}

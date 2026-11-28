@@ -17,10 +17,13 @@ const waitIdle = async () => {
 };
 const hashes = [];
 const grab = async () => { const h = await page.locator(".note a").first().getAttribute("href").catch(() => null); if (h) hashes.push(h); };
-const role = async (r) => { // the role switch lives in the avatar menu now
+const role = async (r) => { // hidden path: ?cuenta=artista|coleccionista (no visible role switch)
   const src = String(r instanceof RegExp ? r.source : r);
-  const re = /Coleccionista|Collector/.test(src) ? /Coleccionista|Collector/ : /Usar como (?!Coleccionista)|Use as (?!Collector)/;
-  await page.locator(".pm-avatar").click(); await page.getByRole("menuitemradio", { name: re }).click();
+  const asArtist = !/Coleccionista|Collector/.test(src);
+  const u = new URL(page.url());
+  u.searchParams.set("cuenta", asArtist ? "artista" : "coleccionista");
+  await page.goto(u.toString());
+  await page.waitForTimeout(800);
 };
 const closeNote = async () => { const x = page.locator(".note .x"); if (await x.count()) await x.first().click(); };
 // clean viewport shot for the deck (no toasts)

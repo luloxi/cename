@@ -1,3 +1,4 @@
+import { validateTerms, type ArtistTerms } from "./terms";
 // Artist profiles. Katho's default profile lives here; every profile (hers included, once edited) is stored in KV.
 export type CommissionType = {
   id: string; name: string; medium: string; blurb: string;
@@ -26,6 +27,8 @@ export type Artist = {
   copy?: ProfileCopy;
   /** "collector": a collector's own page (bio, links, works they own), no commission section. Default "artist". */
   kind?: "artist" | "collector";
+  /** Commission terms the artist shows before a collector signs. Omitted = suggested defaults. */
+  terms?: ArtistTerms;
 };
 
 export const KATHO_SLUG = "kathonejo";
@@ -113,6 +116,7 @@ export function validateProfile(p: any): string | null {
   if (!p.donation || typeof p.donation.enabled !== "boolean" || !(p.donation.suggestedUsdc > 0 && p.donation.suggestedUsdc <= 50)) return "donation";
   if (p.copy !== undefined && (typeof p.copy !== "object" || p.copy === null || Object.entries(p.copy).some(([k, v]) => !(COPY_KEYS as readonly string[]).includes(k) || !str(v, k === "commissionLede" || k === "donateText" ? 400 : 120)))) return "text";
   if (p.googleEmail !== undefined && p.googleEmail !== "" && !(str(p.googleEmail, 120) && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.googleEmail))) return "email";
+  if (p.terms !== undefined && validateTerms(p.terms)) return "terms";
   return null;
 }
 

@@ -6,6 +6,10 @@ import { CONTRACT_ID, accLink, txLink } from "./config";
 import { COPY_KEYS, KATHO, KATHO_SLUG, SLUG_RE, isPhysical, type Artist, type CommissionType, type CopyKey, type LinkItem } from "./artist";
 import { DICTS, setLangGlobal, type Lang, type T } from "./i18n";
 import { DNDA, TOKEN, type Page } from "./content";
+import { ShareButton } from "./Share";
+import { PastCommissions } from "./PastCommissions";
+import { ArtistTermsBox, TermsFields } from "./TermsFields";
+import { cleanTerms, hashTerms, renderTerms } from "./terms";
 
 // ---------- routing ----------
 type Sub = { page: "perfil" } | { page: "encargar"; type: string } | { page: "encargo"; id: number } | { page: "cert"; id: number } | { page: "artista" };
@@ -158,6 +162,17 @@ export default function App() {
     finally { setBusy(""); }
   }, []);
   const pickRole = (r: "collector" | "artist") => { setRole(r); localStorage.setItem("cename.role", r); };
+  // Hidden path for demo scripts and the live walkthrough: /@slug?cuenta=artista (then dropped from the URL).
+  useEffect(() => {
+    const u = new URL(location.href);
+    const c = u.searchParams.get("cuenta");
+    if (c === "artista" || c === "artist") pickRole("artist");
+    else if (c === "coleccionista" || c === "collector") pickRole("collector");
+    else return;
+    u.searchParams.delete("cuenta");
+    const q = u.searchParams.toString();
+    history.replaceState(null, "", u.pathname + (q ? `?${q}` : "") + u.hash);
+  }, [demo]);
 
   const setupDemo = (asArtist = false) => run(t.preparingTest, async () => {
     const d: Demo = { collector: Keypair.random().secret(), artist: Keypair.random().secret() };
@@ -275,12 +290,6 @@ function Controls({ t, prefs, me, signer, signOut, busy, setEnterOpen, demo, wal
           {open && (
             <div className="pm-menu" role="menu" onClick={(e) => { if ((e.target as HTMLElement).closest("a,button")) setOpen(false); }}>
               <p className="pm-who">{who}</p>
-              {demo && !wallet && (
-                <div className="pm-roles" role="group" aria-label={t.switchAccount}>
-                  <button role="menuitemradio" aria-checked={role === "collector"} className={`pm-item${role === "collector" ? " on" : ""}`} onClick={() => pickRole("collector")}>{t.actAs(t.collector)}</button>
-                  <button role="menuitemradio" aria-checked={role === "artist"} className={`pm-item${role === "artist" ? " on" : ""}`} onClick={() => pickRole("artist")}>{t.actAs(P?.isKatho ? artistName : t.artist)}</button>
-                </div>
-              )}
               {me.profile ? (<>
                 <a role="menuitem" className="pm-item" href={`/@${me.profile.slug}`}>{t.myProfile}</a>
                 <a role="menuitem" className="pm-item" href={`/@${me.profile.slug}#/artista`}>{t.editProfile}</a>
@@ -342,7 +351,7 @@ function Profile(ctx: any) {
             <p className="sub">{[a.tagline, a.place].filter(Boolean).join(" · ")}</p>
           </div>
         </div>
-        <div className="hero-actions"><FollowButton {...ctx} slug={a.slug} /></div>
+        <div className="hero-actions"><FollowButton {...ctx} slug={a.slug} /><ShareButton t={t} name={a.name} url={`${location.origin}/@${a.slug}`} /></div>
         {(a.bio || a.awards.length > 0) && <div className="hero-about">
           <h2 className="h">{cp("aboutTitle")}</h2>
           {a.bio && <p className="bio">{a.bio}</p>}
@@ -377,6 +386,8 @@ function Profile(ctx: any) {
           ))}
         </div>
       </section>}
+
+      <PastCommissions t={t} lang={lang} slug={a.slug} artistAddress={a.address} signer={signer} tick={tick} />
 
       {!collector && <section className="block" id="encargar">
         <h2 className="h">{cp("commissionTitle")}</h2>
@@ -575,6 +586,9 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, co
         deadlineSecs: DEMO ? 120 : Math.round(ty.deliveryDays * 86400), royaltyBps: Math.round(ty.royaltyPct * 100),
       });
       addLog(r.value, t.logCreated, r.hash);
+      const termsText = renderTerms(a.terms, t === DICTS.en ? "en" : "es");
+      const hash = await hashTerms(termsText);
+      await API.saveCommissionTerms(Number(r.value), { hash, text: termsText, slug: a.slug }, signer);
       API.notifyCommission(Number(r.value)); // email / push to the artist (fire and forget)
       setToast({ msg: t.letterSent(artistName), hash: r.hash });
       go(`#/encargo/${r.value}`);
@@ -603,13 +617,14 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, co
           </dl>
           <p className="small">{t.refundNote}</p>
         </div>
+        <ArtistTermsBox t={t} name={artistName} text={renderTerms(a.terms, t === DICTS.en ? "en" : "es")} />
         {signer ? (
           <><p className="small terms-ok">{t.bySigning} <a href="/terminos" target="_blank" rel="noreferrer">{t.termsLink}</a>.</p>
           <button className="btn ink wide" disabled={!!busy} onClick={sign}>{t.signAndKeep(fmt(ty.priceUsdc))}</button></>
         ) : (
           <div className="enter">
             <p className="small">{t.toSign}</p>
-            <button className="btn ink" disabled={!!busy} onClick={() => setupDemo(false)}>{t.useTestAccounts}</button>
+            <button className="btn ink" disabled={!!busy} onClick={() => setupDemo(false)}>{t.tryDemo}</button>
             <button className="btn" disabled={!!busy} onClick={() => setEnterOpen(true)}>{t.login}</button>
           </div>
         )}
@@ -664,10 +679,12 @@ function DeliverForm({ t, busy, label, intro, onSend, run, dnda }: any) {
   );
 }
 
-function Ticket({ id, t, signer, run, setToast, tick, busy, demo, pickRole, nameOf, resolve, artistName }: any) {
+function Ticket({ id, t, signer, run, setToast, tick, busy, demo, nameOf, resolve, artistName, P }: any) {
   const [c, setC] = useState<S.Commission | null | undefined>(undefined);
+  const [snap, setSnap] = useState<{ hash: string; text?: string } | null>(null);
   const now = useNow();
   useEffect(() => { S.getCommission(id).then((x) => { setC(x); resolve(x.artist); }).catch(() => setC(null)); }, [id, tick]);
+  useEffect(() => { API.getCommissionTerms(id).then((v) => setSnap(v)).catch(() => setSnap(null)); }, [id, tick]);
   if (c === undefined) return <section className="sheet"><p className="mono">{t.loading}</p></section>;
   if (c === null) return <section className="sheet"><p>{t.notFoundCommission(pad(id))}</p><a href="#/">{t.back}</a></section>;
   const me = signer?.address;
@@ -685,7 +702,6 @@ function Ticket({ id, t, signer, run, setToast, tick, busy, demo, pickRole, name
   const next = st === 7 || st === 6 ? null : open && expired ? "collector" : st === 2 || st === 5 ? "collector" : "artist";
   const nudge = demo && next && ((next === "artist" && !isArtist && demo.artist === c.artist) || (next === "collector" && !isCollector && demo.collector === c.collector));
   const created = new Date(Number(c.created_at) * 1000);
-  const roleName = next === "artist" ? aName : t.collector;
   return (
     <>
       <a className="back" href="#/">{t.backTo(artistName)}</a>
@@ -718,9 +734,17 @@ function Ticket({ id, t, signer, run, setToast, tick, busy, demo, pickRole, name
           <div><dt>{t.deadline}</dt><dd>{st === 5 || st === 6 ? t.fulfilled : st === 7 || expired ? t.expiredLc : t.expiresIn(fmtLeft(t, left))}</dd></div>
           <div><dt>{t.royalties}</dt><dd>{c.royalty_bps / 100}%</dd></div>
         </dl>
+        {snap?.hash && (
+          <details className="artist-terms">
+            <summary>{t.termsAccepted}</summary>
+            {snap.text && <div className="terms-preview-body">{snap.text.split(/\n\n+/).map((para: string, i: number) => <p key={i}>{para}</p>)}</div>}
+            <p className="terms-hash mono">{snap.hash.slice(0, 16)}…</p>
+          </details>
+        )}
+        {isCollector && st === 6 && P?.artist?.slug && <p className="small"><a href={`/@${P.artist.slug}#resenas`}>{t.writeReview}</a></p>}
         <div className="perf" aria-hidden />
         <div className="next">
-          {nudge && <p className="small">{t.nowTurn(next === "artist" ? aName : t.whoCommissioned)} <button className="link" onClick={() => pickRole(next)}>{t.lookAs(roleName)}</button></p>}
+          {nudge && <p className="small">{t.nowTurn(next === "artist" ? aName : t.whoCommissioned)}</p>}
           {!signer && <p className="small">{t.enterToFollow}</p>}
           {st >= 2 && c.sketch_url && <WorkPreview url={c.sketch_url} alt={t.ms.sketches} label={t.ms.sketches} />}
           {st >= 4 && st !== 7 && c.jpg_url && <WorkPreview url={c.jpg_url} alt="JPG" label={t.ms.jpg} />}
@@ -825,6 +849,7 @@ const clean = (p: Artist): Artist => ({
   types: p.types.map((x, i) => ({ ...x, id: x.id || `t${i}`, priceUsdc: +x.priceUsdc, deliveryDays: Math.max(1, Math.round(+x.deliveryDays)), royaltyPct: +x.royaltyPct })),
   donation: { enabled: !!p.donation.enabled, suggestedUsdc: +p.donation.suggestedUsdc || 1 },
   googleEmail: (p.googleEmail || "").trim(),
+  terms: cleanTerms(p.terms),
 });
 const withHttps = (u: string) => (/^(https?:\/\/|\/)/.test(u) ? u : `https://${u}`);
 const hostOf = (u: string) => { try { return new URL(withHttps(u)).hostname.replace(/^www\./, ""); } catch { return u; } };
@@ -956,6 +981,7 @@ function Editor({ t, P, signer, run, setToast, busy, me, signIn }: any) {
             <IdentityFields t={t} d={d} set={set} run={run} />
             <LinksWorksFields t={t} d={d} set={set} run={run} />
             <CopyFields t={t} d={d} set={set} />
+            {d.kind !== "collector" && <TermsFields t={t} lang={t === DICTS.en ? "en" : "es"} d={d} set={set} />}
             <label>{t.googleEdit}<input type="email" value={d.googleEmail || ""} onChange={(e) => set({ googleEmail: e.target.value })} placeholder="tu@gmail.com" /></label>
           </>)}
           {!pub.canEdit && <label>{t.yourBio}<textarea rows={4} value={d.bio} onChange={(e) => set({ bio: e.target.value })} maxLength={1200} /></label>}
@@ -984,6 +1010,7 @@ function Create({ t, signer, wallet, demo, setupDemo, connect, run, setToast, bu
   }, [d.slug]);
   const signedIn = !!me.session?.address && me.session.address === signer?.address;
   useEffect(() => { if (stepN === 0 && signedIn && !me.profile) setStep(1); }, [signedIn, me.profile]);
+  useEffect(() => { if (!wallet && demo && role !== "artist") pickRole("artist"); }, [demo, wallet, role]);
   const publish = () => run(t.publishing, async () => {
     const base = d.kind === "collector" ? { ...d, types: [], donation: { enabled: false, suggestedUsdc: 1 } } : d;
     const r = await API.createProfile(clean({ ...base, address: signer.address }), signer);
@@ -1011,7 +1038,6 @@ function Create({ t, signer, wallet, demo, setupDemo, connect, run, setToast, bu
           ) : me.profile && signedIn ? (
             <p>{t.alreadyProfile} <a href={`/@${me.profile.slug}`}>{t.viewProfile}</a></p>
           ) : (<>
-            {!wallet && demo && role !== "artist" && <p className="small"><button className="link" onClick={() => pickRole("artist")}>{t.lookAs(t.artist)}</button></p>}
             <p className="small">{selfName(me || {}, signer)}</p>
             <button className="btn ink wide" disabled={!!busy} onClick={signIn}>{t.signIn}</button>
           </>)}
