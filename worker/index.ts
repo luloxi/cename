@@ -3,7 +3,7 @@
 // - Artist profiles (KV), wallet login (signed challenge, SEP-53 style) with a cookie session
 // - Optional Google sign-in (ID token) when GOOGLE_CLIENT_ID is set
 // - Image uploads to R2, served from /media/*
-import { Account, Asset, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, StrKey, TransactionBuilder, hash, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
+import { Account, Address, Asset, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, StrKey, TransactionBuilder, hash, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
 import { CONTRACT_ID, RPC_URL } from "../src/config";
 import { KATHO, KATHO_SLUG, RESERVED, SLUG_RE, validateProfile, type Artist } from "../src/artist";
 
@@ -132,8 +132,28 @@ async function walletSign(req: Request, env: Env): Promise<Response> {
   if (src !== w.address) return json({ error: "not_your_tx" }, 403);
   const ops = "innerTransaction" in tx ? tx.innerTransaction.operations : tx.operations;
   if (ops.some((o: any) => o.source && o.source !== w.address)) return json({ error: "not_your_tx" }, 403);
+  const bad = await checkCreate(env, ops);
+  if (bad) return json({ error: bad }, 400);
   tx.sign(await w.kp());
   return json({ xdr: tx.toXDR() });
+}
+/** A commission must use the price and royalty of one of the artist's published types (server-side profile, never the client's). */
+async function checkCreate(env: Env, ops: any[]): Promise<string | null> {
+  for (const o of ops) {
+    if (o.type !== "invokeHostFunction") continue;
+    let ic;
+    try { ic = o.func.invokeContract(); } catch { continue; }
+    if (Address.fromScAddress(ic.contractAddress()).toString() !== CONTRACT_ID) return "bad_contract";
+    if (ic.functionName().toString() !== "create") continue;
+    const a = ic.args().map((x: any) => scValToNative(x));
+    const artist = String(a[1]), total = BigInt(a[5]), royaltyBps = Number(a[7]);
+    const slug = await slugByAddress(env, artist);
+    const prof = slug ? await getProfile(env, slug) : null;
+    if (!prof) continue; // artist without a CENAME profile (e.g. the demo's test artist)
+    const ok = prof.types.some((t) => BigInt(Math.round(t.priceUsdc * 1e7)) === total && Math.round(t.royaltyPct * 100) === royaltyBps);
+    if (!ok) return "bad_price";
+  }
+  return null;
 }
 const sha256hex = async (t: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((x) => x.toString(16).padStart(2, "0")).join("");
 /** Every profile change carries a wallet signature over `CENAME profile\n<slug>\n<sha256(body)>`:

@@ -6,6 +6,10 @@ export type CommissionType = {
 export type Artwork = { src: string; title: string; detail?: string; certified?: boolean };
 export type Donation = { enabled: boolean; suggestedUsdc: number };
 export type LinkItem = { label: string; url: string; handle: string };
+/** Profile texts the artist writes in her own voice. Empty = first-person defaults from the UI language. */
+export const COPY_KEYS = ["commissionTitle", "commissionSub", "commissionLede", "aboutTitle", "featuredTitle", "featuredLede", "donateTitle", "donateText"] as const;
+export type CopyKey = (typeof COPY_KEYS)[number];
+export type ProfileCopy = Partial<Record<CopyKey, string>>;
 export type Artist = {
   slug: string; name: string; tagline: string; bio: string; place: string;
   address: string; // testnet payout address (G…), also the wallet that owns the profile
@@ -17,6 +21,7 @@ export type Artist = {
   works: Artwork[];
   types: CommissionType[];
   donation: Donation;
+  copy?: ProfileCopy;
 };
 
 export const KATHO_SLUG = "kathonejo";
@@ -39,6 +44,17 @@ export const KATHO: Artist = {
     { label: "Obras disponibles 2026", handle: "originales y copias", url: "https://kathonejo-obras.vercel.app" },
   ],
   donation: { enabled: true, suggestedUsdc: 3 },
+  // Katho's own voice, built from her bio and her pages (no new facts)
+  copy: {
+    commissionTitle: "Encargame una obra",
+    commissionSub: "contame tu idea y la pinto para vos",
+    commissionLede: "Elegí la técnica y contame qué imaginás: qué energía, qué elementos, qué pequeño universo. Me pagás por etapas y lo que todavía no se liberó es reembolsable.",
+    aboutTitle: "Sobre mí",
+    featuredTitle: "Mis obras",
+    featuredLede: "Mis originales llevan certificado de autenticidad firmado por mí.",
+    donateTitle: "Invitame un café",
+    donateText: "Si te gusta lo que hago, podés mandarme una donación. Me llega directo, sin intermediarios. Creer, crear, conectar.",
+  },
   awards: [
     "1er lugar arte tradicional · B-Arte, LaBitconf 2025",
     "1er lugar · 155° aniversario de La Boca, 2025",
@@ -59,10 +75,10 @@ export const KATHO: Artist = {
     { src: "/katho/manos-conejo.webp", title: "Manos y conejo" },
   ],
   types: [
-    { id: "boceto", name: "Boceto mágico", medium: "tinta sobre papel", blurb: "Un conejito rápido, a mano, con la energía del momento.", priceUsdc: 2, deliveryDays: 5, royaltyPct: 5, color: "cielo" },
-    { id: "digital", name: "Conejito digital", medium: "ilustración digital", blurb: "Tu idea convertida en un ser mágico, lista para pantalla o impresión.", priceUsdc: 5, deliveryDays: 10, royaltyPct: 10, color: "rosa" },
-    { id: "retrato", name: "Retrato en conejo", medium: "acuarela y lápices", blurb: "Vos, alguien que quieras o tu mascota, en versión conejo.", priceUsdc: 8, deliveryDays: 14, royaltyPct: 10, color: "sol" },
-    { id: "lienzo", name: "Pintura en lienzo", medium: "acrílico y medios mixtos", blurb: "Una pieza única, con símbolos y colores pensados para vos.", priceUsdc: 15, deliveryDays: 30, royaltyPct: 15, color: "cielo" },
+    { id: "boceto", name: "Boceto mágico", medium: "tinta sobre papel", blurb: "Un conejito rápido, a mano, con la energía del momento.", priceUsdc: 5, deliveryDays: 5, royaltyPct: 5, color: "cielo" },
+    { id: "digital", name: "Conejito digital", medium: "ilustración digital", blurb: "Tu idea convertida en un ser mágico, lista para pantalla o impresión.", priceUsdc: 12, deliveryDays: 10, royaltyPct: 10, color: "rosa" },
+    { id: "retrato", name: "Retrato en conejo", medium: "acuarela y lápices", blurb: "Vos, alguien que quieras o tu mascota, en versión conejo.", priceUsdc: 20, deliveryDays: 14, royaltyPct: 10, color: "sol" },
+    { id: "lienzo", name: "Pintura en lienzo", medium: "acrílico y medios mixtos", blurb: "Una pieza única, con símbolos y colores pensados para vos.", priceUsdc: 40, deliveryDays: 30, royaltyPct: 15, color: "cielo" },
   ],
 };
 
@@ -90,6 +106,7 @@ export function validateProfile(p: any): string | null {
     && ["sol", "rosa", "cielo"].includes(t.color);
   if (!p.types.every(okType)) return "types";
   if (!p.donation || typeof p.donation.enabled !== "boolean" || !(p.donation.suggestedUsdc > 0 && p.donation.suggestedUsdc <= 50)) return "donation";
+  if (p.copy !== undefined && (typeof p.copy !== "object" || p.copy === null || Object.entries(p.copy).some(([k, v]) => !(COPY_KEYS as readonly string[]).includes(k) || !str(v, k === "commissionLede" || k === "donateText" ? 400 : 120)))) return "text";
   if (p.googleEmail !== undefined && p.googleEmail !== "" && !(str(p.googleEmail, 120) && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.googleEmail))) return "email";
   return null;
 }

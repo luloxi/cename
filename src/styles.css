@@ -359,3 +359,17 @@ button:disabled { cursor:not-allowed; }
 .ticket dt .tip-btn { text-align:left; padding-left:0; }
 .steps-list li { align-content:start; }
 .landing-hero h1 { width:fit-content; }
+
+/* v4.2 contrast: no boxes behind text. Decorations sit in a corner so text reads on paper:
+   white on dark paper, ink on light paper; pastel blocks keep dark ink. */
+.bio, .claim, .hero-about, html.dark .hero h1, html.dark .hero .sub { background:none !important; }
+.sun { width:200px; height:200px; right:-80px; top:-70px; }
+.band { top:auto; bottom:-6px; height:22px; }
+.star { z-index:-1; }
+@media (min-width:900px) {
+  .sun { width:300px; height:300px; right:-120px; top:-90px; }
+  .hero h1, .landing-hero h1 { max-width:14ch; }
+}
+.sun { width:170px; height:170px; right:-60px; top:-105px; }
+.star { top:-52px; right:26px; font-size:48px; }
+@media (min-width:900px) { .sun { width:300px; height:300px; right:-120px; top:-150px; } .star { top:-40px; right:60px; font-size:64px; } }

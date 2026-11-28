@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es">
 <head>
-  <script>try{var t=localStorage.getItem("cename.theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");if(t==="dark")document.documentElement.classList.add("dark");var l=localStorage.getItem("cename.lang");if(l)document.documentElement.lang=l}catch(e){}</script>
+  <script>try{var t=localStorage.getItem("cename.theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");if(t==="dark")document.documentElement.classList.add("dark");document.documentElement.style.colorScheme=t;var l=localStorage.getItem("cename.lang");if(l)document.documentElement.lang=l}catch(e){}</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>CENAME · el link de las artistas, con encargos que se pagan solos</title>
@@ -10,7 +10,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;600&family=Special+Elite&display=swap" rel="stylesheet" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <meta name="theme-color" content="#2B2B2B" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#FAF4E6" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
   <meta property="og:image" content="/katho/dos-monedas.webp" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='30' fill='%23FFE66D' stroke='%232B2B2B' stroke-width='3'/><text x='32' y='44' font-size='34' text-anchor='middle' fill='%232B2B2B' font-family='Courier New'>C</text></svg>" />

@@ -3,7 +3,7 @@ import { Keypair } from "@stellar/stellar-sdk";
 import * as S from "./stellar";
 import * as API from "./api";
 import { CONTRACT_ID, accLink, txLink } from "./config";
-import { KATHO, KATHO_SLUG, SLUG_RE, type Artist, type CommissionType, type LinkItem } from "./artist";
+import { COPY_KEYS, KATHO, KATHO_SLUG, SLUG_RE, type Artist, type CommissionType, type CopyKey, type LinkItem } from "./artist";
 import { DICTS, setLangGlobal, type Lang, type T } from "./i18n";
 import { DNDA, TOKEN, type Page } from "./content";
 
@@ -40,7 +40,12 @@ function usePrefs() {
   const [theme, setThemeS] = useState<"light" | "dark">(() => (localStorage.getItem("cename.theme") as any) || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
   setLangGlobal(lang);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
-  useEffect(() => { document.documentElement.classList.toggle("dark", theme === "dark"); }, [theme]);
+  // the switch wins over prefers-color-scheme everywhere: class, color-scheme (stops browser auto-darkening) and the PWA bar color
+  useEffect(() => {
+    const h = document.documentElement;
+    h.classList.toggle("dark", theme === "dark"); h.style.colorScheme = theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#1c1b1a" : "#FAF4E6");
+  }, [theme]);
   useEffect(() => {
     if (localStorage.getItem("cename.theme")) return;
     const mq = matchMedia("(prefers-color-scheme: dark)");
@@ -271,6 +276,8 @@ function WalletBar({ t, signer, wallet, demo, role, pickRole, setupDemo, connect
 }
 
 let LOCALE = "es-AR";
+/** The artist's own text for a profile slot, or the first-person default in the UI language. */
+const copyOf = (a: Artist, t: T) => (k: CopyKey) => a.copy?.[k]?.trim() || t.pcopy[k];
 const fmt = (n: number) => n.toLocaleString(LOCALE, { maximumFractionDigits: 2 });
 const money = (n: number) => (LOCALE === "en-US" ? `$${fmt(n)}` : `US$ ${fmt(n)}`);
 const usd = (u: bigint | number) => money(S.fromUnits(u));
@@ -281,6 +288,7 @@ function Profile(ctx: any) {
   const { t, lang, P, mine, tick, signer, nameOf, artistName } = ctx;
   LOCALE = lang === "en" ? "en-US" : "es-AR";
   const a: Artist = P.artist;
+  const cp = copyOf(a, t);
   const [zoom, setZoom] = useState<number | null>(null);
   useEffect(() => { document.title = `${a.name} · CENAME`; }, [a.name]);
   useEffect(() => {
@@ -301,7 +309,7 @@ function Profile(ctx: any) {
         </div>
         <div className="hero-actions"><FollowButton {...ctx} slug={a.slug} /></div>
         {(a.bio || a.awards.length > 0) && <div className="hero-about">
-          <h2 className="h">{t.about(artistName)}</h2>
+          <h2 className="h">{cp("aboutTitle")}</h2>
           {a.bio && <p className="bio">{a.bio}</p>}
           {a.awards.length > 0 && <ul className="awards">{a.awards.map((w) => <li key={w}>✦ {w}</li>)}</ul>}
         </div>}
@@ -316,15 +324,15 @@ function Profile(ctx: any) {
             <span className="arrow" aria-hidden>↗</span>
           </a>
         )}
-        <a className="biglink commission" href="#encargar"><b>{t.commissionHer}</b><span className="small">{t.commissionSub}</span><span className="arrow" aria-hidden>↓</span></a>
+        <a className="biglink commission" href="#encargar"><b>{cp("commissionTitle")}</b><span className="small">{cp("commissionSub")}</span><span className="arrow" aria-hidden>↓</span></a>
         {a.links.length > 0 && <ul className="linklist">
           {a.links.map((l) => <li key={l.url}><a className="biglink" href={l.url} target="_blank" rel="noreferrer"><b>{l.label}</b><span className="small">{l.handle}</span><span className="arrow" aria-hidden>↗</span></a></li>)}
         </ul>}
       </section>
 
       {a.works.length > 0 && <section className="block">
-        <h2 className="h">{t.featured}</h2>
-        {a.works.some((w) => w.certified) && <p className="lede">{t.featuredLede}</p>}
+        <h2 className="h">{cp("featuredTitle")}</h2>
+        {a.works.some((w) => w.certified) && <p className="lede">{cp("featuredLede")}</p>}
         <div className="gallery">
           {a.works.map((w, i) => (
             <button key={w.src + i} className="work" onClick={() => setZoom(i)} aria-label={t.see(w.title)}>
@@ -336,8 +344,8 @@ function Profile(ctx: any) {
       </section>}
 
       <section className="block" id="encargar">
-        <h2 className="h">{t.commissionHer}</h2>
-        <p className="lede">{t.commissionLedeA}<CertTip t={t} />.</p>
+        <h2 className="h">{cp("commissionTitle")}</h2>
+        <p className="lede">{cp("commissionLede")} {t.certBornA}<CertTip t={t} />.</p>
         <div className="types">
           {a.types.map((ty: CommissionType) => (
             <a key={ty.id} className={`type ${ty.color}`} href={`#/encargar/${ty.id}`}>
@@ -391,8 +399,8 @@ function Donate({ t, P, signer, run, setToast, busy, setupDemo, connect, artistN
     <section className="block">
       <div className="sheet donate">
         <p className="label">{t.supportArt}</p>
-        <h2 className="h">{t.coffee(artistName)}</h2>
-        <p>{t.donateText}</p>
+        <h2 className="h">{copyOf(P.artist, t)("donateTitle")}</h2>
+        <p>{copyOf(P.artist, t)("donateText")}</p>
         {signer ? (
           <div className="donate-row">
             <button className="btn ink" disabled={!!busy} onClick={() => give(+a.donation.suggestedUsdc)}>{t.donate(fmt(+a.donation.suggestedUsdc))}</button>
@@ -445,7 +453,8 @@ function Letters({ mine, tick, nameOf, t, artistName }: any) {
 
 function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, connect, artistName }: any) {
   const a: Artist = P.artist;
-  const ty: CommissionType | undefined = a.types.find((x: CommissionType) => x.id === typeId);
+  // price, delivery and royalties come from the published profile (server), never from local edits
+  const ty: CommissionType | undefined = (P.published?.types || a.types).find((x: CommissionType) => x.id === typeId);
   const [text, setText] = useState("");
   if (!ty) return <section className="sheet"><p>{t.noType}</p><a href="#/">{t.backProfile}</a></section>;
   const q = ty.priceUsdc / 4;
@@ -837,6 +846,7 @@ function Editor({ t, P, signer, run, setToast, busy, me, signIn }: any) {
           {pub.canEdit && (<>
             <IdentityFields t={t} d={d} set={set} run={run} />
             <LinksWorksFields t={t} d={d} set={set} run={run} />
+            <CopyFields t={t} d={d} set={set} />
             <label>{t.googleEdit}<input type="email" value={d.googleEmail || ""} onChange={(e) => set({ googleEmail: e.target.value })} placeholder="tu@gmail.com" /></label>
           </>)}
           {!pub.canEdit && <label>{t.yourBio}<textarea rows={4} value={d.bio} onChange={(e) => set({ bio: e.target.value })} maxLength={1200} /></label>}
@@ -1332,5 +1342,23 @@ function Landing(ctx: any) {
         <div className="cta-row"><a className="btn ink" href="/crear">{t.landCtaArtist}</a><a className="btn" href="/mis-encargos">{t.myCommissions}</a></div>
       </section>
     </>
+  );
+}
+
+function CopyFields({ t, d, set }: any) {
+  const v: Record<string, string> = d.copy || {};
+  const up = (k: string, x: string) => { const n = { ...v, [k]: x }; if (!x.trim()) delete n[k]; set({ copy: n }); };
+  return (
+    <fieldset className="plain copy-fields">
+      <legend className="label">{t.copyH}</legend>
+      <p className="small hint">{t.copyHint}</p>
+      {COPY_KEYS.map((k) => (
+        <label key={k}>{t.copyLabels[k]}
+          {k === "commissionLede" || k === "donateText"
+            ? <textarea rows={3} maxLength={400} value={v[k] || ""} placeholder={t.pcopy[k]} onChange={(e) => up(k, e.target.value)} />
+            : <input maxLength={120} value={v[k] || ""} placeholder={t.pcopy[k]} onChange={(e) => up(k, e.target.value)} />}
+        </label>
+      ))}
+    </fieldset>
   );
 }
