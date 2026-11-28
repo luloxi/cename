@@ -1,6 +1,6 @@
 import {
   Account, Address, Asset, BASE_FEE, Contract, Horizon, Keypair, Memo, Operation, TransactionBuilder,
-  nativeToScVal, rpc, scValToNative, xdr,
+  authorizeEntry, inspectAuthEntry, nativeToScVal, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
 import * as freighter from "@stellar/freighter-api";
 import { Buffer } from "buffer";
@@ -13,7 +13,7 @@ const contract = new Contract(CONTRACT_ID);
 const USDC = new Asset("USDC", USDC_ISSUER);
 const READER = "GACCLHPYOUDSE762U3NU2XCPQE27EVNVVS7PQIOSZAUT75ZRJFNW7ZFA";
 
-export type Signer = { address: string; kind: "freighter" | "local" | "embedded" | "kit"; sign: (xdr: string) => Promise<string>; signMessage: (msg: string) => Promise<string> };
+export type Signer = { address: string; kind: "freighter" | "local" | "embedded" | "kit"; sign: (xdr: string) => Promise<string>; signMessage: (msg: string) => Promise<string>; signAuth: (entry: xdr.SorobanAuthorizationEntry, validUntil: number) => Promise<xdr.SorobanAuthorizationEntry> };
 
 const sep53 = async (msg: string) => Buffer.from(await crypto.subtle.digest("SHA-256", Buffer.concat([Buffer.from("Stellar Signed Message:\n"), Buffer.from(msg)])));
 
@@ -23,6 +23,7 @@ export function localSigner(secret: string): Signer {
     address: kp.publicKey(), kind: "local",
     sign: async (x) => { const tx = TransactionBuilder.fromXDR(x, NETWORK_PASSPHRASE); tx.sign(kp); return tx.toXDR(); },
     signMessage: async (m) => Buffer.from(kp.sign(await sep53(m))).toString("base64"),
+    signAuth: (entry, until) => authorizeEntry(entry, kp, until, NETWORK_PASSPHRASE),
   };
 }
 
@@ -46,6 +47,11 @@ export async function freighterSigner(): Promise<Signer> {
       const sm = r.signedMessage;
       return typeof sm === "string" ? sm : Buffer.from(sm).toString("base64");
     },
+    signAuth: (entry, until) => authorizeEntry(entry, async (preimage) => {
+      const r = await freighter.signAuthEntry(preimage.toXDR("base64"), { networkPassphrase: NETWORK_PASSPHRASE, address: a.address });
+      if (r.error || !r.signedAuthEntry) throw new Error(String(r.error || "sign"));
+      return Buffer.from(r.signedAuthEntry, "base64");
+    }, until, NETWORK_PASSPHRASE),
   };
 }
 
@@ -92,7 +98,56 @@ export async function usdcBalance(a: string): Promise<number | null> {
 }
 
 // ---------- writes ----------
+let gasOn: boolean | null = null;
+async function sponsored(): Promise<boolean> {
+  if (gasOn == null) {
+    try {
+      const r = await fetch("/api/config");
+      const j: any = await r.json();
+      gasOn = j.gas === "channels" || j.gas === "launchtube";
+    } catch { gasOn = false; }
+  }
+  return gasOn;
+}
+
+async function waitTx(hash: string): Promise<{ hash: string; value: any }> {
+  for (let i = 0; i < 40; i++) {
+    await new Promise((r) => setTimeout(r, 1500));
+    const r = await server.getTransaction(hash);
+    if (r.status === "SUCCESS") return { hash, value: r.returnValue ? scValToNative(r.returnValue) : null };
+    if (r.status === "FAILED") throw new Error(err("failed"));
+  }
+  throw new Error(err("slow"));
+}
+
+/** When GAS_SPONSOR is on, the user signs only auth entries; the Worker + Channels pay the XLM fee. */
+async function invokeSponsored(signer: Signer, method: string, ...args: xdr.ScVal[]): Promise<{ hash: string; value: any }> {
+  const built = new TransactionBuilder(new Account(READER, "0"), { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
+    .addOperation(contract.call(method, ...args)).setTimeout(30).build();
+  let sim;
+  try { sim = await server.simulateTransaction(built); }
+  catch (e: any) { throw new Error(friendly(String(e?.message ?? e))); }
+  if (rpc.Api.isSimulationError(sim)) throw new Error(friendly(sim.error));
+  const validUntil = Number(sim.latestLedger || 0) + 100;
+  const entries = sim.result?.auth ?? [];
+  const auth: string[] = [];
+  for (const entry of entries) {
+    const info = inspectAuthEntry(entry);
+    if (info.address === signer.address && !info.signed) {
+      auth.push((await signer.signAuth(entry, validUntil)).toXDR("base64"));
+    } else {
+      auth.push(entry.toXDR("base64"));
+    }
+  }
+  const func = (built.operations[0] as any).func.toXDR("base64");
+  const r = await fetch("/api/gas/submit", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ func, auth }) });
+  const j: any = await r.json().catch(() => ({}));
+  if (!r.ok || !j.hash) throw new Error(err(j.error === "rejected" || j.error === "failed" ? j.error : "generic"));
+  return waitTx(j.hash);
+}
+
 export async function invoke(signer: Signer, method: string, ...args: xdr.ScVal[]): Promise<{ hash: string; value: any }> {
+  if (await sponsored()) return invokeSponsored(signer, method, ...args);
   const source = await server.getAccount(signer.address);
   const built = new TransactionBuilder(source, { fee: "100000", networkPassphrase: NETWORK_PASSPHRASE })
     .addOperation(contract.call(method, ...args)).setTimeout(120).build();
@@ -102,13 +157,7 @@ export async function invoke(signer: Signer, method: string, ...args: xdr.ScVal[
   const signed = TransactionBuilder.fromXDR(await signer.sign(prepared.toXDR()), NETWORK_PASSPHRASE);
   const sent = await server.sendTransaction(signed);
   if (sent.status === "ERROR") throw new Error(err("rejected"));
-  for (let i = 0; i < 40; i++) {
-    await new Promise((r) => setTimeout(r, 1500));
-    const r = await server.getTransaction(sent.hash);
-    if (r.status === "SUCCESS") return { hash: sent.hash, value: r.returnValue ? scValToNative(r.returnValue) : null };
-    if (r.status === "FAILED") throw new Error(err("failed"));
-  }
-  throw new Error(err("slow"));
+  return waitTx(sent.hash);
 }
 
 // Status (contract v2): 0 created · 1 budget ok (25%) · 2 sketches sent · 3 sketches ok (50%) · 4 JPG (75%) · 5 finals sent · 6 completed (100% + cert) · 7 refunded
@@ -193,5 +242,9 @@ export async function kitSigner(): Promise<Signer> {
       const sm = r.signedMessage;
       return typeof sm === "string" ? sm : Buffer.from(sm).toString("base64");
     },
+    signAuth: (entry, until) => authorizeEntry(entry, async (preimage) => {
+      const r = await StellarWalletsKit.signAuthEntry(preimage.toXDR("base64"), { networkPassphrase: NETWORK_PASSPHRASE, address });
+      return Buffer.from(r.signedAuthEntry, "base64");
+    }, until, NETWORK_PASSPHRASE),
   };
 }

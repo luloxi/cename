@@ -3,12 +3,12 @@
 // - Artist profiles (KV), wallet login (signed challenge, SEP-53 style) with a cookie session
 // - Optional Google sign-in (ID token) when GOOGLE_CLIENT_ID is set
 // - Image uploads to R2, served from /media/*
-import { Account, Address, Asset, xdr, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, StrKey, TransactionBuilder, hash, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
+import { Account, Address, Asset, xdr, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, StrKey, TransactionBuilder, authorizeEntry, hash, inspectAuthEntry, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
 import { CONTRACT_ID, RPC_URL } from "../src/config";
 import { KATHO, KATHO_SLUG, RESERVED, SLUG_RE, validateProfile, type Artist } from "../src/artist";
 import { KATHO_EXAMPLES, type StoredReview } from "../src/reviews";
 
-interface Env { ASSETS: Fetcher; FAUCET_SECRET: string; KV: KVNamespace; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; }
+interface Env { ASSETS: Fetcher; FAUCET_SECRET: string; KV: KVNamespace; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; GAS_SPONSOR?: string; CHANNELS_API_KEY?: string; }
 /** kind: "wallet" = the user signs (Freighter / test keys); "google" | "password" = an embedded wallet signs on the server. */
 type Session = { address?: string; email?: string; username?: string; name?: string; kind?: "wallet" | "google" | "password" };
 
@@ -145,6 +145,65 @@ async function walletSign(req: Request, env: Env): Promise<Response> {
   if (bad) return json({ error: bad }, 400);
   tx.sign(await w.kp());
   return json({ xdr: tx.toXDR() });
+}
+const gasOn = (env: Env) => !!env.CHANNELS_API_KEY && (env.GAS_SPONSOR === "channels" || env.GAS_SPONSOR === "launchtube");
+/** Sign a Soroban auth entry with the session's embedded wallet. Only entries for that wallet. */
+async function walletSignAuth(req: Request, env: Env): Promise<Response> {
+  const s = await getSession(req, env);
+  const owner = s && ownerOf(s);
+  if (!s || !owner) return json({ error: "no_embedded" }, 401);
+  const b = (await req.json().catch(() => null)) as { auth?: string; validUntil?: number } | null;
+  let entry: xdr.SorobanAuthorizationEntry;
+  try { entry = xdr.SorobanAuthorizationEntry.fromXDR(String(b?.auth || ""), "base64"); } catch { return json({ error: "bad_xdr" }, 400); }
+  const w = await walletFor(env, owner);
+  const who = inspectAuthEntry(entry).address;
+  if (who && who !== w.address) return json({ error: "not_your_tx" }, 403);
+  const validUntil = Number(b?.validUntil || 0);
+  if (!Number.isInteger(validUntil) || validUntil <= 0) return json({ error: "bad_xdr" }, 400);
+  const signed = await authorizeEntry(entry, await w.kp(), validUntil, Networks.TESTNET);
+  return json({ auth: signed.toXDR("base64") });
+}
+async function checkInvoke(env: Env, funcB64: string): Promise<string | null> {
+  let cid = "", fn = "", args: any[] = [];
+  try {
+    const func = xdr.HostFunction.fromXDR(funcB64, "base64");
+    if (!("invokeContract" in func) || func.type !== "hostFunctionTypeInvokeContract") return "bad_op";
+    const inv = func.invokeContract;
+    cid = Address.fromScAddress(inv.contractAddress).toString();
+    fn = String(inv.functionName);
+    args = inv.args.map((x: any) => scValToNative(x));
+  } catch { return "bad_op"; }
+  if (cid !== CONTRACT_ID) return "bad_contract";
+  if (fn !== "create") return null;
+  const artist = String(args[1]), total = BigInt(args[5]), royaltyBps = Number(args[7]);
+  const slug = await slugByAddress(env, artist);
+  const prof = slug ? await getProfile(env, slug) : null;
+  if (!prof) return null;
+  const ok = prof.types.some((t) => BigInt(Math.round(t.priceUsdc * 1e7)) === total && Math.round(t.royaltyPct * 100) === royaltyBps);
+  return ok ? null : "bad_price";
+}
+/** Submit a signed Soroban invoke through OpenZeppelin Channels (testnet). The API key never leaves the Worker. */
+async function gasSubmit(req: Request, env: Env): Promise<Response> {
+  if (!gasOn(env)) return json({ error: "gas_off" }, 404);
+  const ip = req.headers.get("cf-connecting-ip") || "x";
+  const rl = `rl:gas:${ip}`;
+  const tries = Number((await env.KV.get(rl)) || 0);
+  if (tries >= 40) return json({ error: "too_many" }, 429);
+  await env.KV.put(rl, String(tries + 1), { expirationTtl: 600 });
+  const b = (await req.json().catch(() => null)) as { func?: string; auth?: unknown } | null;
+  const func = String(b?.func || "");
+  const auth = Array.isArray(b?.auth) ? b!.auth.map((x) => String(x)) : [];
+  if (!func) return json({ error: "bad_xdr" }, 400);
+  const bad = await checkInvoke(env, func);
+  if (bad) return json({ error: bad }, 400);
+  const r = await fetch("https://channels.openzeppelin.com/testnet/", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${env.CHANNELS_API_KEY}` },
+    body: JSON.stringify({ params: { func, auth } }),
+  });
+  const j: any = await r.json().catch(() => null);
+  if (!j || j.success === false || !j.data?.hash) return json({ error: "rejected" }, 502);
+  return json({ hash: j.data.hash, status: j.data.status || "pending" });
 }
 /** A commission must use the price and royalty of one of the artist's published types (server-side profile, never the client's). */
 async function checkCreate(env: Env, ops: any[]): Promise<string | null> {
@@ -508,7 +567,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (p === "/api/profiles" && method === "GET") return directory(env);
   const jm = p.match(/^\/api\/journal\/(\d+)$/);
   if (jm) return journal(req, env, Number(jm[1]));
-  if (p === "/api/config") return json({ google: env.GOOGLE_CLIENT_ID || null, embedded: !!env.WALLET_KEY, email: !!(env.EMAIL && env.EMAIL_FROM), vapid: env.VAPID_PUBLIC || null });
+  if (p === "/api/config") return json({ google: env.GOOGLE_CLIENT_ID || null, embedded: !!env.WALLET_KEY, email: !!(env.EMAIL && env.EMAIL_FROM), vapid: env.VAPID_PUBLIC || null, gas: gasOn(env) ? "channels" : null });
   if (p === "/api/notify/commission" && method === "POST") return notifyCommission(req, env);
   if (p === "/api/notify/settings") return notifySettings(req, env);
   if (p === "/api/notify/push" && method === "POST") return pushSubscribe(req, env);
@@ -547,6 +606,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   }
   if (p === "/api/auth/password" && method === "POST") return passwordAuth(req, env);
   if (p === "/api/wallet/sign" && method === "POST") return walletSign(req, env);
+  if (p === "/api/wallet/sign-auth" && method === "POST") return walletSignAuth(req, env);
+  if (p === "/api/gas/submit" && method === "POST") return gasSubmit(req, env);
   if (p === "/api/auth/logout" && method === "POST") return json({ ok: true }, 200, { "set-cookie": `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
   if (p === "/api/me") {
     const s = await getSession(req, env);

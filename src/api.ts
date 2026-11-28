@@ -1,4 +1,5 @@
 import type { Artist } from "./artist";
+import { xdr } from "@stellar/stellar-sdk";
 import type { Signer } from "./stellar";
 import { err } from "./i18n";
 
@@ -14,7 +15,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 const put = (body: unknown, method = "PUT"): RequestInit => ({ method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
 export const me = () => call<Me>("/api/me");
-export const config = () => call<{ google: string | null; embedded: boolean; email: boolean; vapid: string | null }>("/api/config");
+export const config = () => call<{ google: string | null; embedded: boolean; email: boolean; vapid: string | null; gas: "channels" | null }>("/api/config");
 export const logout = () => call("/api/auth/logout", { method: "POST" });
 export async function loginWallet(s: Signer) {
   const c = await call<{ nonce: string; message: string }>(`/api/auth/challenge?address=${s.address}`);
@@ -44,6 +45,10 @@ export function embeddedSigner(address: string): Signer {
     address, kind: "embedded",
     sign: async (xdr) => (await call<{ xdr: string }>("/api/wallet/sign", put({ xdr }, "POST"))).xdr,
     signMessage: async () => { throw new Error(err("login")); },
+    signAuth: async (entry, validUntil) => {
+      const r = await call<{ auth: string }>("/api/wallet/sign-auth", put({ auth: entry.toXDR("base64"), validUntil }, "POST"));
+      return xdr.SorobanAuthorizationEntry.fromXDR(r.auth, "base64");
+    },
   };
 }
 export type Notif = { email: string; emailOn: boolean; push: number };

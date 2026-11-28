@@ -9,6 +9,7 @@
   "kv_namespaces": [{ "binding": "KV", "id": "71aca4f7e2c84d72841fd00ed94e3f9b" }],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "cename-media" }],
   // Public values only. Secrets (wrangler secret put): FAUCET_SECRET, WALLET_KEY, VAPID_JWK.
+  // Staging-only secret: CHANNELS_API_KEY (OpenZeppelin Channels testnet). Never set GAS_SPONSOR on prod.
   // Email alerts: add "send_email": [{ "name": "EMAIL" }] and EMAIL_FROM once lulox.com.ar is onboarded to Email Sending (see README).
   "vars": { "GOOGLE_CLIENT_ID": "106402432160-c8pq4t1bf98ivi3kdr6rsn7v71iib5pr.apps.googleusercontent.com", "VAPID_PUBLIC": "BLa84-TLyMo7Trk9hlPiV6_btEnQ-aHFSZ2FTxlMl1uycmG3VNzqCS2WvMhcxnOgvFGqxrZLltVYCOvGLEoTubM" },
   "observability": { "enabled": true },
@@ -19,7 +20,7 @@
       "routes": [],
       "kv_namespaces": [{ "binding": "KV", "id": "71aca4f7e2c84d72841fd00ed94e3f9b" }],
       "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "cename-media" }],
-      "vars": { "GOOGLE_CLIENT_ID": "106402432160-c8pq4t1bf98ivi3kdr6rsn7v71iib5pr.apps.googleusercontent.com", "VAPID_PUBLIC": "BLa84-TLyMo7Trk9hlPiV6_btEnQ-aHFSZ2FTxlMl1uycmG3VNzqCS2WvMhcxnOgvFGqxrZLltVYCOvGLEoTubM" }
+      "vars": { "GOOGLE_CLIENT_ID": "106402432160-c8pq4t1bf98ivi3kdr6rsn7v71iib5pr.apps.googleusercontent.com", "VAPID_PUBLIC": "BLa84-TLyMo7Trk9hlPiV6_btEnQ-aHFSZ2FTxlMl1uycmG3VNzqCS2WvMhcxnOgvFGqxrZLltVYCOvGLEoTubM", "GAS_SPONSOR": "channels" }
     }
   }
 }
