@@ -92,7 +92,7 @@ Any artist creates a profile at **`/crear`** in three light, letter-style steps:
 
 ### Sign-in modal and embedded wallets (v4.2)
 
-One **Entrar** modal, three ways in:
+One small **Entrar** modal: Google, username + password, and «Usar wallet» which unfolds the wallet options; «Registrate» switches the same modal to sign-up.
 
 | Option | Who signs | How |
 | --- | --- | --- |
@@ -112,6 +112,16 @@ One **Entrar** modal, three ways in:
 - **Web push:** installable PWA (`manifest.webmanifest`, icons, `sw.js`). Pushes are sent with VAPID (ES256 JWT signed in the Worker, `VAPID_JWK` secret, `VAPID_PUBLIC` var) and carry no payload; the service worker asks `/api/notify/latest` what it was about and opens the ticket.
 - **Email:** wired to Cloudflare Email Sending (`env.EMAIL.send`), off until set up. Human steps: onboard `lulox.com.ar` in Email Sending (adds SPF/DKIM/MX records on the `cf-bounce` subdomain and DMARC), add `"send_email": [{ "name": "EMAIL" }]` and `EMAIL_FROM` (e.g. `avisos@lulox.com.ar`) to `wrangler.jsonc`. On the Workers Free plan Email Sending only delivers to verified destination addresses; mailing any artist needs Workers Paid (US$5/month, 3,000 emails included). Tests never email real people.
 
+**Account menu:** the header only shows an avatar circle (lulox.com.ar style). It opens: my profile / edit, my commissions, balance in dollars (USDC detail in Configuración), add test money, settings, switch account and sign out. With the test accounts it also switches between collector and artist.
+
+**Profiles in the artist's voice:** profiles speak in first person ("Encargame una obra", "Sobre mí"). Every artist can rewrite those texts in artist mode (`copy` in the KV profile: commissions title, subtitle and intro, bio title, works title and note, donation title and text); empty fields fall back to first-person defaults in the UI language. Only the owner's signed save can change them. Katho's texts are written from her own bio and pages.
+
+**Collector profiles (optional):** at `/crear` you choose artist or collector. A collector page shows name, photo, bio, links and works they own, with no commission section; collectors are left out of the artist directory. Commissioning never requires a profile.
+
+**Prices come from the server:** the commission letter reads price, delivery and royalties from the published profile (KV, or Katho's config in `src/artist.ts`), never from local edits. For Google/password accounts the Worker refuses to sign a `create` whose total and royalty don't match one of the artist's published types (`bad_price`), and refuses any call to another contract. Freighter users sign on their own, so this check can't apply to them; a price registry inside the contract would close that gap (roadmap). Katho's prices: Boceto mágico US$5, Conejito digital US$12, Retrato en conejo US$20, Pintura en lienzo US$40 (4 × 25% = 1.25 / 3 / 5 / 10, exact in 7-decimal USDC units).
+
+**Theme:** the switch overrides `prefers-color-scheme` everywhere (class, CSS `color-scheme`, `<meta name="color-scheme" content="light dark">` so mobile browsers don't auto-darken, PWA theme color) and is remembered. No boxes behind text: light text on dark paper, dark ink on pastel blocks.
+
 ### Landing
 
 `/` explains CENAME in plain words (hero, 3 steps, featured artists, calls to commission or create an artist profile). Old links like `/#/encargo/12` redirect to `/@kathonejo#/encargo/12`.
@@ -120,10 +130,10 @@ One **Entrar** modal, three ways in:
 
 | Type | Price (testnet USDC) | Delivery | Royalties |
 | --- | --- | --- | --- |
-| Boceto mágico (ink) | 2 | 5 days | 5% |
-| Conejito digital (digital illustration) | 5 | 10 days | 10% |
-| Retrato en conejo (watercolor) | 8 | 14 days | 10% |
-| Pintura en lienzo (acrylic, mixed media) | 15 | 30 days | 15% |
+| Boceto mágico (ink) | 5 | 5 days | 5% |
+| Conejito digital (digital illustration) | 12 | 10 days | 10% |
+| Retrato en conejo (watercolor) | 20 | 14 days | 10% |
+| Pintura en lienzo (acrylic, mixed media) | 40 | 30 days | 15% |
 
 All types are paid in 4 parts of 25%. **Hidden demo mode:** `?demo=1` gives every new commission a **2-minute deadline**, so the (partial) refund can be shown live. **Artist mode** (`#/artista`): the owner edits everything and saves to KV; anyone else can try changes saved only in their browser.
 
@@ -189,6 +199,8 @@ BASE=http://localhost:8787 W=390 THEME=light LANG_=es node scripts/e2e-v4.mjs  #
 BASE=http://localhost:8787 SLUG=<handle> node scripts/shots-v4.mjs              # deck screenshots, light/dark × es/en
 BASE=http://localhost:8787 W=390 node scripts/e2e-login.mjs                     # sign-in modal, password accounts, embedded wallet, alerts
 BASE=http://localhost:8787 node scripts/landing-shots.mjs                       # landing at 390/1280 + internal links
+BASE=http://localhost:8787 node scripts/theme-check.mjs                         # theme switch beats the system setting, survives reload
+USDC_SAC=… BASE=http://localhost:8787 node scripts/price-check.mjs              # Worker refuses to sign commissions with a price the artist didn't publish
 ```
 
 ## Out of scope for the MVP / coming soon

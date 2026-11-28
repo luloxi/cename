@@ -933,7 +933,7 @@ function GoogleButton({ t, run, onCredential, quiet }: any) {
     const init = () => {
       const g = (window as any).google?.accounts?.id; if (!g) return;
       g.initialize({ client_id: cid, callback: (r: any) => (onCredential ? onCredential(r.credential) : run(t.signingIn, async () => { await API.loginGoogle(r.credential); })) });
-      g.renderButton(ref.current, { theme: "outline", size: "large", text: "continue_with", width: 320 });
+      g.renderButton(ref.current, { theme: document.documentElement.classList.contains("dark") ? "filled_black" : "outline", size: "large", text: "continue_with", width: 320, locale: document.documentElement.lang === "en" ? "en" : "es" });
     };
     if ((window as any).google?.accounts?.id) return init();
     const sc = document.createElement("script"); sc.src = "https://accounts.google.com/gsi/client"; sc.async = true; sc.onload = init; document.head.appendChild(sc);
