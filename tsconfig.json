@@ -23,6 +23,7 @@
     "worker"
   ],
   "exclude": [
-    "worker/d1kv.test.ts"
+    "worker/d1kv.test.ts",
+    "src/**/*.test.ts"
   ]
 }

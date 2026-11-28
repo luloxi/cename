@@ -5,7 +5,7 @@ import {
   refundAmount, refundableIndexes, splitQuarters, toStroops, toView, type TwMilestone, type TwRecord,
 } from "./mapping.ts";
 
-const ms = (patch: Partial<Record<0 | 1 | 2 | 3, Partial<TwMilestone> & { flags?: Partial<TwMilestone["flags"]> }>> = {}): TwMilestone[] =>
+const ms = (patch: Partial<Record<0 | 1 | 2 | 3, Partial<Omit<TwMilestone, "flags">> & { flags?: Partial<TwMilestone["flags"]> }>> = {}): TwMilestone[] =>
   [0, 1, 2, 3].map((i) => {
     const p = patch[i as 0] ?? {};
     return {

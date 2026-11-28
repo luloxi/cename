@@ -7,11 +7,10 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc",
-    "test": "node --experimental-strip-types --test worker/d1kv.test.ts",
+    "test": "node --experimental-strip-types --test worker/d1kv.test.ts src/escrow/*.test.ts",
     "test:contract": "cargo test",
     "build:contract": "stellar contract build",
-    "deploy": "vite build && wrangler deploy",
-    "test": "node --test src/escrow/*.test.ts"
+    "deploy": "vite build && wrangler deploy"
   },
   "keywords": [],
   "author": "",
