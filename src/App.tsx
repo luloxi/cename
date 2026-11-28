@@ -162,16 +162,22 @@ export default function App() {
     finally { setBusy(""); }
   }, []);
   const pickRole = (r: "collector" | "artist") => { setRole(r); localStorage.setItem("cename.role", r); };
-  // Hidden path for demo scripts and the live walkthrough: /@slug?cuenta=artista (then dropped from the URL).
+  // Hidden paths for the walkthrough and scripts (then dropped from the URL):
+  //   ?invitado=1  — set up testnet guest wallets with funds (no visible "try without an account")
+  //   ?cuenta=artista|coleccionista — switch role
   useEffect(() => {
     const u = new URL(location.href);
+    const guest = u.searchParams.get("invitado") === "1" || u.searchParams.get("guest") === "1";
     const c = u.searchParams.get("cuenta");
     if (c === "artista" || c === "artist") pickRole("artist");
     else if (c === "coleccionista" || c === "collector") pickRole("collector");
-    else return;
+    if (!guest && !c) return;
     u.searchParams.delete("cuenta");
+    u.searchParams.delete("invitado");
+    u.searchParams.delete("guest");
     const q = u.searchParams.toString();
     history.replaceState(null, "", u.pathname + (q ? `?${q}` : "") + u.hash);
+    if (guest && !localStorage.getItem("cename.demo")) setupDemo(false);
   }, [demo]);
 
   const setupDemo = (asArtist = false) => run(t.preparingTest, async () => {
@@ -240,7 +246,18 @@ export default function App() {
       </main>
       <footer className="foot">
         <p>{t.footer}</p>
-        <p><a href="/configuracion">{t.settings}</a> · <a href="https://github.com/luloxi/cename" target="_blank" rel="noreferrer">{t.code} ↗</a> · <a href="#/artista">{t.artistMode}</a> · <a href="/crear">{t.createProfile}</a> · <a href="/terminos">{t.termsLink}</a> · <a href="/mis-encargos">{t.myCommissions}</a> · <a href="/tokenizacion">{t.tokenLink}</a></p>
+        <p className="credits">
+          {t.creditsLead} <a href="https://lulox.com.ar" target="_blank" rel="noreferrer">Lulox</a> {t.creditsAnd} <a href="https://kathonejo.com" target="_blank" rel="noreferrer">Kathonejo</a>.
+        </p>
+        <p className="credits-nets">
+          <span>Lulox: <a href="https://github.com/luloxi" target="_blank" rel="noreferrer">GitHub</a> · <a href="https://x.com/LuloxDev" target="_blank" rel="noreferrer">X</a> · <a href="https://instagram.com/lulo.bianco" target="_blank" rel="noreferrer">Instagram</a></span>
+          <span>Kathonejo: <a href="https://www.instagram.com/kathonejo" target="_blank" rel="noreferrer">Instagram</a> · <a href="https://x.com/kathonejo" target="_blank" rel="noreferrer">X</a> · <a href="https://farcaster.xyz/kathonejo" target="_blank" rel="noreferrer">Farcaster</a> · <a href="https://objkt.com/users/tz1RJrNjLgJfuJvWEvBgzBXdbeCnL5SKxMyj" target="_blank" rel="noreferrer">objkt</a></span>
+        </p>
+        <p>
+          <a href="/configuracion">{t.settings}</a> · <a href="https://github.com/luloxi/cename" target="_blank" rel="noreferrer">{t.code} ↗</a>
+          {!/cename\.lulox\.com\.ar$/.test(location.hostname) && <> · <a href="#/artista">{t.artistMode}</a></>}
+          {" "}· <a href="/crear">{t.createProfile}</a> · <a href="/terminos">{t.termsLink}</a> · <a href="/mis-encargos">{t.myCommissions}</a> · <a href="/tokenizacion">{t.tokenLink}</a>
+        </p>
       </footer>
     </div>
   );
@@ -263,7 +280,7 @@ function Controls({ t, prefs, me, signer, signOut, busy, setEnterOpen, demo, wal
     return () => { document.removeEventListener("pointerdown", d); document.removeEventListener("keydown", k); };
   }, [open]);
   const sess = me.session;
-  const who = selfName(me, signer, demo ? (role === "artist" ? artistName : t.testAccount) : "");
+  const who = selfName(me, signer, demo ? (role === "artist" ? artistName : "") : "");
   const initial = (who || "·").charAt(0).toUpperCase();
   return (
     <aside className="cp">
@@ -423,8 +440,6 @@ function Profile(ctx: any) {
       {!collector && a.donation.enabled && <Donate {...ctx} />}
 
 
-      {(P.isKatho || collector) && <section className="block"><a className="biglink invite" href="/crear"><span className="label">{t.areYouArtist}</span><b>{t.createYours}</b></a></section>}
-
       {signer && <Letters mine={mine} tick={tick} nameOf={nameOf} t={t} artistName={artistName} />}
 
       {zoom !== null && (
@@ -541,8 +556,7 @@ function Donate({ t, P, signer, run, setToast, busy, setupDemo, connect, artistN
           </div>
         ) : (
           <div className="enter">
-            <button className="btn ink" disabled={!!busy} onClick={() => setupDemo(false)}>{t.useTestAccounts}</button>
-            <button className="btn" disabled={!!busy} onClick={() => setEnterOpen(true)}>{t.login}</button>
+            <button className="btn ink" disabled={!!busy} onClick={() => setEnterOpen(true)}>{t.login}</button>
           </div>
         )}
       </div>
@@ -617,7 +631,7 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, co
           <span className="sr">{t.imagine}</span>
           <textarea value={text} onChange={(e) => setText(e.target.value)} rows={6} maxLength={400} placeholder={t.placeholder} />
         </label>
-        <p className="sign-off">{t.love}<br /><span className="sign-name">{signer ? (selfName(me || {}, signer, demo ? t.testAccount : "") || t.yourSign) : t.yourSign}</span></p>
+        <p className="sign-off">{t.love}<br /><span className="sign-name">{signer ? (selfName(me || {}, signer) || t.yourSign) : t.yourSign}</span></p>
         <div className="ticket">
           <p className="label">{t.whatYouSign}</p>
           <dl>
@@ -635,8 +649,7 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, co
         ) : (
           <div className="enter">
             <p className="small">{t.toSign}</p>
-            <button className="btn ink" disabled={!!busy} onClick={() => setupDemo(false)}>{t.tryDemo}</button>
-            <button className="btn" disabled={!!busy} onClick={() => setEnterOpen(true)}>{t.login}</button>
+            <button className="btn ink" disabled={!!busy} onClick={() => setEnterOpen(true)}>{t.login}</button>
           </div>
         )}
         {ty && isPhysical(ty) && <ShipBlock t={t} href={`/@${a.slug || P.published?.slug || ""}#contacto`} />}
@@ -988,15 +1001,15 @@ function Editor({ t, P, signer, run, setToast, busy, me, signIn }: any) {
         {P.local && <p className="note">{t.localChanges} <button className="link" onClick={() => P.saveLocal(null)}>{t.discard}</button></p>}
         <div className="form">
           {d.kind !== "collector" && <TypesFields t={t} d={d} set={set} />}
+          {d.kind !== "collector" && <TermsFields t={t} lang={t === DICTS.en ? "en" : "es"} d={d} set={set} />}
           {pub.canEdit && (<>
             <IdentityFields t={t} d={d} set={set} run={run} />
             <LinksWorksFields t={t} d={d} set={set} run={run} />
             <CopyFields t={t} d={d} set={set} />
-            {d.kind !== "collector" && <TermsFields t={t} lang={t === DICTS.en ? "en" : "es"} d={d} set={set} />}
             <label>{t.googleEdit}<input type="email" value={d.googleEmail || ""} onChange={(e) => set({ googleEmail: e.target.value })} placeholder="tu@gmail.com" /></label>
           </>)}
           {!pub.canEdit && <label>{t.yourBio}<textarea rows={4} value={d.bio} onChange={(e) => set({ bio: e.target.value })} maxLength={1200} /></label>}
-          {P.isKatho && !pub.canEdit && <button className="btn wide" onClick={() => { const c = clean(d); P.saveLocal({ types: c.types, bio: c.bio, donation: c.donation }); setToast({ msg: t.savedLocal }); }}>{t.saveLocal}</button>}
+          {P.isKatho && !pub.canEdit && <button className="btn wide" onClick={() => { const c = clean(d); P.saveLocal({ types: c.types, bio: c.bio, donation: c.donation, terms: c.terms }); setToast({ msg: t.savedLocal }); }}>{t.saveLocal}</button>}
           {pub.canEdit ? <button className="btn ink wide" disabled={!!busy} onClick={save}>{t.saveProfile}</button>
             : canSign ? <button className="btn ink wide" disabled={!!busy} onClick={signIn}>{t.signToEdit}</button>
             : <p className="small">{t.notOwnerDemo()}</p>}
@@ -1044,7 +1057,6 @@ function Create({ t, signer, wallet, demo, setupDemo, connect, run, setToast, bu
           {!signer ? (
             <div className="enter">
               <button className="btn ink" disabled={!!busy} onClick={() => setEnterOpen(true)}>{t.login}</button>
-              <button className="btn" disabled={!!busy} onClick={() => setupDemo(true)}>{t.useTestArtist}</button>
             </div>
           ) : me.profile && signedIn ? (
             <p>{t.alreadyProfile} <a href={`/@${me.profile.slug}`}>{t.viewProfile}</a></p>
@@ -1075,6 +1087,7 @@ function Create({ t, signer, wallet, demo, setupDemo, connect, run, setToast, bu
           <p className="label">{t.step(3)} · {t.step3}</p>
           <p className="small">{t.step3Text}</p>
           <TypesFields t={t} d={d} set={set} />
+          <TermsFields t={t} lang={t === DICTS.en ? "en" : "es"} d={d} set={set} />
           <div className="row between"><button className="link" onClick={() => setStep(2)}>{t.backStep}</button><button className="btn ink" disabled={!!busy} onClick={publish}>{t.publish}</button></div>
         </div>)}
       </section>
@@ -1402,7 +1415,6 @@ function LoginModal({ t, busy, onClose, loginPassword, loginGoogle, loginFreight
         <p className="small login-foot">
           {mode === "signin" ? <>{t.noAccount} <button className="link" onClick={() => { setMode("signup"); setLocal(""); clearToast(); }}>{t.register}</button></>
             : <>{t.haveAccountQ} <button className="link" onClick={() => { setMode("signin"); setLocal(""); clearToast(); }}>{t.login}</button></>}
-          <span className="sep"> · </span><button className="link" disabled={!!busy} onClick={() => { onClose(); setupDemo(false); }}>{t.tryDemo}</button>
         </p>
       </div>
     </div>

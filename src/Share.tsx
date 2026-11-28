@@ -13,6 +13,18 @@ export function ShareButton({ t, name, url }: { t: T; name: string; url: string 
     if (open && canvas.current) drawQr(canvas.current, url, 180);
   }, [open, url]);
   useEffect(() => {
+    if (!open || !box.current) return;
+    const el = box.current.querySelector(".share-panel") as HTMLElement | null;
+    if (!el) return;
+    el.style.transform = "";
+    const r = el.getBoundingClientRect();
+    const pad = 12;
+    let dx = 0;
+    if (r.left < pad) dx += pad - r.left;
+    if (r.right > innerWidth - pad) dx -= r.right - (innerWidth - pad);
+    if (dx) el.style.transform = `translateX(${dx}px)`;
+  }, [open]);
+  useEffect(() => {
     if (!open) return;
     const d = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };

@@ -94,10 +94,9 @@ if (!process.env.SKIP_UI) {
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errs.push(`crear: ${e}`));
   const slug = `prueba${Date.now().toString(36).slice(-5)}`;
-  await page.goto(BASE + "/crear");
+  await page.goto(BASE + "/crear?invitado=1");
   await page.waitForTimeout(1000);
-  await page.getByRole("button", { name: /Usar una cuenta de prueba|Use a test account/ }).click();
-  await page.waitForSelector(".note.busy", { timeout: 8000 });
+  await page.waitForSelector(".note.busy, .pm-avatar, .btn", { timeout: 20000 });
   await waitIdle(page);
   await page.getByRole("button", { name: /Firmar para entrar|Sign to enter/ }).click();
   await waitIdle(page);

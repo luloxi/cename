@@ -55,10 +55,13 @@ try {
   if (!/Kathonejo/.test(h1)) throw new Error("not Katho's profile: " + h1);
   await shot("01-perfil");
 
-  say("2. enter as collector (probar sin cuenta)");
-  await page.locator(".cp-login").click();
-  await page.locator(".modal").getByRole("button", { name: "probar sin cuenta" }).click();
-  await page.waitForSelector(".note.busy", { timeout: 8000 });
+  say("2. enter as collector (?invitado=1)");
+  {
+    const u = new URL(page.url());
+    u.searchParams.set("invitado", "1");
+    await page.goto(u.toString());
+  }
+  await page.waitForSelector(".note.busy, .pm-avatar", { timeout: 20000 });
   await waitIdle();
   await grab("faucet");
   await closeNote();

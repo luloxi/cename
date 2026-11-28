@@ -235,6 +235,13 @@ USDC_SAC=… BASE=http://localhost:8787 node scripts/price-check.mjs            
 CENAME was not started from [Scaffold Stellar](https://github.com/theahaco/scaffold-stellar). What we took: **Stellar Wallets Kit** (the wallet picker Scaffold uses), added as a lazily loaded option in the sign-in modal. Worth adding later from Scaffold: generated TypeScript contract clients (`stellar contract bindings typescript`) instead of the hand-written calls in `src/stellar.ts`; its `environments.toml` for local/testnet/mainnet contract ids; and its contract-watch dev loop. Not adopted now because they would touch every contract call a few hours before the demo.
 - Card on-ramp, marketplace, international shipping, ratings/messaging, full tokenization. The certificate and royalty info are designed so those can be added later.
 
+## Credits
+
+CENAME was made by [Lulox](https://lulox.com.ar) and [Kathonejo](https://kathonejo.com).
+
+- Lulox: [lulox.com.ar](https://lulox.com.ar) · [GitHub](https://github.com/luloxi) · [X](https://x.com/LuloxDev) · [Instagram](https://instagram.com/lulo.bianco) · [Telegram](https://t.me/lulox) · [LinkedIn](https://linkedin.com/in/lulox)
+- Kathonejo: [kathonejo.com](https://kathonejo.com) · [Instagram](https://www.instagram.com/kathonejo) · [X](https://x.com/kathonejo) · [Farcaster](https://farcaster.xyz/kathonejo) · [objkt](https://objkt.com/users/tz1RJrNjLgJfuJvWEvBgzBXdbeCnL5SKxMyj)
+
 ## License
 
 MIT

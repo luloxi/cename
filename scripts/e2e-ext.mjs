@@ -27,7 +27,8 @@ await art.screenshot({ path: "/tmp/boceto.png" }); await art.close();
 
 await page.goto(BASE + "/@kathonejo?demo=1"); await page.waitForTimeout(1200);
 await page.locator(".cp-login").click();
-await page.locator(".modal").getByRole("button", { name: "probar sin cuenta" }).click(); await page.waitForSelector(".note.busy", { timeout: 5000 }); await waitIdle(); await grab("faucet");
+const _u = new URL(page.url()); _u.searchParams.set("invitado", "1"); await page.goto(_u.toString());
+await page.waitForSelector(".note.busy, .pm-avatar", { timeout: 15000 }); await waitIdle(); await grab("faucet");
 await page.locator(".type", { hasText: "Boceto mágico" }).click();
 await page.locator(".typed textarea").fill("Un conejito con una lunita, para probar la prórroga.");
 if (!(await page.locator(".terms-ok a[href='/terminos']").count())) throw new Error("no terms link on the letter");

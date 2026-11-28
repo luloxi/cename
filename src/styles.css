@@ -459,8 +459,7 @@ details > summary, .acc > summary { cursor: pointer; }
 /* ---------- share panel, past commissions, artist terms ---------- */
 .hero-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 .share { position:relative; }
-.share-panel { position:absolute; left:0; top:calc(100% + 8px); z-index:24; width:min(260px, calc(100vw - 32px)); padding:12px; background:var(--paper); color:var(--ink); border:2px solid var(--line); box-shadow:4px 4px 0 var(--shadow); display:grid; gap:8px; }
-@media (min-width:700px) { .share-panel { left:auto; right:0; } }
+.share-panel { position:absolute; left:0; right:auto; top:calc(100% + 8px); z-index:24; width:min(280px, calc(100vw - 24px)); max-width:calc(100vw - 24px); box-sizing:border-box; padding:12px; background:var(--paper); color:var(--ink); border:2px solid var(--line); box-shadow:4px 4px 0 var(--shadow); display:grid; gap:8px; }
 .share-kicker { margin:0 !important; font:16px/1.2 var(--head); }
 .share-panel .btn { width:100%; }
 .share-qr { width:180px; height:180px; margin:4px auto 0; display:block; background:#F7F0DC; border:1px solid var(--line); }
@@ -492,9 +491,15 @@ html.dark .stars .on, html.dark .star-pick button.on { color:#F0A35B; }
 .terms-fields { display:grid; gap:10px; margin:16px 0; }
 .term-modes { display:grid; gap:6px; }
 .term-modes label { display:flex; gap:8px; align-items:center; margin:0; font-size:15px; }
-.term-builder { display:grid; gap:10px; }
+.term-modes { display:flex; flex-wrap:wrap; gap:8px; }
+.term-modes label { border:1px solid var(--hair); border-radius:999px; padding:10px 14px; font:600 14px/1.2 var(--type) !important; letter-spacing:0 !important; text-transform:none !important; color:var(--ink); white-space:nowrap; }
+.term-modes label.on { background:var(--ink); color:var(--paper) !important; border-color:var(--ink); }
+.term-builder { display:grid; gap:0; grid-template-columns:1fr; border:1px solid var(--hair); border-radius:var(--r, 12px); background:var(--paper); overflow:hidden; }
 @media (min-width:700px) { .term-builder { grid-template-columns:1fr 1fr; } }
 .term-builder label, .terms-custom { display:grid; gap:4px; margin:0; }
+.term-builder label { padding:14px 16px; border-bottom:1px solid var(--hair); align-content:start; font:600 11px/1.3 var(--type); letter-spacing:.08em; text-transform:uppercase; color:var(--soft); }
+@media (min-width:700px) { .term-builder label:nth-child(odd) { border-right:1px solid var(--hair); } .term-builder label:nth-last-child(-n+2) { border-bottom:0; } }
+.term-builder select { width:100%; margin-top:6px; text-transform:none; letter-spacing:0; font:600 15px/1.2 var(--type); color:var(--ink); font-weight:500; }
 .terms-preview, .artist-terms { border:2px solid var(--line); background:var(--paper); padding:8px 12px; }
 .terms-preview summary, .artist-terms summary { cursor:pointer; font-weight:600; }
 .terms-preview-body { display:grid; gap:8px; margin-top:8px; max-width:64ch; }
@@ -672,7 +677,7 @@ html.dark blockquote { background:transparent; }
 .acard-top b { font:700 22px/1.1 var(--head); letter-spacing:-.03em; }
 .disclaimer { border:0; border-radius:12px; }
 .donate { border-radius:var(--r); border:0; box-shadow:none !important; }
-.foot { border-top:1px solid var(--hair); margin-top:64px; text-align:left; font-size:13px; padding-top:18px; }
+.foot { border-top:1px solid var(--hair); margin-top:28px; text-align:left; font-size:13px; padding-top:18px; }
 
 /* forms */
 input, textarea, select { font:16px var(--type); border:1px solid var(--hair); border-radius:8px; background:var(--card); padding:12px 14px; color:var(--ink); }
@@ -736,3 +741,13 @@ html.dark .commission-go, html.dark .commission-go:hover {
 }
 html.dark .donate .h, html.dark .donate p, html.dark .donate .label { color:#101010; }
 html.dark .donate .label { border-color:rgba(16,16,16,.35); }
+
+/* credits: discreet footer line */
+.credits { font-size:13px; color:var(--soft); margin:12px 0 4px; }
+.credits a { color:var(--ink); text-decoration:none; }
+.credits a:hover { text-decoration:underline; }
+.credits-nets { display:flex; flex-wrap:wrap; gap:2px 22px; font-size:12px; color:var(--soft); margin:0 0 12px; }
+.credits-nets a { color:var(--soft); text-decoration:none; }
+.credits-nets a:hover { color:var(--ink); text-decoration:underline; }
+
+html.dark .term-modes label.on { background:#F3F3F0; color:#0B0B0B; border-color:#F3F3F0; }

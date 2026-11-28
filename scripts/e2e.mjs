@@ -36,9 +36,12 @@ if (await page.locator("section.about").count()) throw new Error("duplicated abo
 if (!REFUND) { await deck("1-perfil"); await page.evaluate(() => document.querySelector(".gallery").scrollIntoView()); await page.waitForTimeout(600); await page.screenshot({ path: `${OUT}/deck-${W}-2-obras.png` }); await page.evaluate(() => scrollTo(0, 0)); }
 await page.locator(".work").first().click(); await page.waitForSelector(".lightbox"); await shot("02-obra");
 await page.getByRole("button", { name: "cerrar" }).click();
-await page.locator(".cp-login").click();
-await page.locator(".modal").getByRole("button", { name: "probar sin cuenta" }).click();
-await page.waitForSelector(".note.busy", { timeout: 5000 }); await waitIdle(); await grab();
+{
+  const u = new URL(page.url());
+  u.searchParams.set("invitado", "1");
+  await page.goto(u.toString());
+}
+await page.waitForSelector(".note.busy, .pm-avatar", { timeout: 15000 }); await waitIdle(); await grab();
 if (!REFUND) {
   await page.getByRole("button", { name: /^Donar (US\$ )?\d/ }).click(); await waitIdle(); await grab();
   await page.locator(".donate").scrollIntoViewIfNeeded(); await shot("02b-donacion"); await deck("6-donacion", ".donate");

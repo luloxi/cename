@@ -43,10 +43,9 @@ const role = async (r) => { // hidden path: ?cuenta=artista|coleccionista (no vi
 };
 
 // 1) create the profile
-await page.goto(BASE + "/crear"); await page.waitForTimeout(1200);
+await page.goto(BASE + "/crear?invitado=1"); await page.waitForTimeout(1200);
 await deck("crear-0");
-await btn(/Usar una cuenta de prueba|Use a test account/).click();
-await page.waitForSelector(".note.busy", { timeout: 5000 }); await waitIdle(); await grab();
+await page.waitForSelector(".note.busy, .pm-avatar, .btn", { timeout: 20000 }); await waitIdle(); await grab();
 await btn(/Firmar para entrar|Sign to enter/).click(); await waitIdle();
 await page.waitForSelector("text=/paso 1 de 3|step 1 of 3/", { timeout: 20000 });
 const slug = `prueba${Date.now().toString(36).slice(-5)}`;
