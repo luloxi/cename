@@ -131,11 +131,13 @@ function usePrefs() {
   const [theme, setThemeS] = useState<"light" | "dark">(() => (localStorage.getItem("cename.theme") as any) || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
   setLangGlobal(lang);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
-  // the switch wins over prefers-color-scheme everywhere: class, color-scheme (stops browser auto-darkening) and the PWA bar color
+  // the switch wins over the OS: class, color-scheme (only light|dark, so mobile browsers don't auto-darken), meta color-scheme, and the PWA bar
   useEffect(() => {
     const h = document.documentElement;
-    h.classList.toggle("dark", theme === "dark"); h.style.colorScheme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#1c1b1a" : "#FAF4E6");
+    h.classList.toggle("dark", theme === "dark");
+    h.style.colorScheme = theme === "dark" ? "only dark" : "only light";
+    document.querySelector('meta[name="color-scheme"]')?.setAttribute("content", theme);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#0B0B0B" : "#F5F5F3");
   }, [theme]);
   useEffect(() => {
     if (localStorage.getItem("cename.theme")) return;

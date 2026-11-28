@@ -1,17 +1,17 @@
 <!doctype html>
 <html lang="es">
 <head>
-  <script>try{var t=localStorage.getItem("cename.theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");if(t==="dark")document.documentElement.classList.add("dark");document.documentElement.style.colorScheme=t;var l=localStorage.getItem("cename.lang");if(l)document.documentElement.lang=l}catch(e){}</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light" />
+  <meta name="theme-color" content="#F5F5F3" />
+  <script>try{var t=localStorage.getItem("cename.theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");var h=document.documentElement;h.classList.toggle("dark",t==="dark");h.style.colorScheme=t==="dark"?"only dark":"only light";var cs=document.querySelector('meta[name="color-scheme"]');if(cs)cs.setAttribute("content",t);var tc=document.querySelector('meta[name="theme-color"]');if(tc)tc.setAttribute("content",t==="dark"?"#0B0B0B":"#F5F5F3");var l=localStorage.getItem("cename.lang");if(l)h.lang=l}catch(e){}</script>
   <title>CENAME · el link de los artistas, con encargos que se pagan solos</title>
   <meta name="description" content="Encargá una obra a un artista: tu pago se libera por etapas, lo que no se liberó es reembolsable y la obra nace con su certificado de origen." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <meta name="color-scheme" content="light dark" />
-  <meta name="theme-color" content="#FAF4E6" />
   <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml" />
   <link rel="icon" href="/icons/favicon-32.png" type="image/png" sizes="32x32" />
   <link rel="alternate icon" href="/icons/favicon.ico" sizes="16x16 32x32 48x48" />

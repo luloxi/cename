@@ -1,7 +1,7 @@
 :root {
   --paper:#FAF4E6; --ink:#2B2B2B; --soft:#5A5550; --sol:#FFE66D; --rosa:#F7C6D9; --cielo:#9ED8F5; --line:#2B2B2B; --card:#fffdf6; --shadow:#2B2B2B; --veil:rgba(250,244,230,.88); --notebg:#fffbe9; --rule:rgba(43,43,43,.16); --rule2:rgba(43,43,43,.4); --seal-blend:multiply;
   --type:"Courier Prime","IBM Plex Mono",ui-monospace,monospace; --head:"Special Elite","Courier Prime",monospace; --mono:"IBM Plex Mono",ui-monospace,monospace;
-  color-scheme: light;
+  color-scheme: only light;
 }
 * { box-sizing:border-box; }
 html { background:var(--paper); }
@@ -218,7 +218,7 @@ fieldset.plain { border:1.5px dashed var(--line); padding:12px; display:grid; ga
 /* ---------- v4: dark theme, carbon paper — pastel blocks stay pastel with dark ink ---------- */
 html.dark {
   --paper:#1c1b1a; --ink:#EDE6D8; --soft:#B9B0A3; --line:#EDE6D8; --card:#262422; --shadow:#000; --veil:rgba(28,27,26,.86); --notebg:#2c2a27;
-  --rule:rgba(237,230,216,.18); --rule2:rgba(237,230,216,.35); --seal-blend:normal; color-scheme:dark;
+  --rule:rgba(237,230,216,.18); --rule2:rgba(237,230,216,.35); --seal-blend:normal; color-scheme:only dark;
 }
 html.dark body { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .9  0 0 0 0 .88  0 0 0 0 .82  0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 /* every pastel surface redefines the local ink so its text stays dark (AA on the light pastel) */
@@ -551,11 +551,14 @@ html.dark .stars .on, html.dark .star-pick button.on { color:#F0A35B; }
   --veil:rgba(245,245,243,.9); --notebg:#FFFFFF; --rule:rgba(16,16,16,.12); --rule2:rgba(16,16,16,.28); --seal-blend:multiply;
   --hair:rgba(16,16,16,.16); --r:12px;
   --type:"Inter Tight",system-ui,-apple-system,"Segoe UI",sans-serif; --head:"Inter Tight",system-ui,sans-serif; --mono:"Inter Tight",system-ui,sans-serif;
+  color-scheme: only light;
 }
 html.dark {
   --paper:#0B0B0B; --card:#161616; --ink:#F3F3F0; --soft:#A2A29E; --line:#F3F3F0; --shadow:transparent;
   --veil:rgba(11,11,11,.9); --notebg:#161616; --rule:rgba(243,243,240,.14); --rule2:rgba(243,243,240,.3); --hair:rgba(243,243,240,.18);
+  color-scheme: only dark;
 }
+html, body { background-color: var(--paper); color-scheme: inherit; }
 body, html.dark body { background-image:none; font:400 16px/1.5 var(--type); letter-spacing:-.005em; -webkit-font-smoothing:antialiased; }
 .paper { max-width:1360px; padding:0 20px 48px; }
 @media (min-width:860px) { .paper { padding:0 40px 64px; } }
