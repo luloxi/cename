@@ -4,7 +4,7 @@
 // - Optional Google sign-in (ID token) when GOOGLE_CLIENT_ID is set
 // - Image uploads to R2, served from /media/*
 import { Account, Address, Asset, xdr, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, StrKey, TransactionBuilder, hash, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
-import { CONTRACT_ID, RPC_URL } from "../src/config";
+import { CONTRACT_ID, FAUCET_LOAD_USDC, FAUCET_MAX_BALANCE_USDC, RPC_URL, USDC_ISSUER } from "../src/config";
 import { KATHO, KATHO_SLUG, RESERVED, SLUG_RE, validateProfile, type Artist } from "../src/artist";
 import { KATHO_EXAMPLES, type StoredReview } from "../src/reviews";
 
@@ -12,7 +12,7 @@ interface Env { ASSETS: Fetcher; FAUCET_SECRET: string; KV: KVNamespace; MEDIA: 
 /** kind: "wallet" = the user signs (Freighter / test keys); "google" | "password" = an embedded wallet signs on the server. */
 type Session = { address?: string; email?: string; username?: string; name?: string; kind?: "wallet" | "google" | "password" };
 
-const USDC = new Asset("USDC", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5");
+const USDC = new Asset("USDC", USDC_ISSUER);
 const json = (d: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(d), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
 const COOKIE = "cename_sess";
@@ -62,13 +62,13 @@ async function faucet(req: Request, env: Env) {
   try { dest = await server.loadAccount(address); } catch { return json({ error: "no_account" }, 400); }
   const line = dest.balances.find((b: any) => b.asset_code === "USDC" && b.asset_issuer === USDC.issuer) as any;
   if (!line) return json({ error: "no_trustline" }, 400);
-  if (Number(line.balance) >= 50) return json({ error: "enough" }, 400);
+  if (Number(line.balance) >= FAUCET_MAX_BALANCE_USDC) return json({ error: "enough" }, 400);
   const kp = Keypair.fromSecret(env.FAUCET_SECRET);
   for (let i = 0; i < 4; i++) {
     try {
       const src = await server.loadAccount(kp.publicKey());
       const tx = new TransactionBuilder(src, { fee: "1000", networkPassphrase: Networks.TESTNET })
-        .addOperation(Operation.payment({ destination: address, asset: USDC, amount: "20" })).setTimeout(60).build();
+        .addOperation(Operation.payment({ destination: address, asset: USDC, amount: String(FAUCET_LOAD_USDC) })).setTimeout(60).build();
       tx.sign(kp);
       const r = await server.submitTransaction(tx); return json({ hash: r.hash });
     } catch { await new Promise((r) => setTimeout(r, 800 + Math.random() * 1500)); }

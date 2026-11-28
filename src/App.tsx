@@ -236,7 +236,7 @@ export default function App() {
     return () => { cancel = true; };
   }, [demo, signer?.address, role]);
   const signOut = () => run("…", async () => { await API.logout(); setWallet(null); localStorage.removeItem("cename.wallet"); setMe({ session: null, profile: null }); });
-  // first sign-in with an embedded wallet: create the account on testnet, open the dollar line and load $20 of test money
+  // first sign-in with an embedded wallet: create the account on testnet, open the dollar line and load FAUCET_LOAD_USDC of test money
   const readyEmbedded = async (address: string) => {
     const sg = API.embeddedSigner(address);
     setWallet(sg); localStorage.removeItem("cename.wallet"); setEnterOpen(false);

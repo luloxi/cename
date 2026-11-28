@@ -13,3 +13,28 @@ export const accLink = (a: string) => `${EXPERT}/${a.startsWith("C") ? "contract
 
 /** Active escrow. "cename" is the on-chain contract (extensions included). "trustless" would be Trustless Work, which this build does not wire and which has no official extensions here. */
 export const ESCROW_PROVIDER: "cename" | "trustless" = "cename";
+
+/** Floor for one testnet faucet / guest load, in USDC. */
+export const FAUCET_MIN_LOAD_USDC = 200;
+/** A load should cover this many commissions at the highest published price. */
+export const FAUCET_LOAD_COMMISSIONS = 3;
+/** Round the computed load up to this many USDC, so the amount stays a clean figure. */
+export const FAUCET_LOAD_ROUND_USDC = 10;
+/**
+ * Highest published commission price, in USDC, read from KV (read-only) on 2026-11-28.
+ * Only live artist profile: kathonejo (boceto US$ 44, lienzo 40, digital 25, retrato 17).
+ * Trial profiles (prueba*) were ignored.
+ */
+export const FAUCET_HIGHEST_PUBLISHED_PRICE_USDC = 44;
+/** Don't refill once the account already holds this many loads (the original cap was 50 against a load of 20). */
+export const FAUCET_REFILL_CAP_MULTIPLE = 2.5;
+
+export function faucetLoadFromMaxPrice(maxPriceUsdc: number): number {
+  const raw = Math.max(FAUCET_MIN_LOAD_USDC, FAUCET_LOAD_COMMISSIONS * maxPriceUsdc);
+  return Math.ceil(raw / FAUCET_LOAD_ROUND_USDC) * FAUCET_LOAD_ROUND_USDC;
+}
+
+/** One testnet faucet / guest load, in USDC: max(min load, commissions × highest price), rounded up. */
+export const FAUCET_LOAD_USDC = faucetLoadFromMaxPrice(FAUCET_HIGHEST_PUBLISHED_PRICE_USDC);
+/** Refuse a refill at or above this testnet USDC balance. */
+export const FAUCET_MAX_BALANCE_USDC = FAUCET_LOAD_USDC * FAUCET_REFILL_CAP_MULTIPLE;
