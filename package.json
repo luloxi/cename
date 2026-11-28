@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc",
-    "test": "node scripts/test-price-limit.mjs",
+    "test": "node --experimental-strip-types --test worker/d1kv.test.ts",
     "test:contract": "cargo test",
     "build:contract": "stellar contract build",
     "deploy": "vite build && wrangler deploy"

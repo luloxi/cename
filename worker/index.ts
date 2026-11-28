@@ -7,8 +7,9 @@ import { Account, Address, Asset, xdr, BASE_FEE, Contract, Horizon, Keypair, Net
 import { CONTRACT_ID, FAUCET_LOAD_USDC, FAUCET_MAX_BALANCE_USDC, RPC_URL, USDC_ISSUER } from "../src/config";
 import { IMAGE_TYPES, KATHO, KATHO_SLUG, LIMITS, RESERVED, SLUG_RE, checkProfile, validateProfile, type Artist } from "../src/artist";
 import { KATHO_EXAMPLES, type StoredReview } from "../src/reviews";
+import { bindKV, type D1KV } from "./d1kv";
 
-interface Env { ASSETS: Fetcher; FAUCET_SECRET: string; KV: KVNamespace; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; }
+interface Env { ASSETS: Fetcher; FAUCET_SECRET: string; DB: D1Database; KV: D1KV; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; }
 /** kind: "wallet" = the user signs (Freighter / test keys); "google" | "password" = an embedded wallet signs on the server. */
 type Session = { address?: string; email?: string; username?: string; name?: string; kind?: "wallet" | "google" | "password" };
 
@@ -756,15 +757,16 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
+    const e = bindKV(env);
     const url = new URL(req.url);
-    if (url.pathname.startsWith("/api/")) return api(req, env, url);
+    if (url.pathname.startsWith("/api/")) return api(req, e, url);
     if (url.pathname.startsWith("/media/")) {
-      const obj = await env.MEDIA.get(url.pathname.slice(7));
+      const obj = await e.MEDIA.get(url.pathname.slice(7));
       if (!obj) return new Response("Not found", { status: 404 });
       return new Response(obj.body, { headers: { "content-type": obj.httpMetadata?.contentType || "application/octet-stream", "cache-control": "public, max-age=31536000, immutable" } });
     }
     // Profile pages (/@slug) are SPA routes: serve the app shell, with OG tags for link previews.
-    if (url.pathname.startsWith("/@") || url.pathname.startsWith("/%40")) return profileHtml(req, env, url);
-    return env.ASSETS.fetch(req);
+    if (url.pathname.startsWith("/@") || url.pathname.startsWith("/%40")) return profileHtml(req, e, url);
+    return e.ASSETS.fetch(req);
   },
 };
