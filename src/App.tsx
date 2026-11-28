@@ -280,8 +280,9 @@ function Profile(ctx: any) {
   useEffect(() => { document.title = `${a.name} · CENAME`; }, [a.name]);
   useEffect(() => {
     if (zoom === null) return;
+    document.documentElement.classList.add("lb-open");
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") setZoom(null); if (e.key === "ArrowRight") setZoom((z) => (z! + 1) % a.works.length); if (e.key === "ArrowLeft") setZoom((z) => (z! - 1 + a.works.length) % a.works.length); };
-    addEventListener("keydown", k); return () => removeEventListener("keydown", k);
+    addEventListener("keydown", k); return () => { removeEventListener("keydown", k); document.documentElement.classList.remove("lb-open"); };
   }, [zoom]);
   return (
     <>
@@ -360,7 +361,7 @@ function Profile(ctx: any) {
       {zoom !== null && (
         <div className="lightbox" onClick={() => setZoom(null)} role="dialog" aria-label={a.works[zoom].title}>
           <figure onClick={(e) => e.stopPropagation()}>
-            <img src={a.works[zoom].src} alt={a.works[zoom].title} />
+            <ZoomImg key={zoom} src={fullSrc(a.works[zoom].src)} alt={a.works[zoom].title} />
             <figcaption><b>{a.works[zoom].title}</b>{a.works[zoom].detail && <span>{a.works[zoom].detail}</span>}</figcaption>
             <div className="lb-nav">
               <button className="chip" onClick={() => setZoom((zoom - 1 + a.works.length) % a.works.length)}>{t.prev}</button>
@@ -371,6 +372,78 @@ function Profile(ctx: any) {
         </div>
       )}
     </>
+  );
+}
+
+// best resolution we have for Katho's works (originals live in /katho/full)
+const FULL = new Set(["conejitos-piedra-espada", "conejo-mago", "conejos-dorados", "conejos-rojos", "dos-monedas", "la-boca-de-noche", "manos-conejo", "manos-sol", "proof-of-work", "rosa", "trebol-conejos"]);
+function fullSrc(src: string) {
+  const m = /^\/katho\/([a-z0-9-]+)\.webp$/.exec(src);
+  return m && FULL.has(m[1]) ? `/katho/full/${m[1]}.webp` : src;
+}
+
+// zoomable image: pinch and double tap on phones; wheel and click on computers; drag to pan when zoomed
+function ZoomImg({ src, alt }: { src: string; alt: string }) {
+  const stage = useRef<HTMLDivElement>(null);
+  const img = useRef<HTMLImageElement>(null);
+  const v = useRef({ s: 1, x: 0, y: 0 });
+  const [, force] = useState(0);
+  const ptrs = useRef(new Map<number, { x: number; y: number }>());
+  const g = useRef({ moved: false, lastTap: 0, pinch: 0, sx: 0, sy: 0 });
+  const MAX = 6;
+  const clamp = (s: number, x: number, y: number) => {
+    const st = stage.current!.getBoundingClientRect(), im = img.current!;
+    const fit = Math.min(st.width / (im.naturalWidth || st.width), st.height / (im.naturalHeight || st.height));
+    const w = (im.naturalWidth || st.width) * fit * s, h = (im.naturalHeight || st.height) * fit * s;
+    const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+    return { s, x: Math.min(mx, Math.max(-mx, x)), y: Math.min(my, Math.max(-my, y)) };
+  };
+  const set = (n: { s: number; x: number; y: number }) => { v.current = clamp(n.s, n.x, n.y); force((k) => k + 1); };
+  // zoom to scale s2 keeping the point (cx, cy) (screen coords) still
+  const zoomAt = (s2: number, cx: number, cy: number) => {
+    const st = stage.current!.getBoundingClientRect();
+    const px = cx - (st.left + st.width / 2), py = cy - (st.top + st.height / 2);
+    const { s, x, y } = v.current; s2 = Math.min(MAX, Math.max(1, s2));
+    if (s2 === 1) return set({ s: 1, x: 0, y: 0 });
+    set({ s: s2, x: px - (px - x) * (s2 / s), y: py - (py - y) * (s2 / s) });
+  };
+  useEffect(() => {
+    const el = stage.current!;
+    const wheel = (e: WheelEvent) => { e.preventDefault(); zoomAt(v.current.s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, []);
+  const down = (e: React.PointerEvent) => {
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    g.current.moved = false; g.current.sx = e.clientX; g.current.sy = e.clientY;
+    if (ptrs.current.size === 2) { const [p, q] = [...ptrs.current.values()]; g.current.pinch = Math.hypot(p.x - q.x, p.y - q.y); }
+  };
+  const move = (e: React.PointerEvent) => {
+    const prev = ptrs.current.get(e.pointerId); if (!prev) return;
+    const cur = { x: e.clientX, y: e.clientY };
+    if (Math.hypot(cur.x - g.current.sx, cur.y - g.current.sy) > 6) g.current.moved = true;
+    ptrs.current.set(e.pointerId, cur);
+    if (ptrs.current.size === 2) {
+      const [p, q] = [...ptrs.current.values()]; const d = Math.hypot(p.x - q.x, p.y - q.y);
+      if (g.current.pinch) zoomAt(v.current.s * (d / g.current.pinch), (p.x + q.x) / 2, (p.y + q.y) / 2);
+      g.current.pinch = d; g.current.moved = true;
+    } else if (v.current.s > 1) set({ ...v.current, x: v.current.x + cur.x - prev.x, y: v.current.y + cur.y - prev.y });
+  };
+  const up = (e: React.PointerEvent) => {
+    ptrs.current.delete(e.pointerId);
+    if (ptrs.current.size < 2) g.current.pinch = 0;
+    if (g.current.moved || ptrs.current.size) return;
+    const toggle = () => v.current.s > 1 ? set({ s: 1, x: 0, y: 0 }) : zoomAt(2.5, e.clientX, e.clientY);
+    if (e.pointerType === "mouse") return toggle();
+    const now = Date.now();
+    if (now - g.current.lastTap < 320) { g.current.lastTap = 0; toggle(); } else g.current.lastTap = now;
+  };
+  const { s, x, y } = v.current;
+  return (
+    <div ref={stage} className={"zoom-stage" + (s > 1 ? " zoomed" : "")} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} data-scale={s.toFixed(2)}>
+      <img ref={img} src={src} alt={alt} draggable={false} style={{ transform: `translate(${x}px, ${y}px) scale(${s})` }} />
+    </div>
   );
 }
 

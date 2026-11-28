@@ -28,13 +28,13 @@ const deck = async (n, sel) => { await closeNote(); if (sel) await page.evaluate
 
 await page.goto(URL0); await page.waitForTimeout(1500); await shot("01-perfil");
 const heroTxt = await page.locator(".hero").innerText();
-if (/el link de las artistas|Todas sus redes/.test(heroTxt) || !/Sobre mí/.test(heroTxt) || !/Creer, crear, conectar/.test(heroTxt) || !/LEO Art, Gamma.Stacks 2026/.test(heroTxt)) throw new Error("hero about not as requested");
+if (/el link de los artistas|Todas sus redes/.test(heroTxt) || !/Sobre mí/.test(heroTxt) || !/Creer, crear, conectar/.test(heroTxt) || !/LEO Art, Gamma.Stacks 2026/.test(heroTxt)) throw new Error("hero about not as requested");
 if (await page.locator("section.about").count()) throw new Error("duplicated about section");
 if (!REFUND) { await deck("1-perfil"); await page.evaluate(() => document.querySelector(".gallery").scrollIntoView()); await page.waitForTimeout(600); await page.screenshot({ path: `${OUT}/deck-${W}-2-obras.png` }); await page.evaluate(() => scrollTo(0, 0)); }
 await page.locator(".work").first().click(); await page.waitForSelector(".lightbox"); await shot("02-obra");
 await page.getByRole("button", { name: "cerrar" }).click();
 await page.locator(".cp-login").click();
-await page.locator(".modal").getByRole("button", { name: "Usar cuentas de prueba" }).click();
+await page.locator(".modal").getByRole("button", { name: "probar sin cuenta" }).click();
 await page.waitForSelector(".note.busy", { timeout: 5000 }); await waitIdle(); await grab();
 if (!REFUND) {
   await page.getByRole("button", { name: /^Donar (US\$ )?\d/ }).click(); await waitIdle(); await grab();

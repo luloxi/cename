@@ -31,7 +31,7 @@ export const DNDA: Record<"es" | "en", Page> = {
     lede: "La Dirección Nacional del Derecho de Autor (DNDA) registra la autoría de obras en Argentina. Asociar ese registro al certificado de CENAME suma una prueba legal de que la obra es tuya y la deja lista para una futura tokenización.",
     secs: [
       { h: "1. Elegí el trámite", p: ["Si la obra ya fue exhibida o publicada (por ejemplo, la entregaste y está en tu portfolio), corresponde «Registrar obras artísticas ya exhibidas»: sirve para dibujos, pinturas, esculturas, fotografías, grabados, modelos y diseños, y podés registrar una colección en un solo trámite.", "Si todavía es inédita, existe el «Depósito en custodia de obra inédita no musical», que protege la autoría por tres años renovables."], src: [S.dndaExhib, S.dndaInedita] },
-      { h: "2. Prepará lo que te piden", p: ["Imágenes de la obra, una ficha técnica (título, autora, medidas, técnica, material), tus datos (nombre o seudónimo, CUIL/CUIT) y los comprobantes de pago del arancel y la tasa. Los montos cambian: revisalos en la página oficial antes de pagar."], src: [S.dndaExhib] },
+      { h: "2. Prepará lo que te piden", p: ["Imágenes de la obra, una ficha técnica (título, autor, medidas, técnica, material), tus datos (nombre o seudónimo, CUIL/CUIT) y los comprobantes de pago del arancel y la tasa. Los montos cambian: revisalos en la página oficial antes de pagar."], src: [S.dndaExhib] },
       { h: "3. Inicialo en TAD", p: ["Entrá a Trámites a Distancia (TAD), buscá «Inscripción de obra publicada – Artística», completá los datos y subí la documentación. Vas a recibir un número de expediente electrónico: anotalo."], src: [S.tad, S.dndaExhib] },
       { h: "4. Entregá la obra", p: ["Si elegiste depósito digital, te llega un aviso para cargar la obra en línea. Si no, imprimís los archivos del expediente y presentás o enviás la obra a la DNDA. Si hay algo para corregir, TAD te manda una tarea de subsanación; si no, te otorga el certificado."], src: [S.dndaExhib] },
       { h: "5. Asocialo en CENAME", p: ["Al entregar los finales, cargá el número de expediente o registro en el campo DNDA. Cuando el coleccionista aprueba y nace el certificado, lo unís en la red con «Unir al certificado»: queda guardado junto a la huella de la obra, a la vista de cualquiera."] },
@@ -63,7 +63,7 @@ export const TOKEN: Record<"es" | "en", Page> = {
         "El régimen funciona como sandbox (entorno de prueba regulado). La Resolución General 1150/2026 lo extendió hasta el 31 de diciembre de 2027 y amplió los valores que se pueden tokenizar.",
         "Los PSAV se inscriben en un registro público de la CNV (Resolución General 994/2024); la inscripción no es una licencia ni una garantía de la CNV."],
         src: [S.rg1069, S.rg1069news, S.rg1150, S.rg994, S.psavReg] },
-      { h: "Qué le aporta a la artista en lo legal", p: [
+      { h: "Qué le aporta al artista en lo legal", p: [
         "Un camino regulado: si una obra (o un conjunto de obras) se transmite a un fideicomiso financiero con oferta pública, los inversores compran certificados de participación con reglas claras, prospecto y supervisión de la CNV, en lugar de un token sin respaldo jurídico.",
         "La autoría registrada en la DNDA y un certificado de origen con la huella de la obra ayudan a documentar qué se está tokenizando y quién la creó."],
         src: [S.rg1069, S.dnda] },

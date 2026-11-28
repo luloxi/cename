@@ -1,7 +1,7 @@
 {
   "name": "CENAME",
   "short_name": "CENAME",
-  "description": "El link de las artistas, con encargos que se pagan por etapas.",
+  "description": "El link de los artistas, con encargos que se pagan por etapas.",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",

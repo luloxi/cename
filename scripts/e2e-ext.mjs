@@ -24,7 +24,7 @@ await art.screenshot({ path: "/tmp/boceto.png" }); await art.close();
 
 await page.goto(BASE + "/@kathonejo?demo=1"); await page.waitForTimeout(1200);
 await page.locator(".cp-login").click();
-await page.locator(".modal").getByRole("button", { name: "Usar cuentas de prueba" }).click(); await page.waitForSelector(".note.busy", { timeout: 5000 }); await waitIdle(); await grab("faucet");
+await page.locator(".modal").getByRole("button", { name: "probar sin cuenta" }).click(); await page.waitForSelector(".note.busy", { timeout: 5000 }); await waitIdle(); await grab("faucet");
 await page.locator(".type", { hasText: "Boceto mágico" }).click();
 await page.locator(".typed textarea").fill("Un conejito con una lunita, para probar la prórroga.");
 if (!(await page.locator(".terms-ok a[href='/terminos']").count())) throw new Error("no terms link on the letter");
@@ -49,7 +49,7 @@ await page.getByLabel("Días extra").fill("1");
 await page.getByLabel("Motivo").fill("La tinta necesita un día más de secado.");
 await click("Pedir la prórroga", "request_extension");
 await role("Coleccionista");
-await page.waitForSelector("text=La artista pidió extender el plazo");
+await page.waitForSelector("text=El artista pidió extender el plazo");
 await deck("prorroga-pedida", ".ext");
 await click("Aceptar la prórroga", "accept_extension");
 const plazo = await page.locator(".typed-list div", { hasText: "plazo" }).innerText();
