@@ -23,11 +23,18 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 async function signAndSubmit(s: Signer, xdr: string): Promise<Submitted> {
   return call<Submitted>("/submit", { xdr: await s.sign(xdr) });
 }
-async function userOp(s: Signer, id: number, op: UserOp, extra: Record<string, string> = {}): Promise<TxResult> {
+/** Back-to-back transactions from one wallet can be built on a stale sequence number; one rebuild covers that. */
+async function userOp(s: Signer, id: number, op: UserOp, extra: Record<string, string> = {}, retry = true): Promise<TxResult> {
   const { xdr } = await call<{ xdr: string | null }>(`/${id}/build`, { op, signer: s.address, ...extra });
   if (!xdr) throw new EscrowError("bad_state", op);
-  const r = await signAndSubmit(s, xdr);
-  return { hash: r.steps.at(-1)?.hash ?? r.hash, value: null };
+  try {
+    const r = await signAndSubmit(s, xdr);
+    return { hash: r.steps.at(-1)?.hash ?? r.hash, value: null };
+  } catch (e) {
+    if (!retry || !EscrowError.is(e) || e.code !== "provider_rejected") throw e;
+    await new Promise((r) => setTimeout(r, 4000));
+    return userOp(s, id, op, extra, false);
+  }
 }
 async function extension(s: Signer, id: number, op: "request" | "accept" | "reject", newDeadline = 0, reason = ""): Promise<TxResult> {
   const message = `CENAME extension\n${id}\n${op}\n${newDeadline || ""}`;
