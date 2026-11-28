@@ -109,7 +109,7 @@ export const ROLE_OF: Record<UserOp, "collector" | "artist"> = {
 };
 
 /** Milestones still holding money that a refund can claim back (not released, not already disputed). */
-export const refundableIndexes = (ms: readonly TwMilestone[]) => ms.flatMap((m, i) => (!m.flags.released && !m.flags.disputed ? [i] : []));
+export const refundableIndexes = (ms: readonly TwMilestone[]) => ms.flatMap((m, i) => (!m.flags.released && !m.flags.disputed && !m.flags.resolved ? [i] : []));
 
 /** Steps the CENAME operator signs, derived only from on-chain state, so running them twice is harmless. */
 export function operatorSteps(ms: readonly TwMilestone[], certMinted: boolean): OperatorStep[] {
