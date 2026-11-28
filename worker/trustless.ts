@@ -307,31 +307,29 @@ class TrustlessService {
     return { id: rec.id, hash, steps };
   }
 
-  /** Runs the operator steps until on-chain state asks for nothing more. */
+  /**
+   * Runs the operator steps until on-chain state asks for nothing more. A failed step is retried from fresh state:
+   * the operator account also pays the testnet faucet (sequence races), and a submit can land after the API gave up.
+   */
   private async settle(rec: TwRecord) {
     const done: { label: TxLabel; hash: string }[] = [];
-    for (let round = 0; round < 6; round++) {
+    let failures = 0;
+    for (let round = 0; round < 10; round++) {
       const ms = await this.tw.milestones(rec.contractId);
       const [step] = operatorSteps(ms, rec.certId > 0);
       if (!step) break;
-      const r = await this.runStepWithRetry(rec, ms, step);
-      rec.txs[r.label] = r.hash;
-      await saveRecord(this.env, rec);
-      done.push(r);
-    }
-    return done;
-  }
-
-  /** The operator account also pays the testnet faucet, so a built transaction can lose its sequence number; rebuild it. */
-  private async runStepWithRetry(rec: TwRecord, ms: TwMilestone[], step: OperatorStep) {
-    for (let attempt = 0; ; attempt++) {
       try {
-        return await this.runStep(rec, ms, step);
+        const r = await this.runStep(rec, ms, step);
+        rec.txs[r.label] = r.hash;
+        await saveRecord(this.env, rec);
+        done.push(r);
       } catch (e) {
-        if (!EscrowError.is(e) || e.code !== "provider_rejected" || attempt >= 2) throw e;
-        await new Promise((r) => setTimeout(r, 1500));
+        if (EscrowError.is(e) && /already (released|resolved)/i.test(e.detail ?? "")) break; // the indexer is behind the chain
+        if (!EscrowError.is(e) || e.code !== "provider_rejected" || ++failures > 2) throw e;
+        await new Promise((r) => setTimeout(r, 3000));
       }
     }
+    return done;
   }
 
   private async runStep(rec: TwRecord, ms: TwMilestone[], step: OperatorStep): Promise<{ label: TxLabel; hash: string }> {
