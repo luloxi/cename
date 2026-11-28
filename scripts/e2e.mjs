@@ -5,7 +5,7 @@ const BASE = process.env.BASE || "http://localhost:8788";
 const W = Number(process.env.W || 390);
 const REFUND = !!process.env.REFUND;
 const OUT = process.env.OUT || "/workspace/cename-shots/v4/katho";
-const URL0 = BASE + (REFUND ? "/?demo=1" : "/");
+const URL0 = BASE + (REFUND ? "/@kathonejo?demo=1" : "/@kathonejo");
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: W, height: W < 600 ? 844 : 900 } });
 const errs = []; page.on("pageerror", (e) => errs.push(String(e)));
@@ -30,9 +30,9 @@ if (!REFUND) { await deck("1-perfil"); await page.evaluate(() => document.queryS
 await page.locator(".work").first().click(); await page.waitForSelector(".lightbox"); await shot("02-obra");
 await page.getByRole("button", { name: "cerrar" }).click();
 await page.getByRole("button", { name: "entrar para encargar" }).click();
-await page.locator(".bar").getByRole("button", { name: "Usar cuentas de prueba" }).click();
+await page.locator(".modal").getByRole("button", { name: "Usar cuentas de prueba" }).click();
 await page.waitForSelector(".note.busy", { timeout: 5000 }); await waitIdle(); await grab();
-await page.waitForFunction(() => /\d USDC/.test(document.querySelector(".bar .chip.mono")?.textContent || ""), null, { timeout: 30000 });
+await page.waitForFunction(() => /US\$ \d/.test(document.querySelector(".bar .chip.mono")?.textContent || ""), null, { timeout: 30000 });
 if (!REFUND) {
   await page.getByRole("button", { name: /^Donar \d/ }).click(); await waitIdle(); await grab();
   await page.locator(".donate").scrollIntoViewIfNeeded(); await shot("02b-donacion"); await deck("6-donacion", ".donate");
@@ -76,13 +76,13 @@ if (REFUND) {
   await shot("07-certificado"); await deck("5-certificado", ".cert");
   // artist mode: change a price locally and see it on the profile
   await page.goto(URL0 + "#/artista"); await page.waitForSelector("fieldset");
-  await page.locator("fieldset").nth(1).getByLabel("Valor (USDC)").fill("6");
+  await page.locator("fieldset").nth(1).getByLabel("Valor (US$)").fill("6");
   await page.getByLabel("Entrega (días)").first().fill("7");
   await page.getByRole("button", { name: "Guardar en este navegador" }).click();
   await shot("08-modo-artista");
   await page.goto(URL0 + "#/"); await page.waitForTimeout(800);
   const shown = await page.locator(".type", { hasText: "Conejito digital" }).innerText();
-  if (!/6 USDC/.test(shown)) throw new Error("artist mode value not applied: " + shown);
+  if (!/US\$ 6/.test(shown)) throw new Error("artist mode value not applied: " + shown);
   if (!/7 días/.test(await page.locator(".type").first().innerText())) throw new Error("days not applied");
   await page.goto(URL0 + "#/artista"); await page.getByRole("button", { name: "Descartarlos" }).click();
   await page.goto(URL0 + "#/"); await page.waitForTimeout(500); await shot("09-perfil-con-encargos");

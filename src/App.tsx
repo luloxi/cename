@@ -20,7 +20,7 @@ const parseSub = (): Sub => {
 const pathSlug = () => { const m = decodeURIComponent(location.pathname).match(/^\/@([a-z0-9_]+)\/?$/); return m ? m[1] : null; };
 const isCreate = () => /^\/(crear|create)\/?$/.test(location.pathname);
 const isTerms = () => /^\/(terminos|terms)\/?$/.test(location.pathname);
-const infoPage = (): "dnda" | "token" | "mine" | null => { const p = location.pathname.replace(/\/$/, ""); return p === "/manual-dnda" ? "dnda" : p === "/tokenizacion" ? "token" : p === "/mis-encargos" ? "mine" : null; };
+const infoPage = (): "dnda" | "token" | "mine" | "settings" | null => { const p = location.pathname.replace(/\/$/, ""); return p === "/manual-dnda" ? "dnda" : p === "/tokenizacion" ? "token" : p === "/mis-encargos" ? "mine" : p === "/configuracion" || p === "/settings" ? "settings" : null; };
 const go = (h: string) => { location.hash = h; window.scrollTo(0, 0); };
 // Hidden demo mode for the video: ?demo=1 makes every deadline 2 minutes so the refund can be shown live.
 const DEMO = new URLSearchParams(location.search).get("demo") === "1";
@@ -68,12 +68,16 @@ function useProfile(slug: string | null, tick: number) {
 export default function App() {
   const prefs = usePrefs();
   const t: T = DICTS[prefs.lang];
+  LOCALE = prefs.lang === "en" ? "en-US" : "es-AR";
   const [sub, setSub] = useState<Sub>(parseSub());
   useEffect(() => { const f = () => setSub(parseSub()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
   const create = isCreate();
   const terms = isTerms();
   const info = infoPage();
-  const slug = create || terms || info ? null : pathSlug() || KATHO_SLUG;
+  // "/" is the landing. Old links like "/#/encargo/12" keep working: they belonged to Katho's profile.
+  const landing = !create && !terms && !info && !pathSlug() && location.pathname.replace(/\/$/, "") === "";
+  if (landing && /^#\/./.test(location.hash)) { location.replace(`/@${KATHO_SLUG}${location.search}${location.hash}`); }
+  const slug = create || terms || info || landing ? null : pathSlug() || KATHO_SLUG;
 
   const [demo, setDemo] = useState<Demo | null>(() => JSON.parse(localStorage.getItem("cename.demo") || "null"));
   const [role, setRole] = useState<"collector" | "artist">(() => (localStorage.getItem("cename.role") as any) || "collector");
@@ -86,6 +90,12 @@ export default function App() {
   const refresh = () => setTick((x) => x + 1);
   const P = useProfile(slug, tick);
   useEffect(() => { API.me().then(setMe).catch(() => {}); }, [tick]);
+  // Google / password accounts: the embedded wallet (signed by the Worker) becomes the signer.
+  useEffect(() => {
+    const s = meState.session;
+    if (s && (s.kind === "google" || s.kind === "password") && s.address) { if (wallet?.address !== s.address) setWallet(API.embeddedSigner(s.address)); }
+    else if (wallet?.kind === "embedded") setWallet(null);
+  }, [meState.session?.address, meState.session?.kind]);
   useEffect(() => { if (localStorage.getItem("cename.wallet") === "freighter") S.freighterSigner().then(setWallet).catch(() => {}); }, []);
 
   const signer: S.Signer | null = useMemo(() => wallet ?? (demo ? S.localSigner(role === "collector" ? demo.collector : demo.artist) : null), [wallet, demo, role]);
@@ -121,9 +131,25 @@ export default function App() {
     await S.ensureTrustline(signer);
     setToast({ msg: t.sentUsdc, hash: await S.requestUsdc(signer.address) });
   });
-  const signIn = () => run(t.signingIn, async () => { if (signer) await API.loginWallet(signer); });
-  const signOut = () => run("…", async () => { await API.logout(); setWallet(null); localStorage.removeItem("cename.wallet"); });
-  const ctx = { t, lang: prefs.lang, signer, wallet, demo: demoAddrs, role, pickRole, setupDemo, connect, prepare, busy, tick, run, setToast, mine, nameOf, resolve, P, artistName, me: meState, signIn, enterOpen, setEnterOpen };
+  const signIn = () => run(t.signingIn, async () => { if (signer) await API.loginWallet(signer); setEnterOpen(false); });
+  const signOut = () => run("…", async () => { await API.logout(); setWallet(null); localStorage.removeItem("cename.wallet"); setMe({ session: null, profile: null }); });
+  // first sign-in with an embedded wallet: create the account on testnet, open the dollar line and load $20 of test money
+  const readyEmbedded = async (address: string) => {
+    const sg = API.embeddedSigner(address);
+    setWallet(sg); localStorage.removeItem("cename.wallet"); setEnterOpen(false);
+    const bal = await S.usdcBalance(address);
+    if (bal === null || bal === -1) {
+      setBusy(t.settingUpAccount);
+      await S.fundWithFriendbot(address).catch(() => {});
+      await S.ensureTrustline(sg);
+      await S.requestUsdc(address).catch(() => {});
+      setToast({ msg: t.accountReady });
+    }
+  };
+  const loginPassword = (u: string, pw: string, mode: "signin" | "signup") => run(mode === "signup" ? t.creatingAccount : t.signingIn, async () => { const r = await API.loginPassword(u, pw, mode); await readyEmbedded(r.address); });
+  const loginGoogle = (credential: string) => run(t.signingIn, async () => { const r: any = await API.loginGoogle(credential); await readyEmbedded(r.address); });
+  const loginFreighter = () => run(t.openingFreighter, async () => { const w = await S.freighterSigner(); setWallet(w); localStorage.setItem("cename.wallet", "freighter"); await API.loginWallet(w); setEnterOpen(false); });
+  const ctx = { t, lang: prefs.lang, signer, wallet, demo: demoAddrs, role, pickRole, setupDemo, connect, prepare, busy, tick, run, setToast, mine, nameOf, resolve, P, artistName, me: meState, signIn, enterOpen, setEnterOpen, signOut };
 
   return (
     <div className="paper">
@@ -132,6 +158,7 @@ export default function App() {
         <Controls {...ctx} prefs={prefs} signOut={signOut} />
       </header>
       <WalletBar {...ctx} disconnect={() => { setWallet(null); localStorage.removeItem("cename.wallet"); }} />
+      {enterOpen && !meState.session && <LoginModal {...ctx} toast={toast} clearToast={() => setToast(null)} loginPassword={loginPassword} loginGoogle={loginGoogle} loginFreighter={loginFreighter} onClose={() => setEnterOpen(false)} />}
       {toast && (
         <div className={`note ${toast.err ? "err" : ""}`} role="status">
           <span>{toast.msg}</span>
@@ -141,7 +168,7 @@ export default function App() {
       )}
       {busy && <div className="note busy" role="status"><span className="dots" />{busy}</div>}
       <main>
-        {terms ? <Terms t={t} /> : info === "dnda" ? <DndaManual t={t} /> : info === "token" ? <Tokenization t={t} /> : info === "mine" ? <Mine {...ctx} /> : create ? <Create {...ctx} /> : !P.artist ? (
+        {landing ? <Landing {...ctx} /> : terms ? <Terms t={t} /> : info === "settings" ? <Settings {...ctx} /> : info === "dnda" ? <DndaManual t={t} /> : info === "token" ? <Tokenization t={t} /> : info === "mine" ? <Mine {...ctx} /> : create ? <Create {...ctx} /> : !P.artist ? (
           <section className="sheet"><p className="mono">{P.loading ? t.loading : t.notFoundProfile}</p>{!P.loading && <a href="/">{t.back}</a>}</section>
         ) : (<>
           {sub.page === "perfil" && <Profile {...ctx} />}
@@ -153,7 +180,7 @@ export default function App() {
       </main>
       <footer className="foot">
         <p>{t.footer}</p>
-        <p><a href={accLink(CONTRACT_ID)} target="_blank" rel="noreferrer">{t.contract} {short(CONTRACT_ID)} ↗</a> · <a href="https://github.com/luloxi/cename" target="_blank" rel="noreferrer">{t.code} ↗</a> · <a href="#/artista">{t.artistMode}</a> · <a href="/crear">{t.createProfile}</a> · <a href="/terminos">{t.termsLink}</a> · <a href="/mis-encargos">{t.myCommissions}</a> · <a href="/tokenizacion">{t.tokenLink}</a></p>
+        <p><a href="/configuracion">{t.settings}</a> · <a href="https://github.com/luloxi/cename" target="_blank" rel="noreferrer">{t.code} ↗</a> · <a href="#/artista">{t.artistMode}</a> · <a href="/crear">{t.createProfile}</a> · <a href="/terminos">{t.termsLink}</a> · <a href="/mis-encargos">{t.myCommissions}</a> · <a href="/tokenizacion">{t.tokenLink}</a></p>
       </footer>
     </div>
   );
@@ -199,18 +226,19 @@ function Controls({ t, prefs, me, signer, signIn, signOut, busy, setEnterOpen }:
           </button>
           {open && (
             <div className="pm-menu" role="menu">
-              <p className="pm-who mono small">{sess.email || short(sess.address)}</p>
+              <p className="pm-who mono small">{sess.email || sess.username || short(sess.address)}</p>
               {me.profile ? (<>
                 <a role="menuitem" className="pm-item" href={`/@${me.profile.slug}`}>{t.myProfile}</a>
                 <a role="menuitem" className="pm-item" href={`/@${me.profile.slug}#/artista`}>{t.editProfile}</a>
               </>) : <a role="menuitem" className="pm-item" href="/crear">{t.createProfile}</a>}
               <a role="menuitem" className="pm-item" href="/mis-encargos">{t.myCommissions}</a>
+              <a role="menuitem" className="pm-item" href="/configuracion">{t.settings}</a>
               <button role="menuitem" className="pm-item" onClick={() => { setOpen(false); signOut(); }}>{t.logout}</button>
             </div>
           )}
         </div>
       ) : (
-        <button className="cp-login" disabled={!!busy} onClick={() => (signer ? signIn() : setEnterOpen(true))}>{t.login}</button>
+        <button className="cp-login" disabled={!!busy} onClick={() => setEnterOpen(true)}>{t.login}</button>
       )}
     </aside>
   );
@@ -221,12 +249,7 @@ function WalletBar({ t, signer, wallet, demo, role, pickRole, setupDemo, connect
   useEffect(() => { setBal(undefined); if (signer) S.usdcBalance(signer.address).then(setBal); }, [signer?.address, tick]);
   if (!signer) return (
     <div className="bar">
-      {!enterOpen ? <button className="chip" onClick={() => setEnterOpen(true)}>{t.enterToCommission}</button> : (
-        <div className="enter">
-          <button className="btn ink" disabled={!!busy} onClick={() => setupDemo(false)}>{t.useTestAccounts}</button>
-          <button className="btn" disabled={!!busy} onClick={connect}>{t.connectFreighter}</button>
-        </div>
-      )}
+      <button className="chip" onClick={() => setEnterOpen(true)}>{t.enterToCommission}</button>
     </div>
   );
   const low = bal === null || bal === -1 || (bal !== undefined && bal < 2);
@@ -238,16 +261,18 @@ function WalletBar({ t, signer, wallet, demo, role, pickRole, setupDemo, connect
           <button role="tab" aria-selected={role === "artist"} className={role === "artist" ? "on" : ""} onClick={() => pickRole("artist")}>{P?.isKatho ? artistName : t.artist}</button>
         </div>
       )}
-      <a className="chip mono" href={accLink(signer.address)} target="_blank" rel="noreferrer">{short(signer.address)} · {bal === undefined ? "…" : bal === null || bal === -1 ? t.noUsdc : `${fmt(bal)} USDC`}</a>
+      <a className="chip mono" href="/configuracion" title={t.settings}>{t.balanceLabel} {bal === undefined ? "…" : bal === null || bal === -1 ? t.noUsdc : money(bal)}</a>
       {low && <button className="chip" disabled={!!busy} onClick={prepare}>{t.askUsdc}</button>}
-      {wallet ? <button className="chip ghost" onClick={disconnect}>{t.exit}</button> : <button className="chip ghost" disabled={!!busy} onClick={connect}>{t.useFreighter}</button>}
+      {wallet?.kind === "freighter" && <button className="chip ghost" onClick={disconnect}>{t.exit}</button>}
+      <a className="chip ghost" href="/configuracion" aria-label={t.settings} title={t.settings}>⚙</a>
     </div>
   );
 }
 
 let LOCALE = "es-AR";
 const fmt = (n: number) => n.toLocaleString(LOCALE, { maximumFractionDigits: 2 });
-const usd = (u: bigint | number) => `${fmt(S.fromUnits(u))} USDC`;
+const money = (n: number) => (LOCALE === "en-US" ? `$${fmt(n)}` : `US$ ${fmt(n)}`);
+const usd = (u: bigint | number) => money(S.fromUnits(u));
 const fecha = (d: Date) => d.toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: "numeric" });
 const hora = (d: Date) => d.toLocaleString(LOCALE, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
@@ -319,10 +344,9 @@ function Profile(ctx: any) {
               <h3>{ty.name}</h3>
               <p>{ty.blurb}</p>
               <dl className="terms">
-                <div><dt>{t.value}</dt><dd>{fmt(ty.priceUsdc)} USDC</dd></div>
+                <div><dt>{t.value}</dt><dd>{money(ty.priceUsdc)}</dd></div>
                 <div><dt>{t.payment}</dt><dd>{t.in4}</dd></div>
                 <div><dt>{t.delivery}</dt><dd>{t.days(ty.deliveryDays)}</dd></div>
-                <div><dt>{t.royalties}</dt><dd>{ty.royaltyPct}%</dd></div>
               </dl>
               <span className="go">{t.commissionCta}</span>
             </a>
@@ -434,6 +458,7 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, co
         deadlineSecs: DEMO ? 120 : Math.round(ty.deliveryDays * 86400), royaltyBps: Math.round(ty.royaltyPct * 100),
       });
       addLog(r.value, t.logCreated, r.hash);
+      API.notifyCommission(Number(r.value)); // email / push to the artist (fire and forget)
       setToast({ msg: t.letterSent(artistName), hash: r.hash });
       go(`#/encargo/${r.value}`);
     });
@@ -454,10 +479,10 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, co
         <div className="ticket">
           <p className="label">{t.whatYouSign}</p>
           <dl>
-            <div><dt>{t.workValue}</dt><dd>{fmt(ty.priceUsdc)} USDC</dd></div>
-            {(["budget", "sketches", "jpg", "finals"] as const).map((k) => <div key={k}><dt>{t.msWhen[k]}</dt><dd>25% · {fmt(q)} USDC</dd></div>)}
+            <div><dt>{t.workValue}</dt><dd>{money(ty.priceUsdc)}</dd></div>
+            {(["budget", "sketches", "jpg", "finals"] as const).map((k) => <div key={k}><dt>{t.msWhen[k]}</dt><dd>25% · {money(q)}</dd></div>)}
             <div><dt>{t.deliveryIn}</dt><dd>{t.days(ty.deliveryDays)}</dd></div>
-            <div><dt>{t.royaltiesFor(artistName)}</dt><dd>{t.inResales(ty.royaltyPct)}</dd></div>
+            <div><dt><Tip t={t} id="roy-tip" label={t.royaltiesFor(artistName)} text={t.royaltyTip} link={["/terminos#regalias", t.royaltyMore]} /></dt><dd>{t.inResales(ty.royaltyPct)}</dd></div>
           </dl>
           <p className="small">{t.refundNote}</p>
         </div>
@@ -566,8 +591,8 @@ function Ticket({ id, t, signer, run, setToast, tick, busy, demo, pickRole, name
           })}
         </ol>
         <dl className="typed-list">
-          <div><dt>{t.from}</dt><dd><a href={accLink(c.collector)} target="_blank" rel="noreferrer">{nameOf(c.collector)}</a></dd></div>
-          <div><dt>{t.to}</dt><dd><a href={accLink(c.artist)} target="_blank" rel="noreferrer">{aName}</a></dd></div>
+          <div><dt>{t.from}</dt><dd>{nameOf(c.collector)}</dd></div>
+          <div><dt>{t.to}</dt><dd>{aName}</dd></div>
           <div><dt>{t.value}</dt><dd>{usd(c.total)}</dd></div>
           <div><dt>{t.inEscrow}</dt><dd><b>{usd(inEscrow)}</b></dd></div>
           <div><dt>{t.paidTo(aName)}</dt><dd>{usd(c.released)}</dd></div>
@@ -645,8 +670,8 @@ function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: 
         <p className="cert-text">{t.certText(nameOf(c.artist), nameOf(c.collector), fecha(d), usd(c.amount), c.royalty_bps / 100)}</p>
         <WorkPreview url={c.work_url} alt={t.deliveredWork} />
         <dl className="typed-list">
-          <div><dt>{t.artistLc}</dt><dd><a href={accLink(c.artist)} target="_blank" rel="noreferrer">{short(c.artist)}</a></dd></div>
-          <div><dt>{t.belongsTo}</dt><dd><a href={accLink(c.owner)} target="_blank" rel="noreferrer">{short(c.owner)}</a></dd></div>
+          <div><dt>{t.artistLc}</dt><dd>{nameOf(c.artist)}</dd></div>
+          <div><dt>{t.belongsTo}</dt><dd>{nameOf(c.owner)}</dd></div>
           <div className="full"><dt>{t.fingerprint}</dt><dd className="mono small wrap">{c.work_hash}</dd></div>
           <div className="full"><dt>{t.registry}</dt><dd>{c.registry || t.noRegistry}</dd></div>
         </dl>
@@ -796,7 +821,7 @@ function Editor({ t, P, signer, run, setToast, busy, me, signIn }: any) {
   const pub: API.ProfileView = P.published;
   const { d, set, setD } = useDraft(P.artist);
   useEffect(() => setD(P.artist), [P.artist.slug, pub.canEdit, JSON.stringify(P.artist.types)]);
-  const save = () => run(t.saving, async () => { await API.saveProfile(clean(d)); P.saveLocal(null); setToast({ msg: t.saved }); });
+  const save = () => run(t.saving, async () => { await API.saveProfile(clean(d), signer); P.saveLocal(null); setToast({ msg: t.saved }); });
   const canSign = signer && signer.address === pub.address && !pub.canEdit;
   return (
     <>
@@ -825,7 +850,7 @@ function Editor({ t, P, signer, run, setToast, busy, me, signIn }: any) {
   );
 }
 
-function Create({ t, signer, wallet, demo, setupDemo, connect, run, setToast, busy, me, signIn, pickRole, role }: any) {
+function Create({ t, signer, wallet, demo, setupDemo, connect, run, setToast, busy, me, signIn, pickRole, role, setEnterOpen }: any) {
   const blank: Artist = { slug: "", name: "", tagline: "", place: "", bio: "", address: "", avatar: "", portfolio: null, links: [blankLink(), blankLink()], awards: [], works: [], types: t.defaultTypes.map((x: CommissionType) => ({ ...x })), donation: { enabled: true, suggestedUsdc: 2 } };
   const { d, set } = useDraft(blank);
   const [stepN, setStep] = useState(0);
@@ -840,7 +865,7 @@ function Create({ t, signer, wallet, demo, setupDemo, connect, run, setToast, bu
   const signedIn = !!me.session?.address && me.session.address === signer?.address;
   useEffect(() => { if (stepN === 0 && signedIn && !me.profile) setStep(1); }, [signedIn, me.profile]);
   const publish = () => run(t.publishing, async () => {
-    const r = await API.createProfile(clean({ ...d, address: signer.address }));
+    const r = await API.createProfile(clean({ ...d, address: signer.address }), signer);
     setToast({ msg: t.published });
     location.href = `/@${r.slug}`;
   });
@@ -859,8 +884,8 @@ function Create({ t, signer, wallet, demo, setupDemo, connect, run, setToast, bu
           <p>{t.step0Text}</p>
           {!signer ? (
             <div className="enter">
-              <button className="btn ink" disabled={!!busy} onClick={() => setupDemo(true)}>{t.useTestArtist}</button>
-              <button className="btn" disabled={!!busy} onClick={connect}>{t.connectFreighter}</button>
+              <button className="btn ink" disabled={!!busy} onClick={() => setEnterOpen(true)}>{t.login}</button>
+              <button className="btn" disabled={!!busy} onClick={() => setupDemo(true)}>{t.useTestArtist}</button>
             </div>
           ) : me.profile && signedIn ? (
             <p>{t.alreadyProfile} <a href={`/@${me.profile.slug}`}>{t.viewProfile}</a></p>
@@ -872,7 +897,7 @@ function Create({ t, signer, wallet, demo, setupDemo, connect, run, setToast, bu
         </>)}
         {stepN === 1 && (<div className="form">
           <p className="label">{t.step(1)} · {t.hello}</p>
-          <p className="small mono">{t.signedAs(short(signer?.address || ""))}</p>
+          <p className="small mono">{t.signedAs(me.session?.email || me.session?.username || short(signer?.address || ""))}</p>
           <IdentityFields t={t} d={d} set={set} run={run} create slugState={{ touched, touch: () => setTouched(true), free }} />
           <button className="btn ink wide" disabled={!can1} onClick={() => (can1 ? setStep(2) : setToast({ msg: t.needName, err: true }))}>{t.continue}</button>
         </div>)}
@@ -893,7 +918,7 @@ function Create({ t, signer, wallet, demo, setupDemo, connect, run, setToast, bu
 }
 
 // Google sign-in (Google Identity Services ID token). Only shown when the Worker has GOOGLE_CLIENT_ID.
-function GoogleButton({ t, run }: any) {
+function GoogleButton({ t, run, onCredential, quiet }: any) {
   const [cid, setCid] = useState<string | null | undefined>(undefined);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { API.config().then((c) => setCid(c.google)).catch(() => setCid(null)); }, []);
@@ -901,14 +926,14 @@ function GoogleButton({ t, run }: any) {
     if (!cid || !ref.current) return;
     const init = () => {
       const g = (window as any).google?.accounts?.id; if (!g) return;
-      g.initialize({ client_id: cid, callback: (r: any) => run(t.signingIn, async () => { await API.loginGoogle(r.credential); }) });
-      g.renderButton(ref.current, { theme: "outline", size: "large", text: "signin_with" });
+      g.initialize({ client_id: cid, callback: (r: any) => (onCredential ? onCredential(r.credential) : run(t.signingIn, async () => { await API.loginGoogle(r.credential); })) });
+      g.renderButton(ref.current, { theme: "outline", size: "large", text: "continue_with", width: 280 });
     };
     if ((window as any).google?.accounts?.id) return init();
     const sc = document.createElement("script"); sc.src = "https://accounts.google.com/gsi/client"; sc.async = true; sc.onload = init; document.head.appendChild(sc);
   }, [cid]);
   if (cid === undefined) return null;
-  return cid ? <div className="gbtn" ref={ref} aria-label={t.googleSignIn} /> : <p className="small">{t.googleOff}</p>;
+  return cid ? <div className="gbtn" ref={ref} aria-label={t.googleSignIn} /> : quiet ? null : <p className="small">{t.googleOff}</p>;
 }
 
 // Official extension: the artist asks (new date + reason, on-chain), the collector accepts or rejects.
@@ -994,13 +1019,14 @@ function Journal({ id, t, isArtist, run, tick, signer, artistAddr }: any) {
 
 function Terms({ t }: any) {
   useEffect(() => { document.title = `${t.termsTitle} · CENAME`; }, [t]);
+  useEffect(() => { if (location.hash === "#regalias") document.getElementById("regalias")?.scrollIntoView(); }, []);
   return (
     <>
       <a className="back" href="/">{t.back}</a>
       <section className="sheet terms">
         <p className="label">{t.termsKicker}</p>
         <h1 className="h">{t.termsTitle}</h1>
-        {t.termsBody.map(([h, p]: [string, string]) => (<div key={h} className="term"><h2>{h}</h2><p>{p}</p></div>))}
+        {t.termsBody.map(([h, p]: [string, string]) => (<div key={h} className="term" id={/^(Regal|Royal)/.test(h) ? "regalias" : undefined}><h2>{h}</h2><p>{p}</p></div>))}
         <p className="small">{t.termsUpdated}</p>
       </section>
     </>
@@ -1129,7 +1155,8 @@ const DndaManual = ({ t }: any) => <LongPage t={t} page={DNDA[t === DICTS.en ? "
 const Tokenization = ({ t }: any) => <LongPage t={t} page={TOKEN[t === DICTS.en ? "en" : "es"]} />;
 
 // "certificado de origen ⓘ" with a tooltip that works on hover (desktop) and on tap (mobile)
-function CertTip({ t }: any) {
+function CertTip({ t }: any) { return <Tip t={t} id="cert-tip" label={t.certWord} text={t.certTip} link={["/tokenizacion", t.tokenLink]} />; }
+function Tip({ id, label, text, link }: { t: T; id: string; label: string; text: string; link?: [string, string] }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -1141,8 +1168,167 @@ function CertTip({ t }: any) {
   }, [open]);
   return (
     <span className={`tip${open ? " open" : ""}`} ref={ref}>
-      <button type="button" className="tip-btn" aria-expanded={open} aria-describedby="cert-tip" onClick={() => setOpen(!open)}>{t.certWord}<span aria-hidden>ⓘ</span></button>
-      <span className="tip-box" id="cert-tip" role="tooltip">{t.certTip} <a href="/tokenizacion">{t.tokenLink} →</a></span>
+      <button type="button" className="tip-btn" aria-expanded={open} aria-describedby={id} onClick={() => setOpen(!open)}>{label}<span aria-hidden>ⓘ</span></button>
+      <span className="tip-box" id={id} role="tooltip">{text} {link && <a href={link[0]}>{link[1]} →</a>}</span>
     </span>
+  );
+}
+
+// ---------- login modal: Google · username + password · wallet (and the test accounts) ----------
+function LoginModal({ t, busy, onClose, loginPassword, loginGoogle, loginFreighter, setupDemo, signer, signIn, run, toast, clearToast }: any) {
+  const [mode, setMode] = useState<"signin" | "signup">("signup");
+  const [u, setU] = useState(""); const [pw, setPw] = useState("");
+  const [gid, setGid] = useState<string | null | undefined>(undefined);
+  useEffect(() => { API.config().then((c) => setGid(c.google)).catch(() => setGid(null)); }, []);
+  useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, []);
+  const submit = (e: React.FormEvent) => { e.preventDefault(); loginPassword(u.trim().toLowerCase(), pw, mode); };
+  return (
+    <div className="modal-veil" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="login-title">
+        <button className="x" onClick={onClose} aria-label={t.close}>×</button>
+        <p className="label">CENAME</p>
+        <h2 className="h" id="login-title">{t.loginTitle}</h2>
+        <p className="small">{t.loginLede}</p>
+        {toast?.err && <div className="note err" role="alert"><span>{toast.msg}</span><button className="x" onClick={clearToast} aria-label={t.close}>×</button></div>}
+        {busy && <div className="note busy" role="status"><span className="dots" />{busy}</div>}
+        <div className="login-opt">
+          <p className="label">Google</p>
+          {gid ? <GoogleButton t={t} run={run} onCredential={loginGoogle} quiet /> : gid === null ? (
+            <><button className="btn wide" disabled aria-disabled="true">{t.withGoogle}</button><p className="small hint">{t.googleSoon}</p></>
+          ) : <p className="small">…</p>}
+        </div>
+        <form className="login-opt form" onSubmit={submit}>
+          <p className="label">{t.withPassword}</p>
+          <div className="switch small-switch" role="tablist">
+            <button type="button" role="tab" aria-selected={mode === "signup"} className={mode === "signup" ? "on" : ""} onClick={() => setMode("signup")}>{t.newAccount}</button>
+            <button type="button" role="tab" aria-selected={mode === "signin"} className={mode === "signin" ? "on" : ""} onClick={() => setMode("signin")}>{t.haveAccount}</button>
+          </div>
+          <label>{t.username}<input autoComplete="username" value={u} onChange={(e) => setU(e.target.value)} minLength={3} maxLength={32} pattern="[A-Za-z0-9_.]{3,32}" required /></label>
+          <label>{t.password}<input type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} value={pw} onChange={(e) => setPw(e.target.value)} minLength={8} required /></label>
+          <p className="small hint">{t.passHint}</p>
+          <button className="btn ink wide" disabled={!!busy}>{mode === "signup" ? t.signUpBtn : t.signInBtn}</button>
+        </form>
+        <div className="login-opt">
+          <p className="label">{t.withWallet}</p>
+          <p className="small hint">{t.walletHint}</p>
+          <button className="btn wide" disabled={!!busy} onClick={loginFreighter}>{t.connectFreighter}</button>
+          {signer?.kind === "local" && <button className="btn wide" disabled={!!busy} onClick={signIn}>{t.signIn} · {short(signer.address)}</button>}
+        </div>
+        <p className="small login-try">{t.orTry} <button className="link" disabled={!!busy} onClick={() => { onClose(); setupDemo(false); }}>{t.useTestAccounts}</button></p>
+      </div>
+    </div>
+  );
+}
+
+// ---------- settings: everything crypto lives here ----------
+function Settings(ctx: any) {
+  const { t, me, signer, demo, signOut, tick } = ctx;
+  const s = me.session;
+  const kind = s?.kind === "google" || s?.kind === "password" ? s.kind : s ? "wallet" : demo ? "demo" : "none";
+  const [bal, setBal] = useState<number | null | undefined>(undefined);
+  useEffect(() => { if (signer) S.usdcBalance(signer.address).then(setBal); }, [signer?.address, tick]);
+  return (
+    <section className="sheet settings">
+      <p className="label">{t.setTitle}</p>
+      <h2 className="h">{t.setTitle}</h2>
+      <p className="small">{t.setLede}</p>
+      <h3>{t.setAccountH}</h3>
+      <p>{t.setKind[kind]}</p>
+      {s && <p className="mono small">{s.email || s.username || short(s.address)}</p>}
+      {signer && (
+        <dl className="kv">
+          <div><dt>{t.balanceLabel}</dt><dd>{bal === undefined ? "…" : bal === null || bal === -1 ? t.noUsdc : `${money(bal)} · ${fmt(bal)} USDC`}</dd></div>
+          <div><dt>{t.setWallet}</dt><dd className="mono wrap">{signer.address} <a href={accLink(signer.address)} target="_blank" rel="noreferrer">{t.setExplorer}</a></dd></div>
+          <div><dt>{t.setNetwork}</dt><dd>Stellar Testnet</dd></div>
+          <div><dt>{t.setContract}</dt><dd className="mono wrap">{CONTRACT_ID} <a href={accLink(CONTRACT_ID)} target="_blank" rel="noreferrer">{t.setExplorer}</a></dd></div>
+        </dl>
+      )}
+      {!signer && <dl className="kv"><div><dt>{t.setNetwork}</dt><dd>Stellar Testnet</dd></div><div><dt>{t.setContract}</dt><dd className="mono wrap">{CONTRACT_ID} <a href={accLink(CONTRACT_ID)} target="_blank" rel="noreferrer">{t.setExplorer}</a></dd></div></dl>}
+      <h3>{t.setMoneyH}</h3>
+      <p>{t.setMoney}</p>
+      <Notifications {...ctx} />
+      <InstallApp t={t} />
+      {s && <button className="btn" onClick={signOut}>{t.setLogout}</button>}
+    </section>
+  );
+}
+
+function InstallApp({ t }: any) {
+  const [ev, setEv] = useState<any>((window as any).__installPrompt || null);
+  useEffect(() => { const f = (e: any) => { e.preventDefault(); (window as any).__installPrompt = e; setEv(e); }; addEventListener("beforeinstallprompt", f); return () => removeEventListener("beforeinstallprompt", f); }, []);
+  if (!ev) return null;
+  return <p><button className="btn" onClick={() => { ev.prompt(); setEv(null); }}>{t.installApp}</button></p>;
+}
+
+const b64u = (s: string) => { const p = s.replace(/-/g, "+").replace(/_/g, "/"); const r = atob(p + "=".repeat((4 - (p.length % 4)) % 4)); return Uint8Array.from(r, (c) => c.charCodeAt(0)); };
+function Notifications({ t, me, run, setToast, busy }: any) {
+  const [n, setN] = useState<API.Notif | null>(null);
+  const [cfg, setCfg] = useState<{ email: boolean; vapid: string | null } | null>(null);
+  const [email, setEmail] = useState(""); const [on, setOn] = useState(false);
+  useEffect(() => { API.config().then((c) => setCfg({ email: c.email, vapid: c.vapid })).catch(() => {}); }, []);
+  useEffect(() => { if (me.profile) API.getNotif().then((x) => { setN(x); setEmail(x.email); setOn(x.emailOn); }).catch(() => {}); }, [me.profile?.slug]);
+  if (!me.session) return null;
+  if (!me.profile) return (<><h3>{t.notifH}</h3><p className="small">{t.notifNeedProfile}</p></>);
+  const pushOk = "serviceWorker" in navigator && "PushManager" in window && !!cfg?.vapid;
+  const enablePush = () => run("…", async () => {
+    if (Notification.permission === "denied") throw new Error(t.notifPushDenied);
+    if ((await Notification.requestPermission()) !== "granted") throw new Error(t.notifPushDenied);
+    const reg = await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(cfg!.vapid!) }));
+    await API.pushSubscribe(sub.toJSON());
+    setToast({ msg: t.notifPushDone });
+  });
+  return (
+    <div className="notif">
+      <h3>{t.notifH}</h3>
+      <label className="check"><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} /> {t.notifEmail}</label>
+      {on && <label>{t.notifEmailField}<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@mail.com" /></label>}
+      <button className="btn" disabled={!!busy || !n} onClick={() => run("…", async () => { setN(await API.setNotif({ email, emailOn: on })); setToast({ msg: t.notifSaved }); })}>{t.notifSave}</button>
+      {cfg && !cfg.email && on && <p className="small hint">{t.notifEmailOff}</p>}
+      <p className="label">{t.notifPush}</p>
+      {pushOk ? <button className="btn" disabled={!!busy} onClick={enablePush}>{t.notifPushOn}</button> : <p className="small hint">{t.notifPushNo}</p>}
+    </div>
+  );
+}
+
+// ---------- landing: what CENAME is, in plain words ----------
+function Landing(ctx: any) {
+  const { t } = ctx;
+  useEffect(() => { document.title = t.landTitle; }, [t]);
+  const katho = { slug: KATHO_SLUG, name: KATHO.name, avatar: KATHO.avatar, tagline: KATHO.tagline, place: KATHO.place, works: KATHO.works.slice(0, 3), types: KATHO.types };
+  return (
+    <>
+      <section className="hero landing-hero">
+        <div className="sun" aria-hidden /><div className="band" aria-hidden /><div className="star" aria-hidden>★</div>
+        <p className="label">{t.landKicker}</p>
+        <h1>{t.landH1}</h1>
+        <p className="claim">{t.landClaim}</p>
+        <div className="cta-row">
+          <a className="btn ink" href={`/@${KATHO_SLUG}`}>{t.landCtaCommission}</a>
+          <a className="btn" href="/crear">{t.landCtaArtist}</a>
+        </div>
+      </section>
+      <section className="sheet steps">
+        <p className="label">{t.landStepsKicker}</p>
+        <ol className="steps-list">
+          {t.landSteps.map(([h, p]: [string, string], i: number) => (<li key={i}><span className="step-n" aria-hidden>{i + 1}</span><div><h3>{h}</h3><p>{p}</p></div></li>))}
+        </ol>
+      </section>
+      <section className="sheet featured">
+        <p className="label">{t.landFeatured}</p>
+        <a className="feat" href={`/@${KATHO_SLUG}`}>
+          <img className="avatar" src={katho.avatar} alt="" width={84} height={84} />
+          <span><b>{katho.name}</b><span className="small">{[katho.tagline, katho.place].filter(Boolean).join(" · ")}</span></span>
+        </a>
+        <div className="feat-works">{katho.works.map((w) => <a key={w.src} href={`/@${KATHO_SLUG}`}><img src={w.src} alt={w.title} loading="lazy" /></a>)}</div>
+        <a className="btn wide" href={`/@${KATHO_SLUG}`}>{t.landSeeKatho}</a>
+      </section>
+      <section className="sheet cta-artist">
+        <p className="label">{t.landArtistKicker}</p>
+        <h2 className="h">{t.landArtistH}</h2>
+        <p>{t.landArtistP}</p>
+        <div className="cta-row"><a className="btn ink" href="/crear">{t.landCtaArtist}</a><a className="btn" href="/mis-encargos">{t.myCommissions}</a></div>
+      </section>
+    </>
   );
 }

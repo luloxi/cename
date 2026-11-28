@@ -60,7 +60,7 @@ await page.locator(".thumb input").nth(0).fill(LANG === "en" ? "Yellow moon" : "
 await page.locator(".thumb input").nth(1).fill(LANG === "en" ? "Pink sun" : "Sol rosa");
 await deck("crear-2", ".create");
 await btn(/Seguir|Next/).click();
-await page.getByLabel(/Valor \(USDC\)|Price \(USDC\)/).first().fill("4");
+await page.getByLabel(/Valor \(US\$\)|Price \(\$\)/).first().fill("4");
 await deck("crear-3", ".create");
 await btn(/Publicar mi perfil|Publish my profile/).click();
 await page.waitForURL(new RegExp(`/@${slug}`), { timeout: 30000 }); await page.waitForSelector(".hero h1"); await page.waitForTimeout(1200);

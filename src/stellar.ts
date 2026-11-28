@@ -13,7 +13,7 @@ const contract = new Contract(CONTRACT_ID);
 const USDC = new Asset("USDC", USDC_ISSUER);
 const READER = "GACCLHPYOUDSE762U3NU2XCPQE27EVNVVS7PQIOSZAUT75ZRJFNW7ZFA";
 
-export type Signer = { address: string; kind: "freighter" | "local"; sign: (xdr: string) => Promise<string>; signMessage: (msg: string) => Promise<string> };
+export type Signer = { address: string; kind: "freighter" | "local" | "embedded"; sign: (xdr: string) => Promise<string>; signMessage: (msg: string) => Promise<string> };
 
 const sep53 = async (msg: string) => Buffer.from(await crypto.subtle.digest("SHA-256", Buffer.concat([Buffer.from("Stellar Signed Message:\n"), Buffer.from(msg)])));
 

@@ -8,8 +8,9 @@
   "routes": [{ "pattern": "cename.lulox.com.ar", "custom_domain": true }],
   "kv_namespaces": [{ "binding": "KV", "id": "71aca4f7e2c84d72841fd00ed94e3f9b" }],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "cename-media" }],
-  // Google sign-in stays off until GOOGLE_CLIENT_ID is set (see README: needs the origin added in Google Cloud Console).
-  "vars": {},
+  // Public values only. Secrets (wrangler secret put): FAUCET_SECRET, WALLET_KEY, VAPID_JWK.
+  // Email alerts: add "send_email": [{ "name": "EMAIL" }] and EMAIL_FROM once lulox.com.ar is onboarded to Email Sending (see README).
+  "vars": { "GOOGLE_CLIENT_ID": "106402432160-c8pq4t1bf98ivi3kdr6rsn7v71iib5pr.apps.googleusercontent.com", "VAPID_PUBLIC": "BLa84-TLyMo7Trk9hlPiV6_btEnQ-aHFSZ2FTxlMl1uycmG3VNzqCS2WvMhcxnOgvFGqxrZLltVYCOvGLEoTubM" },
   "observability": { "enabled": true },
   "env": {
     "staging": {
@@ -18,7 +19,7 @@
       "routes": [],
       "kv_namespaces": [{ "binding": "KV", "id": "71aca4f7e2c84d72841fd00ed94e3f9b" }],
       "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "cename-media" }],
-      "vars": {}
+      "vars": { "GOOGLE_CLIENT_ID": "106402432160-c8pq4t1bf98ivi3kdr6rsn7v71iib5pr.apps.googleusercontent.com", "VAPID_PUBLIC": "BLa84-TLyMo7Trk9hlPiV6_btEnQ-aHFSZ2FTxlMl1uycmG3VNzqCS2WvMhcxnOgvFGqxrZLltVYCOvGLEoTubM" }
     }
   }
 }

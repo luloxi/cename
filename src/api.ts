@@ -2,7 +2,7 @@ import type { Artist } from "./artist";
 import type { Signer } from "./stellar";
 import { err } from "./i18n";
 
-export type Me = { session: { address?: string; email?: string } | null; profile: { slug: string; name: string; avatar: string } | null };
+export type Me = { session: { address?: string; email?: string; username?: string; kind?: "wallet" | "google" | "password" } | null; profile: { slug: string; name: string; avatar: string } | null };
 export type ProfileView = Artist & { canEdit: boolean; hasGoogle: boolean };
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -14,7 +14,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 const put = (body: unknown, method = "PUT"): RequestInit => ({ method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
 export const me = () => call<Me>("/api/me");
-export const config = () => call<{ google: string | null }>("/api/config");
+export const config = () => call<{ google: string | null; embedded: boolean; email: boolean; vapid: string | null }>("/api/config");
 export const logout = () => call("/api/auth/logout", { method: "POST" });
 export async function loginWallet(s: Signer) {
   const c = await call<{ nonce: string; message: string }>(`/api/auth/challenge?address=${s.address}`);
@@ -25,8 +25,32 @@ export async function loginWallet(s: Signer) {
 export const loginGoogle = (credential: string) => call("/api/auth/google", put({ credential }, "POST"));
 export const getProfile = (slug: string) => call<ProfileView>(`/api/profiles/${slug}`);
 export const checkSlug = (slug: string) => call<{ available: boolean }>(`/api/profiles/check/${slug}`);
-export const createProfile = (p: Artist) => call<{ slug: string }>("/api/profiles", put(p, "POST"));
-export const saveProfile = (p: Artist) => call(`/api/profiles/${p.slug}`, put(p));
+/** Profile writes carry a wallet signature over the exact body. Embedded (Google / password) accounts are signed by the Worker. */
+async function signed(p: Artist, signer: Signer | null, method: string): Promise<RequestInit> {
+  const body = JSON.stringify(p);
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (signer && signer.kind !== "embedded") {
+    const d = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body)))].map((x) => x.toString(16).padStart(2, "0")).join("");
+    try { headers["x-cename-sig"] = await signer.signMessage(`CENAME profile\n${p.slug}\n${d}`); } catch { throw new Error(err("login")); }
+  }
+  return { method, headers, body };
+}
+export const createProfile = async (p: Artist, s: Signer | null) => call<{ slug: string }>("/api/profiles", await signed(p, s, "POST"));
+export const saveProfile = async (p: Artist, s: Signer | null) => call(`/api/profiles/${p.slug}`, await signed(p, s, "PUT"));
+export const loginPassword = (username: string, password: string, mode: "signin" | "signup") => call<{ address: string }>("/api/auth/password", put({ username, password, mode }, "POST"));
+/** The embedded wallet: transactions are signed by the Worker for the signed-in Google / password account (testnet only). */
+export function embeddedSigner(address: string): Signer {
+  return {
+    address, kind: "embedded",
+    sign: async (xdr) => (await call<{ xdr: string }>("/api/wallet/sign", put({ xdr }, "POST"))).xdr,
+    signMessage: async () => { throw new Error(err("login")); },
+  };
+}
+export type Notif = { email: string; emailOn: boolean; push: number };
+export const getNotif = () => call<Notif>("/api/notify/settings");
+export const setNotif = (n: { email: string; emailOn: boolean }) => call<Notif>("/api/notify/settings", put(n));
+export const pushSubscribe = (sub: PushSubscriptionJSON) => call("/api/notify/push", put(sub, "POST"));
+export const notifyCommission = (id: number) => call("/api/notify/commission", put({ id }, "POST")).catch(() => null);
 const nameCache = new Map<string, Promise<{ slug: string; name: string } | null>>();
 export const byAddress = (a: string) => {
   if (!nameCache.has(a)) nameCache.set(a, call<{ slug: string; name: string } | null>(`/api/profiles/by-address/${a}`).catch(() => null));
