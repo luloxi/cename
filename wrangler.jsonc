@@ -25,7 +25,7 @@
       "name": "cename-staging-tw",
       "workers_dev": true,
       "routes": [],
-      "kv_namespaces": [{ "binding": "KV", "id": "71aca4f7e2c84d72841fd00ed94e3f9b" }],
+      "d1_databases": [{ "binding": "DB", "database_name": "cename-staging-tw", "database_id": "ca30742d-3b2b-4234-9a3a-b10f19d17514" }],
       "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "cename-media" }],
       "vars": { "ESCROW_PROVIDER": "trustless", "CERT_CONTRACT_ID": "CCOZP4KE4ZLWMWYMEORLKLO7WBQAYT3TEERQD564IXKJO4ZFZ23TQ4GC" }
     }
