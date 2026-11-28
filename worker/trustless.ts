@@ -186,7 +186,13 @@ class TrustlessService {
   async view(id: number) {
     const rec = await loadRecord(this.env, id);
     if (!rec.contractId || !rec.txs.deploy) throw new EscrowError("not_found");
-    return toView(rec, await this.tw.milestones(rec.contractId), USDC_SAC);
+    let ms = await this.tw.milestones(rec.contractId);
+    if (rec.txs.fund && operatorSteps(ms, rec.certId > 0).length) {
+      // a release or the mint was interrupted: finish it now; a concurrent reader may win the race, which is fine
+      await this.settle(rec).catch(() => {});
+      ms = await this.tw.milestones(rec.contractId);
+    }
+    return toView(rec, ms, USDC_SAC);
   }
 
   /** Allocates the commission (idempotent per `idem`) and returns the deploy transaction for the collector. */
@@ -308,12 +314,24 @@ class TrustlessService {
       const ms = await this.tw.milestones(rec.contractId);
       const [step] = operatorSteps(ms, rec.certId > 0);
       if (!step) break;
-      const r = await this.runStep(rec, ms, step);
+      const r = await this.runStepWithRetry(rec, ms, step);
       rec.txs[r.label] = r.hash;
       await saveRecord(this.env, rec);
       done.push(r);
     }
     return done;
+  }
+
+  /** The operator account also pays the testnet faucet, so a built transaction can lose its sequence number; rebuild it. */
+  private async runStepWithRetry(rec: TwRecord, ms: TwMilestone[], step: OperatorStep) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.runStep(rec, ms, step);
+      } catch (e) {
+        if (!EscrowError.is(e) || e.code !== "provider_rejected" || attempt >= 2) throw e;
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    }
   }
 
   private async runStep(rec: TwRecord, ms: TwMilestone[], step: OperatorStep): Promise<{ label: TxLabel; hash: string }> {
