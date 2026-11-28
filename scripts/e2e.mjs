@@ -48,6 +48,12 @@ if (!REFUND && !process.env.SKIP_DONATE) { // SKIP_DONATE keeps the guest's USDC
   await page.locator(".donate").scrollIntoViewIfNeeded(); await shot("02b-donacion"); await deck("6-donacion", ".donate");
   await page.locator("#free").fill("1,5"); await page.locator(".free button").click(); await waitIdle(); await grab();
 }
+if (process.env.TOPUP) { // the faucet tops a demo collector up 20 USDC at a time, to 50 at most
+  const { Keypair } = await import("@stellar/stellar-sdk");
+  const address = Keypair.fromSecret(await page.evaluate(() => JSON.parse(localStorage.getItem("cename.demo") || "{}").collector)).publicKey();
+  const res = await page.evaluate(async (a) => (await fetch("/api/faucet", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: a }) })).status, address);
+  if (res !== 200) throw new Error("top-up failed: " + res);
+}
 if (TYPE === "cheapest") { // the artist edits her prices live; pick whatever the guest can afford
   const prices = await page.locator(".type").evaluateAll((ts) => ts.map((e) => Number((e.innerText.match(/US\$ ([\d.,]+)/) || [])[1]?.replace(".", "").replace(",", ".") || 1e9)));
   await page.locator(".type").nth(prices.indexOf(Math.min(...prices))).click();
@@ -69,9 +75,10 @@ if (REFUND) {
   await page.getByRole("button", { name: "Recuperar mi dinero" }).waitFor({ timeout: 240000 });
   await shot("05-vencido");
   await click("Recuperar mi dinero");
+  // the refreshed ticket can take a couple of seconds when it reads an external escrow
+  await page.waitForFunction(() => /devuelto/i.test(document.querySelector(".ticket-sheet")?.textContent || ""), null, { timeout: 20000 })
+    .catch(() => { throw new Error("no partial refund shown"); });
   await shot("06-reembolso-parcial");
-  const txt = await page.locator(".ticket-sheet").innerText();
-  if (!/devuelto/i.test(txt)) throw new Error("no partial refund shown");
 } else {
   await shot("05-bocetos-ok");
   await role("Katho");
