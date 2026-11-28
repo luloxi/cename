@@ -88,7 +88,8 @@ if (REFUND) {
   await page.waitForFunction(() => /DNDA/.test(document.querySelector(".cert ~ .sheet input")?.value || ""), null, { timeout: 15000 }); // pre-filled from the finals step
   await page.getByRole("button", { name: "Unir al certificado" }).click(); await waitIdle(); await grab();
   await shot("07-certificado"); await deck("5-certificado", ".cert");
-  // artist mode: change a price locally and see it on the profile
+  // artist mode: change a price locally and see it on the profile (needs the default "Conejito digital" type)
+  if (!process.env.TYPE) {
   await page.goto(URL0 + "#/artista"); await page.waitForSelector("fieldset");
   await page.locator("fieldset").nth(1).getByLabel("Valor (US$)").fill("6");
   await page.getByLabel("Entrega (días)").first().fill("7");
@@ -99,6 +100,7 @@ if (REFUND) {
   if (!/US\$ 6/.test(shown)) throw new Error("artist mode value not applied: " + shown);
   if (!/7 días/.test(await page.locator(".type").first().innerText())) throw new Error("days not applied");
   await page.goto(URL0 + "#/artista"); await page.getByRole("button", { name: "Descartarlos" }).click();
+  }
   await page.goto(URL0 + "#/"); await page.waitForTimeout(500); await shot("09-perfil-con-encargos");
 }
 const bad = await page.evaluate(() => [...document.querySelectorAll("button:not(:disabled),a,summary,[role=tab],.work,.type")].filter((e) => getComputedStyle(e).cursor !== "pointer").map((e) => e.outerHTML.slice(0, 80)));
