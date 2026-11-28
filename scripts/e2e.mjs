@@ -43,12 +43,15 @@ await page.getByRole("button", { name: "cerrar" }).click();
   await page.goto(u.toString());
 }
 await page.waitForSelector(".note.busy, .pm-avatar", { timeout: 15000 }); await waitIdle(); await grab();
-if (!REFUND) {
+if (!REFUND && !process.env.SKIP_DONATE) { // SKIP_DONATE keeps the guest's USDC for a pricier commission
   await page.getByRole("button", { name: /^Donar (US\$ )?\d/ }).click(); await waitIdle(); await grab();
   await page.locator(".donate").scrollIntoViewIfNeeded(); await shot("02b-donacion"); await deck("6-donacion", ".donate");
   await page.locator("#free").fill("1,5"); await page.locator(".free button").click(); await waitIdle(); await grab();
 }
-await page.locator(".type", { hasText: TYPE }).click();
+if (TYPE === "cheapest") { // the artist edits her prices live; pick whatever the guest can afford
+  const prices = await page.locator(".type").evaluateAll((ts) => ts.map((e) => Number((e.innerText.match(/US\$ ([\d.,]+)/) || [])[1]?.replace(".", "").replace(",", ".") || 1e9)));
+  await page.locator(".type").nth(prices.indexOf(Math.min(...prices))).click();
+} else await page.locator(".type", { hasText: TYPE }).first().click();
 await page.locator(".typed textarea").fill(REFUND ? "Un conejito express para probar el reembolso." : "Un conejito que me acompañe en el estudio, con colores de atardecer y una luna chiquita.");
 await shot("03-carta"); if (!REFUND) await deck("3-carta", ".letter");
 await page.getByRole("button", { name: /Firmar y guardar/ }).click();
@@ -73,6 +76,7 @@ if (REFUND) {
   await shot("05-bocetos-ok");
   await role("Katho");
   await link(BASE + "/katho/conejos-amarillos.webp"); await click("Entregar el JPG"); // hito 3 · 75%
+  await page.getByLabel("N.º de expediente o registro DNDA").waitFor(); // the finals form replaces the JPG one after the refresh
   await link(BASE + "/katho/conejos-dorados.webp");
   await page.getByLabel("N.º de expediente o registro DNDA").fill("EX-2026-00000002-APN-DNDA#MJ (demo)");
   await click("Entregar los finales");
