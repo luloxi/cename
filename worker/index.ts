@@ -5,7 +5,7 @@
 // - Image uploads to R2, served from /media/*
 import { Account, Address, Asset, xdr, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, StrKey, TransactionBuilder, hash, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
 import { CONTRACT_ID, FAUCET_LOAD_USDC, FAUCET_MAX_BALANCE_USDC, RPC_URL, USDC_ISSUER } from "../src/config";
-import { KATHO, KATHO_SLUG, RESERVED, SLUG_RE, validateProfile, type Artist } from "../src/artist";
+import { IMAGE_TYPES, KATHO, KATHO_SLUG, LIMITS, RESERVED, SLUG_RE, checkProfile, validateProfile, type Artist } from "../src/artist";
 import { KATHO_EXAMPLES, type StoredReview } from "../src/reviews";
 
 interface Env { ASSETS: Fetcher; FAUCET_SECRET: string; KV: KVNamespace; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; }
@@ -171,6 +171,14 @@ async function checkCreate(env: Env, ops: any[]): Promise<string | null> {
   return null;
 }
 const sha256hex = async (t: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((x) => x.toString(16).padStart(2, "0")).join("");
+/** A 400 that names the field (path), the rule and the limit, and leaves the reason in the logs (never the body). */
+function rejectProfile(p: Artist, slug = p?.slug): Response | null {
+  const pr = checkProfile(p);
+  if (!pr) return null;
+  console.warn(`profile rejected slug=${slug} path=${pr.path} rule=${pr.rule}${pr.limit === undefined ? "" : ` limit=${pr.limit}`}`);
+  return json({ error: `invalid_${validateProfile(p)}`, field: pr.path, rule: pr.rule, limit: pr.limit }, 400);
+}
+
 /** Every profile change carries a wallet signature over `CENAME profile\n<slug>\n<sha256(body)>`:
  *  the user's own (Freighter / test key, header x-cename-sig) or, for Google/password accounts, the embedded wallet's. */
 async function profileProof(req: Request, env: Env, s: Session, slug: string, body: string): Promise<{ ok: boolean; proof?: any }> {
@@ -683,8 +691,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const pr = await profileProof(req, env, s, String(prof.slug), body);
     if (!pr.ok) return json({ error: "bad_signature" }, 403);
     prof.address = s.address;
-    const err = validateProfile(prof);
-    if (err) return json({ error: `invalid_${err}` }, 400);
+    const bad = rejectProfile(prof);
+    if (bad) return bad;
     if (RESERVED.has(prof.slug) || (await getProfile(env, prof.slug))) return json({ error: "slug_taken" }, 409);
     if (await slugByAddress(env, s.address)) return json({ error: "has_profile" }, 409);
     await env.KV.put(`profile:${prof.slug}`, JSON.stringify(prof));
@@ -708,15 +716,19 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       if (!canEdit(s, cur)) return json({ error: "not_owner" }, 403);
       const body = await req.text();
       let next: Artist | null = null; try { next = JSON.parse(body); } catch {}
-      if (!next) return json({ error: "bad_request" }, 400);
+      if (!next) { console.warn(`profile rejected slug=${slug} path=body rule=json`); return json({ error: "bad_request" }, 400); }
       const pr = await profileProof(req, env, s!, slug, body);
       if (!pr.ok) return json({ error: "bad_signature" }, 403);
       next.slug = slug;
       next.address = cur.address; // payout wallet changes are not allowed from the UI
-      const err = validateProfile(next);
-      if (err) return json({ error: `invalid_${err}` }, 400);
-      if (cur.googleEmail) await env.KV.delete(`email:${cur.googleEmail.toLowerCase()}`);
-      if (next.googleEmail) await env.KV.put(`email:${next.googleEmail.toLowerCase()}`, slug);
+      const bad = rejectProfile(next, slug);
+      if (bad) return bad;
+      // Move the email index only when the email changed (delete-then-put would leave a gap where that account can't find its profile).
+      const was = (cur.googleEmail || "").toLowerCase(), now = (next.googleEmail || "").toLowerCase();
+      if (was !== now) {
+        if (was) await env.KV.delete(`email:${was}`);
+        if (now) await env.KV.put(`email:${now}`, slug);
+      }
       await env.KV.put(`profile:${slug}`, JSON.stringify(next));
       await saveTerms(env, slug, next.terms);
       await env.KV.put(`proof:${slug}`, JSON.stringify(pr.proof));
@@ -731,9 +743,9 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const s = await getSession(req, env);
     if (!s) return json({ error: "login" }, 401);
     const type = req.headers.get("content-type") || "";
-    if (!/^image\/(webp|png|jpeg|gif)$/.test(type)) return json({ error: "bad_type" }, 400);
+    if (!IMAGE_TYPES.test(type)) { console.warn(`upload rejected type=${type.slice(0, 40)}`); return json({ error: "bad_type" }, 400); }
     const body = await req.arrayBuffer();
-    if (body.byteLength > 3 * 1024 * 1024) return json({ error: "too_big" }, 413);
+    if (body.byteLength > LIMITS.imageBytes) { console.warn(`upload rejected size=${body.byteLength}`); return json({ error: "too_big", limit: LIMITS.imageBytes }, 413); }
     const who = (s.address || s.email || "x").replace(/[^a-zA-Z0-9]/g, "").slice(0, 12).toLowerCase();
     const key = `u/${who}/${rand().slice(0, 16)}.${type.split("/")[1]}`;
     await env.MEDIA.put(key, body, { httpMetadata: { contentType: type, cacheControl: "public, max-age=31536000, immutable" } });

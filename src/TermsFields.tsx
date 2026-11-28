@@ -31,7 +31,7 @@ export function TermsFields({ t, lang, d, set }: { t: T; lang: "es" | "en"; d: A
 
       {mode === "custom" && (
         <label className="terms-custom">{t.termsCustomLabel}
-          <textarea rows={8} maxLength={4000} value={terms.custom || ""} onChange={(e) => up({ mode: "custom", custom: e.target.value })} placeholder={t.termsCustomPh} />
+          <textarea data-path="terms.custom" rows={8} maxLength={4000} value={terms.custom || ""} onChange={(e) => up({ mode: "custom", custom: e.target.value })} placeholder={t.termsCustomPh} />
           <span className="small hint">{contractNote(lang)}</span>
         </label>
       )}

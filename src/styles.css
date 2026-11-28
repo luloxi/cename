@@ -822,3 +822,10 @@ html.dark .term-modes label.on { background:#F3F3F0; color:#0B0B0B; border-color
 .terms-locked .terms-preview-body { margin:0; }
 .terms-locked .terms-preview-body p { margin:0 0 8px; }
 .terms-custom .hint { margin-top:6px; }
+/* profile editor: say which field is wrong, show the save state */
+.form [aria-invalid="true"] { outline:2px solid #a23a3a; outline-offset:1px; border-color:#a23a3a; }
+html.dark .form [aria-invalid="true"] { outline-color:#ffab9e; border-color:#ffab9e; }
+.save-state { margin:6px 0 0; text-align:center; color:var(--soft); }
+.upload-note { color:var(--soft); } .upload-note.bad { color:#a23a3a; font-weight:600; } html.dark .upload-note.bad { color:#ffab9e; }
+.note.err b { font-weight:700; }
+.form > .note.err { position:fixed; left:12px; right:12px; bottom:12px; max-width:560px; margin:0 auto; z-index:30; box-shadow:0 2px 14px rgba(0,0,0,.25); }

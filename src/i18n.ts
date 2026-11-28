@@ -105,7 +105,7 @@ const es = {
   name: "Nombre", technique: "Técnica", oneLine: "En una frase", valueUsdc: "Valor (US$)", advancePct: "Anticipo %", deliveryDays: "Entrega (días)", royaltiesPct: "Regalías %",
   donations: "Donaciones", showDonation: "Mostrar el botón de donación en mi perfil", suggested: "Monto sugerido (US$)", yourBio: "Tu bio",
   saveLocal: "Guardar en este navegador", savedLocal: "Guardado en este navegador. Mirá el perfil para ver cómo queda.",
-  saveProfile: "Guardar mi perfil", saving: "Guardando tu perfil…", saved: "Listo, tu perfil se actualizó.",
+  saveProfile: "Guardar mi perfil", saving: "Guardando tu perfil…", saved: "Listo, tu perfil se actualizó.", unsaved: "Tenés cambios sin guardar.", allSaved: "Todo guardado.", draftRestored: "Recuperamos lo que escribiste y no llegaste a guardar.", discardDraft: "Descartarlo", uploadingN: (i: number, n: number, pct: number) => `Subiendo imagen ${i} de ${n}… ${pct}%`, saveFailed: "No se guardó:", changesKept: "Tus cambios siguen acá.",
   signToEdit: "Entrá a tu cuenta para editar", notOwnerDemo: (_a?: string) => `Para publicar cambios, entrá con la cuenta del artista. Mientras tanto, los cambios se guardan en este navegador.`,
   googleEdit: "Email de Google que también puede editar (opcional)",
   createKicker: "crear tu perfil", createTitle: "Tu link de artista, con encargos que se pagan solos",
@@ -212,7 +212,7 @@ const es = {
     friendbot: "Friendbot no respondió. Probá de nuevo.", faucet: "No pudimos cargarte dólares de prueba.", donationFail: "No pudimos enviar la donación. Probá de nuevo.", artistNoUsdc: "La cuenta del artista todavía no puede recibir dólares.",
     slug_taken: "Esa dirección ya está en uso.", has_profile: "Esta cuenta ya tiene un perfil.", not_owner: "Solo el artista puede editar este perfil.", login_wallet: "Entrá a tu cuenta para crear tu perfil.",
     bad_credentials: "Usuario o contraseña incorrectos.", bad_credentials_format: "Usuario de 3 a 32 letras, números, punto o guión bajo. Contraseña de 8 o más.", user_taken: "Ese usuario ya existe.", too_many: "Demasiados intentos. Esperá unos minutos.", bad_price: "El precio no coincide con el del artista. Recargá la página.", bad_contract: "Operación no permitida.", bad_signature: "No pudimos verificar la firma del cambio.", wallet_off: "Las cuentas con usuario todavía no están activas.", google_off: "Google todavía no está activo.",
-    invalid: "Revisá los datos: algo no quedó bien.", upload: "No pudimos subir la imagen (máx. 3 MB).", login: "No pudimos verificar tu firma. Probá de nuevo.",
+    invalid: "Revisá los datos: algo no quedó bien.", upload: "No pudimos subir la imagen. Probá de nuevo.", bad_type: "Esa imagen no se puede usar: tiene que ser JPG, PNG, WebP o GIF.", too_big: "La imagen pesa más de 3 MB. Probá con una más liviana.", network: "No hay conexión con el servidor. Tus cambios siguen acá: probá de nuevo.", login: "No pudimos verificar tu firma. Probá de nuevo.",
   } as Record<string, string>,
 };
 type Dict = typeof es;
@@ -376,7 +376,7 @@ const en: Dict = {
   name: "Name", technique: "Technique", oneLine: "In one line", valueUsdc: "Price ($)", advancePct: "Advance %", deliveryDays: "Delivery (days)", royaltiesPct: "Royalties %",
   donations: "Donations", showDonation: "Show the donation button on my profile", suggested: "Suggested amount ($)", yourBio: "Your bio",
   saveLocal: "Save in this browser", savedLocal: "Saved in this browser. Check the profile to see how it looks.",
-  saveProfile: "Save my profile", saving: "Saving your profile…", saved: "Done, your profile is updated.",
+  saveProfile: "Save my profile", saving: "Saving your profile…", saved: "Done, your profile is updated.", unsaved: "You have unsaved changes.", allSaved: "All saved.", draftRestored: "We recovered what you typed and hadn't saved.", discardDraft: "Discard it", uploadingN: (i: number, n: number, pct: number) => `Uploading image ${i} of ${n}… ${pct}%`, saveFailed: "Not saved:", changesKept: "Your changes are still here.",
   signToEdit: "Sign in to edit", notOwnerDemo: (_a?: string) => `To publish changes, sign in with the artist's account. In the meantime, changes are saved in this browser.`,
   googleEdit: "Google email that can also edit (optional)",
   createKicker: "create your profile", createTitle: "Your artist link, with commissions that pay themselves",
@@ -424,7 +424,7 @@ const en: Dict = {
     friendbot: "Friendbot didn't answer. Try again.", faucet: "We couldn't add test money.", donationFail: "We couldn't send the donation. Try again.", artistNoUsdc: "The artist's account can't receive dollars yet.",
     slug_taken: "That address is already taken.", has_profile: "This account already has a profile.", not_owner: "Only the artist can edit this profile.", login_wallet: "Sign in to create your profile.",
     bad_credentials: "Wrong username or password.", bad_credentials_format: "Username: 3 to 32 letters, numbers, dot or underscore. Password: 8 or more.", user_taken: "That username is taken.", too_many: "Too many tries. Wait a few minutes.", bad_price: "The price doesn't match the artist's. Reload the page.", bad_contract: "Operation not allowed.", bad_signature: "We couldn't verify the change's signature.", wallet_off: "Username accounts aren't active yet.", google_off: "Google sign-in isn't active yet.",
-    invalid: "Check the details: something isn't right.", upload: "We couldn't upload the image (max 3 MB).", login: "We couldn't verify your signature. Try again.",
+    invalid: "Check the details: something isn't right.", upload: "We couldn't upload the image. Try again.", bad_type: "That image can't be used: it must be JPG, PNG, WebP or GIF.", too_big: "The image is over 3 MB. Try a lighter one.", network: "Can't reach the server. Your changes are still here: try again.", login: "We couldn't verify your signature. Try again.",
   },
 };
 export const DICTS = { es, en };

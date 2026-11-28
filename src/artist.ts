@@ -1,4 +1,5 @@
 import { validateTerms, type ArtistTerms } from "./terms";
+import { FAUCET_LOAD_USDC } from "./config";
 // Artist profiles. Katho's default profile lives here; every profile (hers included, once edited) is stored in KV.
 export type CommissionType = {
   id: string; name: string; medium: string; blurb: string;
@@ -97,30 +98,91 @@ export const SLUG_RE = /^[a-z0-9_]{3,24}$/;
 const isUrl = (u: unknown) => typeof u === "string" && u.length <= 500 && /^(https:\/\/|http:\/\/|\/media\/|\/katho\/)/.test(u);
 const str = (v: unknown, max: number) => typeof v === "string" && v.length <= max;
 
-/** Shared validation (Worker uses it before saving). Returns an error key or null. */
-export function validateProfile(p: any): string | null {
-  if (!p || typeof p !== "object") return "bad";
-  if (!SLUG_RE.test(p.slug || "")) return "slug";
-  if (!str(p.name, 60) || !p.name.trim()) return "name";
-  if (!str(p.tagline, 120) || !str(p.place, 80) || !str(p.bio, 1200)) return "text";
-  if (p.avatar && !isUrl(p.avatar)) return "avatar";
-  if (p.portfolio && (!isUrl(p.portfolio.url) || !str(p.portfolio.note, 120))) return "portfolio";
-  if (!Array.isArray(p.links) || p.links.length > 12 || !p.links.every((l: any) => str(l.label, 40) && str(l.handle, 60) && isUrl(l.url))) return "links";
-  if (!Array.isArray(p.awards) || p.awards.length > 8 || !p.awards.every((a: any) => str(a, 120))) return "text";
-  if (!Array.isArray(p.works) || p.works.length > 16 || !p.works.every((w: any) => isUrl(w.src) && str(w.title, 80) && (w.detail === undefined || str(w.detail, 120)))) return "works";
-  if (p.kind !== undefined && p.kind !== "artist" && p.kind !== "collector") return "bad";
-  if (!Array.isArray(p.types) || (p.kind !== "collector" && p.types.length < 1) || p.types.length > 6) return "types";
-  const okType = (t: any) => str(t.id, 24) && str(t.name, 60) && t.name.trim() && str(t.medium, 60) && str(t.blurb, 200)
-    && t.priceUsdc > 0 && t.priceUsdc <= 50
-    && Number.isInteger(t.deliveryDays) && t.deliveryDays >= 1 && t.deliveryDays <= 365 && t.royaltyPct >= 0 && t.royaltyPct <= 50
-    && ["sol", "rosa", "cielo"].includes(t.color) && (t.physical === undefined || typeof t.physical === "boolean")
-    && (t.img === undefined || isUrl(t.img));
-  if (!p.types.every(okType)) return "types";
-  if (!p.donation || typeof p.donation.enabled !== "boolean" || !(p.donation.suggestedUsdc > 0 && p.donation.suggestedUsdc <= 50)) return "donation";
-  if (p.copy !== undefined && (typeof p.copy !== "object" || p.copy === null || Object.entries(p.copy).some(([k, v]) => !(COPY_KEYS as readonly string[]).includes(k) || !str(v, k === "commissionLede" || k === "donateText" ? 400 : 120)))) return "text";
-  if (p.googleEmail !== undefined && p.googleEmail !== "" && !(str(p.googleEmail, 120) && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.googleEmail))) return "email";
-  if (p.terms !== undefined && validateTerms(p.terms)) return "terms";
+/** Limits shared by the editor (maxLength, hints, client check) and the Worker. One source of truth. */
+export const LIMITS = {
+  name: 60, tagline: 120, place: 80, bio: 1200, url: 500, award: 120, awards: 8,
+  linkLabel: 40, linkHandle: 60, links: 12, workTitle: 80, workDetail: 120, works: 16,
+  portfolioNote: 120, types: 6, typeName: 60, typeMedium: 60, typeBlurb: 200,
+  /** Highest commission price: what a testnet collector can load in one go (the faucet load), so a test commission is always payable. */
+  priceMax: FAUCET_LOAD_USDC, daysMax: 365, royaltyMax: 50, donationMax: 50,
+  copyShort: 120, copyLong: 400, email: 120, imageBytes: 3 * 1024 * 1024,
+} as const;
+export const IMAGE_TYPES = /^image\/(webp|png|jpeg|gif)$/;
+
+/** Which field is wrong and why, so the editor can say it in words and focus the field. `path` is e.g. "types.2.priceUsdc". */
+export type Problem = { path: string; rule: "required" | "max" | "range" | "url" | "format" | "count"; limit?: number };
+const P = (path: string, rule: Problem["rule"], limit?: number): Problem => ({ path, rule, ...(limit === undefined ? {} : { limit }) });
+const len = (v: unknown, max: number, path: string, required = false): Problem | null =>
+  typeof v !== "string" ? P(path, "format") : required && !v.trim() ? P(path, "required") : v.length > max ? P(path, "max", max) : null;
+const first = (...ps: (Problem | null)[]) => ps.find(Boolean) || null;
+
+/** Shared validation (the editor runs it before sending; the Worker runs it before saving). Returns the first problem or null. */
+export function checkProfile(p: any): Problem | null {
+  if (!p || typeof p !== "object") return P("profile", "format");
+  if (!SLUG_RE.test(p.slug || "")) return P("slug", "format");
+  let r = first(len(p.name, LIMITS.name, "name", true), len(p.tagline, LIMITS.tagline, "tagline"), len(p.place, LIMITS.place, "place"), len(p.bio, LIMITS.bio, "bio"));
+  if (r) return r;
+  if (p.avatar && !isUrl(p.avatar)) return P("avatar", "url");
+  if (p.portfolio) {
+    if (!isUrl(p.portfolio.url)) return P("portfolio.url", "url");
+    if (!str(p.portfolio.note, LIMITS.portfolioNote)) return P("portfolio.note", "max", LIMITS.portfolioNote);
+  }
+  if (!Array.isArray(p.links)) return P("links", "format");
+  if (p.links.length > LIMITS.links) return P("links", "count", LIMITS.links);
+  for (let i = 0; i < p.links.length; i++) {
+    const l = p.links[i] || {};
+    r = first(len(l.label, LIMITS.linkLabel, `links.${i}.label`), len(l.handle, LIMITS.linkHandle, `links.${i}.handle`), isUrl(l.url) ? null : P(`links.${i}.url`, "url"));
+    if (r) return r;
+  }
+  if (!Array.isArray(p.awards)) return P("awards", "format");
+  if (p.awards.length > LIMITS.awards) return P("awards", "count", LIMITS.awards);
+  for (let i = 0; i < p.awards.length; i++) if ((r = len(p.awards[i], LIMITS.award, `awards.${i}`))) return r;
+  if (!Array.isArray(p.works)) return P("works", "format");
+  if (p.works.length > LIMITS.works) return P("works", "count", LIMITS.works);
+  for (let i = 0; i < p.works.length; i++) {
+    const w = p.works[i] || {};
+    r = first(isUrl(w.src) ? null : P(`works.${i}.src`, "url"), len(w.title, LIMITS.workTitle, `works.${i}.title`), w.detail === undefined ? null : len(w.detail, LIMITS.workDetail, `works.${i}.detail`));
+    if (r) return r;
+  }
+  if (p.kind !== undefined && p.kind !== "artist" && p.kind !== "collector") return P("kind", "format");
+  if (!Array.isArray(p.types)) return P("types", "format");
+  if (p.kind !== "collector" && p.types.length < 1) return P("types", "required");
+  if (p.types.length > LIMITS.types) return P("types", "count", LIMITS.types);
+  for (let i = 0; i < p.types.length; i++) {
+    const t = p.types[i] || {}, k = `types.${i}.`;
+    if (!str(t.id, 24)) return P(k + "id", "format");
+    if ((r = first(len(t.name, LIMITS.typeName, k + "name", true), len(t.medium, LIMITS.typeMedium, k + "medium"), len(t.blurb, LIMITS.typeBlurb, k + "blurb")))) return r;
+    if (!(Number.isFinite(t.priceUsdc) && t.priceUsdc > 0 && t.priceUsdc <= LIMITS.priceMax)) return P(k + "priceUsdc", "range", LIMITS.priceMax);
+    if (!(Number.isInteger(t.deliveryDays) && t.deliveryDays >= 1 && t.deliveryDays <= LIMITS.daysMax)) return P(k + "deliveryDays", "range", LIMITS.daysMax);
+    if (!(t.royaltyPct >= 0 && t.royaltyPct <= LIMITS.royaltyMax)) return P(k + "royaltyPct", "range", LIMITS.royaltyMax);
+    if (!["sol", "rosa", "cielo"].includes(t.color)) return P(k + "color", "format");
+    if (t.physical !== undefined && typeof t.physical !== "boolean") return P(k + "physical", "format");
+    if (t.img !== undefined && !isUrl(t.img)) return P(k + "img", "url");
+  }
+  if (!p.donation || typeof p.donation.enabled !== "boolean") return P("donation", "format");
+  if (!(p.donation.suggestedUsdc > 0 && p.donation.suggestedUsdc <= LIMITS.donationMax)) return P("donation.suggestedUsdc", "range", LIMITS.donationMax);
+  if (p.copy !== undefined) {
+    if (typeof p.copy !== "object" || p.copy === null) return P("copy", "format");
+    for (const [k, v] of Object.entries(p.copy)) {
+      if (!(COPY_KEYS as readonly string[]).includes(k)) return P(`copy.${k}`, "format");
+      if (!str(v, k === "commissionLede" || k === "donateText" ? LIMITS.copyLong : LIMITS.copyShort)) return P(`copy.${k}`, "max", k === "commissionLede" || k === "donateText" ? LIMITS.copyLong : LIMITS.copyShort);
+    }
+  }
+  if (p.googleEmail !== undefined && p.googleEmail !== "" && !(str(p.googleEmail, LIMITS.email) && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.googleEmail))) return P("googleEmail", "format");
+  if (p.terms !== undefined) {
+    const e = validateTerms(p.terms);
+    if (e) return P("terms.custom", p.terms?.mode === "custom" && !(p.terms.custom || "").trim() ? "required" : "max", 4000);
+  }
   return null;
+}
+
+/** Coarse error key, kept for the Worker's `invalid_<key>` responses. */
+export function validateProfile(p: any): string | null {
+  const pr = checkProfile(p);
+  if (!pr) return null;
+  const root = pr.path.split(".")[0];
+  return ["slug", "name", "avatar", "portfolio", "links", "works", "types", "donation", "terms"].includes(root) ? root
+    : root === "googleEmail" ? "email" : root === "profile" || root === "kind" ? "bad" : "text";
 }
 
 /** A physical original (paper, canvas, etc.), as opposed to a digital file. */

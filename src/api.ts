@@ -1,14 +1,22 @@
-import type { Artist } from "./artist";
+import { IMAGE_TYPES, LIMITS, type Artist, type Problem } from "./artist";
 import type { Signer } from "./stellar";
 import { err } from "./i18n";
 
 export type Me = { session: { address?: string; email?: string; username?: string; name?: string; kind?: "wallet" | "google" | "password" } | null; profile: { slug: string; name: string; avatar: string } | null };
 export type ProfileView = Artist & { canEdit: boolean; hasGoogle: boolean };
 
+/** An API failure: `message` is readable, `code` is the server's key, `problem` names the field when a profile was rejected. */
+export class ApiError extends Error {
+  constructor(message: string, readonly code: string, readonly problem?: Problem) { super(message); }
+}
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(path, { credentials: "same-origin", ...init });
+  let r: Response;
+  try { r = await fetch(path, { credentials: "same-origin", ...init }); } catch { throw new ApiError(err("network"), "network"); }
   const j: any = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(err(String(j.error || "generic").replace(/^invalid_.*/, "invalid")));
+  if (!r.ok) {
+    const code = String(j.error || "generic");
+    throw new ApiError(err(code.replace(/^invalid_.*/, "invalid")), code, j.field ? { path: j.field, rule: j.rule, limit: j.limit } : undefined);
+  }
   return j as T;
 }
 const put = (body: unknown, method = "PUT"): RequestInit => ({ method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -63,8 +71,8 @@ export const byAddress = (a: string) => {
   return nameCache.get(a)!;
 };
 
-/** Resize in the browser (max 1400px, webp) and upload to R2. */
-export async function upload(file: File): Promise<string> {
+/** Resize in the browser (max 1400px, webp) and upload to R2. `onProgress` gets 0..1 while the bytes go up. */
+export async function upload(file: File, onProgress?: (done: number) => void): Promise<string> {
   const bmp = await createImageBitmap(file).catch(() => null);
   let blob: Blob = file;
   if (bmp) {
@@ -74,10 +82,23 @@ export async function upload(file: File): Promise<string> {
     c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
     blob = await new Promise<Blob>((res) => c.toBlob((b) => res(b || file), "image/webp", 0.85));
   }
-  const r = await fetch("/api/upload", { method: "POST", headers: { "content-type": blob.type || "image/webp" }, body: blob, credentials: "same-origin" });
-  const j: any = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(err("upload"));
-  return j.url;
+  const type = blob.type || "image/webp";
+  if (!IMAGE_TYPES.test(type)) throw new ApiError(err("bad_type"), "bad_type");
+  if (blob.size > LIMITS.imageBytes) throw new ApiError(err("too_big"), "too_big");
+  return new Promise<string>((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", "/api/upload");
+    x.setRequestHeader("content-type", type);
+    x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(e.loaded / e.total); };
+    x.onerror = x.ontimeout = () => reject(new ApiError(err("network"), "network"));
+    x.onload = () => {
+      let j: any = {}; try { j = JSON.parse(x.responseText); } catch {}
+      if (x.status >= 200 && x.status < 300 && j.url) return resolve(j.url);
+      const code = String(j.error || "upload");
+      reject(new ApiError(err(["bad_type", "too_big", "login"].includes(code) ? code : "upload"), code));
+    };
+    x.send(blob);
+  });
 }
 
 export type JournalEntry = { at: number; kind: "note" | "sketch" | "progress" | "registry"; text: string; img?: string; hash?: string };

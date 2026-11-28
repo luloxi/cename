@@ -3,13 +3,14 @@ import { Keypair } from "@stellar/stellar-sdk";
 import * as S from "./stellar";
 import * as API from "./api";
 import { CONTRACT_ID, accLink, txLink } from "./config";
-import { COPY_KEYS, KATHO, KATHO_SLUG, SLUG_RE, isPhysical, type Artist, type CommissionType, type CopyKey, type LinkItem } from "./artist";
+import { COPY_KEYS, KATHO, KATHO_SLUG, LIMITS, SLUG_RE, checkProfile, isPhysical, type Artist, type CommissionType, type CopyKey, type LinkItem } from "./artist";
 import { DICTS, setLangGlobal, type Lang, type T } from "./i18n";
 import { DNDA, TOKEN, type Page } from "./content";
 import { ShareButton } from "./Share";
 import { PastCommissions } from "./PastCommissions";
 import { ArtistTermsBox, TermsFields } from "./TermsFields";
 import { cleanTerms, hashTerms, renderTerms } from "./terms";
+import { describeProblem } from "./profileProblem";
 
 // ---------- routing ----------
 type Sub = { page: "perfil" } | { page: "encargar"; type: string } | { page: "encargo"; id: number } | { page: "cert"; id: number } | { page: "artista" };
@@ -985,39 +986,51 @@ const COLORS: CommissionType["color"][] = ["cielo", "rosa", "sol"];
 
 function Uploader({ t, onUrl, multiple, label, run }: any) {
   const ref = useRef<HTMLInputElement>(null);
+  const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
   return (
-    <label className="btn small-btn file">
-      {label}
-      <input ref={ref} type="file" accept="image/*" multiple={multiple} className="sr" onChange={async (e) => {
-        const files = [...(e.target.files || [])];
-        if (!files.length) return;
-        await run(t.uploading, async () => { for (const f of files) onUrl(await API.upload(f)); });
-        if (ref.current) ref.current.value = "";
-      }} />
-    </label>
+    <>
+      <label className="btn small-btn file">
+        {label}
+        <input ref={ref} type="file" accept="image/*" multiple={multiple} className="sr" onChange={async (e) => {
+          const files = [...(e.target.files || [])];
+          if (!files.length) return;
+          await run(t.uploading, async () => {
+            for (const [i, f] of files.entries()) {
+              try {
+                setNote({ text: t.uploadingN(i + 1, files.length, 0) });
+                onUrl(await API.upload(f, (x) => setNote({ text: t.uploadingN(i + 1, files.length, Math.round(x * 100)) })));
+              } catch (er: any) { setNote({ text: `${f.name}: ${er?.message || ""}`, bad: true }); return; }
+            }
+            setNote(null);
+          });
+          if (ref.current) ref.current.value = "";
+        }} />
+      </label>
+      {note && <span className={`small upload-note ${note.bad ? "bad" : ""}`} role="status">{note.text}</span>}
+    </>
   );
 }
 
 function IdentityFields({ t, d, set, run, create, slugState }: any) {
   return (<>
-    <label>{t.name}<input value={d.name} onChange={(e) => set({ name: e.target.value, ...(create && !slugState.touched ? { slug: toSlug(e.target.value) } : {}) })} maxLength={60} placeholder="Ana Pintora" /></label>
+    <label>{t.name}<input data-path="name" value={d.name} onChange={(e) => set({ name: e.target.value, ...(create && !slugState.touched ? { slug: toSlug(e.target.value) } : {}) })} maxLength={LIMITS.name} placeholder="Ana Pintora" /></label>
     {create && (
       <label>{t.handle}
         <span className="handle"><span className="mono">cename.lulox.com.ar/@</span><input value={d.slug} onChange={(e) => { slugState.touch(); set({ slug: toSlug(e.target.value) }); }} maxLength={24} /></span>
         {d.slug && <span className={`hint ${slugState.free ? "ok" : "bad"}`}>{slugState.free === null ? "…" : slugState.free ? t.handleFree : t.handleTaken}</span>}
       </label>
     )}
-    <label>{t.tagline}<input value={d.tagline} onChange={(e) => set({ tagline: e.target.value })} maxLength={120} /></label>
-    <label>{t.place}<input value={d.place} onChange={(e) => set({ place: e.target.value })} maxLength={80} /></label>
+    <label>{t.tagline}<input data-path="tagline" value={d.tagline} onChange={(e) => set({ tagline: e.target.value })} maxLength={LIMITS.tagline} /></label>
+    <label>{t.place}<input data-path="place" value={d.place} onChange={(e) => set({ place: e.target.value })} maxLength={LIMITS.place} /></label>
     <div className="photo-row">
       {d.avatar ? <img className="avatar mini" src={d.avatar} alt="" /> : <span className="avatar mini initial" aria-hidden>{(d.name || "·").charAt(0)}</span>}
       <div className="grow">
         <span className="flabel">{t.photo}</span>
         <div className="row"><Uploader t={t} run={run} label={t.uploadPhoto} onUrl={(u: string) => set({ avatar: u })} /></div>
-        <input aria-label={t.orPaste} placeholder={t.orPaste} value={d.avatar} onChange={(e) => set({ avatar: e.target.value })} />
+        <input data-path="avatar" aria-label={t.orPaste} placeholder={t.orPaste} value={d.avatar} onChange={(e) => set({ avatar: e.target.value })} />
       </div>
     </div>
-    <label>{t.yourBio}<textarea rows={4} value={d.bio} onChange={(e) => set({ bio: e.target.value })} maxLength={1200} /></label>
+    <label>{t.yourBio}<textarea data-path="bio" rows={4} value={d.bio} onChange={(e) => set({ bio: e.target.value })} maxLength={LIMITS.bio} /></label>
   </>);
 }
 const toSlug = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9_]+/g, "").slice(0, 24);
@@ -1025,13 +1038,13 @@ const toSlug = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-
 function LinksWorksFields({ t, d, set, run }: any) {
   const setLink = (i: number, k: keyof LinkItem, v: string) => set({ links: d.links.map((l: LinkItem, j: number) => (j === i ? { ...l, [k]: v } : l)) });
   return (<>
-    <label>{t.portfolioUrl}<input value={d.portfolio?.url || ""} onChange={(e) => set({ portfolio: { label: "Portfolio", url: e.target.value, note: d.portfolio?.note || "" } })} placeholder="tunombre.com" /></label>
+    <label>{t.portfolioUrl}<input data-path="portfolio.url" value={d.portfolio?.url || ""} onChange={(e) => set({ portfolio: { label: "Portfolio", url: e.target.value, note: d.portfolio?.note || "" } })} placeholder="tunombre.com" /></label>
     <fieldset className="plain"><legend>{t.links}</legend>
       {d.links.map((l: LinkItem, i: number) => (
         <div className="link-row" key={i}>
-          <input aria-label={t.linkLabel} placeholder={t.linkLabel} value={l.label} onChange={(e) => setLink(i, "label", e.target.value)} />
-          <input aria-label={t.linkUrl} placeholder="instagram.com/…" value={l.url} onChange={(e) => setLink(i, "url", e.target.value)} />
-          <input aria-label={t.linkHandle} placeholder="@usuario" value={l.handle} onChange={(e) => setLink(i, "handle", e.target.value)} />
+          <input data-path={`links.${i}.label`} maxLength={LIMITS.linkLabel} aria-label={t.linkLabel} placeholder={t.linkLabel} value={l.label} onChange={(e) => setLink(i, "label", e.target.value)} />
+          <input data-path={`links.${i}.url`} aria-label={t.linkUrl} placeholder="instagram.com/…" value={l.url} onChange={(e) => setLink(i, "url", e.target.value)} />
+          <input data-path={`links.${i}.handle`} maxLength={LIMITS.linkHandle} aria-label={t.linkHandle} placeholder="@usuario" value={l.handle} onChange={(e) => setLink(i, "handle", e.target.value)} />
           <button type="button" className="link" onClick={() => set({ links: d.links.filter((_: any, j: number) => j !== i) })}>{t.remove}</button>
         </div>
       ))}
@@ -1042,8 +1055,8 @@ function LinksWorksFields({ t, d, set, run }: any) {
         {d.works.map((w: any, i: number) => (
           <div className="thumb" key={i}>
             {w.src ? <img src={w.src} alt="" /> : <span className="ph" />}
-            <input aria-label={t.workTitle} placeholder={t.workTitle} value={w.title} onChange={(e) => set({ works: d.works.map((x: any, j: number) => (j === i ? { ...x, title: e.target.value } : x)) })} />
-            {!w.src.startsWith("/") && <input aria-label={t.linkUrl} placeholder="https://…" value={w.src} onChange={(e) => set({ works: d.works.map((x: any, j: number) => (j === i ? { ...x, src: e.target.value } : x)) })} />}
+            <input data-path={`works.${i}.title`} maxLength={LIMITS.workTitle} aria-label={t.workTitle} placeholder={t.workTitle} value={w.title} onChange={(e) => set({ works: d.works.map((x: any, j: number) => (j === i ? { ...x, title: e.target.value } : x)) })} />
+            {!w.src.startsWith("/") && <input data-path={`works.${i}.src`} aria-label={t.linkUrl} placeholder="https://…" value={w.src} onChange={(e) => set({ works: d.works.map((x: any, j: number) => (j === i ? { ...x, src: e.target.value } : x)) })} />}
             <button type="button" className="link" onClick={() => set({ works: d.works.filter((_: any, j: number) => j !== i) })}>{t.remove}</button>
           </div>
         ))}
@@ -1069,13 +1082,13 @@ function TypesFields({ t, d, set, run }: any) {
             {x.img ? <button type="button" className="link" onClick={() => setType(i, "img", undefined)}>{t.removePhoto}</button> : null}
           </div>
         </div>
-        <label>{t.name}<input value={x.name} onChange={(e) => setType(i, "name", e.target.value)} maxLength={60} /></label>
-        <label>{t.technique}<input value={x.medium} onChange={(e) => setType(i, "medium", e.target.value)} maxLength={60} /></label>
-        <label>{t.oneLine}<input value={x.blurb} onChange={(e) => setType(i, "blurb", e.target.value)} maxLength={200} /></label>
+        <label>{t.name}<input data-path={`types.${i}.name`} value={x.name} onChange={(e) => setType(i, "name", e.target.value)} maxLength={LIMITS.typeName} /></label>
+        <label>{t.technique}<input data-path={`types.${i}.medium`} value={x.medium} onChange={(e) => setType(i, "medium", e.target.value)} maxLength={LIMITS.typeMedium} /></label>
+        <label>{t.oneLine}<input data-path={`types.${i}.blurb`} value={x.blurb} onChange={(e) => setType(i, "blurb", e.target.value)} maxLength={LIMITS.typeBlurb} /></label>
         <div className="grid3">
-          <label>{t.valueUsdc}<input type="number" min="0.1" max="50" step="0.1" value={x.priceUsdc} onChange={(e) => setType(i, "priceUsdc", e.target.value)} /></label>
-          <label>{t.deliveryDays}<input type="number" min="1" max="365" step="1" value={x.deliveryDays} onChange={(e) => setType(i, "deliveryDays", e.target.value)} /></label>
-          <label>{t.royaltiesPct}<input type="number" min="0" max="50" value={x.royaltyPct} onChange={(e) => setType(i, "royaltyPct", e.target.value)} /></label>
+          <label>{t.valueUsdc}<input data-path={`types.${i}.priceUsdc`} type="number" inputMode="decimal" min="0.1" max={LIMITS.priceMax} step="any" value={x.priceUsdc} onChange={(e) => setType(i, "priceUsdc", e.target.value)} /></label>
+          <label>{t.deliveryDays}<input data-path={`types.${i}.deliveryDays`} type="number" inputMode="numeric" min="1" max={LIMITS.daysMax} step="1" value={x.deliveryDays} onChange={(e) => setType(i, "deliveryDays", e.target.value)} /></label>
+          <label>{t.royaltiesPct}<input data-path={`types.${i}.royaltyPct`} type="number" inputMode="decimal" min="0" max={LIMITS.royaltyMax} step="any" value={x.royaltyPct} onChange={(e) => setType(i, "royaltyPct", e.target.value)} /></label>
         </div>
         {d.types.length > 1 && <button type="button" className="link" onClick={() => set({ types: d.types.filter((_: any, j: number) => j !== i) })}>{t.remove}</button>}
       </fieldset>
@@ -1085,7 +1098,7 @@ function TypesFields({ t, d, set, run }: any) {
     <fieldset className="type-edit sol">
       <legend>{t.donations}</legend>
       <label className="check"><input type="checkbox" checked={d.donation.enabled} onChange={(e) => set({ donation: { ...d.donation, enabled: e.target.checked } })} /> {t.showDonation}</label>
-      <label>{t.suggested}<input type="number" min="0.5" max="50" step="0.5" value={d.donation.suggestedUsdc} onChange={(e) => set({ donation: { ...d.donation, suggestedUsdc: e.target.value } })} /></label>
+      <label>{t.suggested}<input data-path="donation.suggestedUsdc" type="number" inputMode="decimal" min="0.5" max={LIMITS.donationMax} step="any" value={d.donation.suggestedUsdc} onChange={(e) => set({ donation: { ...d.donation, suggestedUsdc: e.target.value } })} /></label>
     </fieldset>
   </>);
 }
@@ -1098,9 +1111,57 @@ function useDraft(init: Artist) {
 
 function Editor({ t, P, signer, run, setToast, busy, me, signIn }: any) {
   const pub: API.ProfileView = P.published;
+  const lang = t === DICTS.en ? "en" : "es";
   const { d, set, setD } = useDraft(P.artist);
-  useEffect(() => setD(P.artist), [P.artist.slug, pub.canEdit, JSON.stringify(P.artist.types)]);
-  const save = () => run(t.saving, async () => { await API.saveProfile(clean(d), signer); P.saveLocal(null); setToast({ msg: t.saved }); });
+  const slug = P.artist.slug;
+  const draftKey = `cename.draft.${slug}`;
+  const formRef = useRef<HTMLDivElement>(null);
+  const [problem, setProblem] = useState("");
+  const [restored, setRestored] = useState(false);
+  const json = (a: Artist) => JSON.stringify(clean(a));
+  const dirty = useMemo(() => json(d) !== json(P.artist), [d, P.artist]);
+  const dirtyRef = useRef(false); dirtyRef.current = dirty;
+  // The form follows the published profile, except while there are unsaved edits (never overwrite what she typed).
+  useEffect(() => { if (!dirtyRef.current) setD(P.artist); }, [slug, pub.canEdit, JSON.stringify(P.artist.types)]);
+  // Unsaved edits survive a failed save, a reload or a closed tab: kept in this browser until saved.
+  useEffect(() => {
+    if (!pub.canEdit) return;
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (!raw) return;
+      const saved: Artist = JSON.parse(raw);
+      if (json(saved) === json(P.artist)) return localStorage.removeItem(draftKey);
+      setD({ ...P.artist, ...saved, address: P.artist.address }); setRestored(true);
+    } catch { localStorage.removeItem(draftKey); }
+  }, [slug, pub.canEdit]);
+  useEffect(() => {
+    if (!pub.canEdit) return;
+    try { dirty ? localStorage.setItem(draftKey, JSON.stringify(d)) : localStorage.removeItem(draftKey); } catch {}
+  }, [d, dirty, pub.canEdit]);
+  const discardDraft = () => { localStorage.removeItem(draftKey); setD(P.artist); setRestored(false); setProblem(""); };
+  // Say which field to fix, and take her there.
+  const fail = (pr: { path: string }, text: string) => {
+    setProblem(text);
+    const el = formRef.current?.querySelector<HTMLElement>(`[data-path="${pr.path}"]`);
+    formRef.current?.querySelectorAll("[aria-invalid]").forEach((x) => x.removeAttribute("aria-invalid"));
+    if (el) { el.setAttribute("aria-invalid", "true"); el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); }
+  };
+  const clearProblem = () => { if (problem) { setProblem(""); formRef.current?.querySelectorAll("[aria-invalid]").forEach((x) => x.removeAttribute("aria-invalid")); } };
+  const save = async () => {
+    setProblem("");
+    const c = clean(d);
+    const pr = checkProfile({ ...c, slug });
+    if (pr) return fail(pr, describeProblem(pr, c, lang));
+    await run(t.saving, async () => {
+      try { await API.saveProfile(c, signer); }
+      catch (e: any) {
+        if (e?.problem) return fail(e.problem, describeProblem(e.problem, c, lang));
+        return setProblem(e?.message || String(e));
+      }
+      localStorage.removeItem(draftKey); setRestored(false);
+      P.saveLocal(null); setToast({ msg: t.saved });
+    });
+  };
   const canSign = signer && signer.address === pub.address && !pub.canEdit;
   return (
     <>
@@ -1110,18 +1171,21 @@ function Editor({ t, P, signer, run, setToast, busy, me, signIn }: any) {
         <h2 className="h">{t.studioTitle}</h2>
         <p>{t.studioText}</p>
         {P.local && <p className="note">{t.localChanges} <button className="link" onClick={() => P.saveLocal(null)}>{t.discard}</button></p>}
-        <div className="form">
+        {restored && <p className="note">{t.draftRestored} <button className="link" onClick={discardDraft}>{t.discardDraft}</button></p>}
+        <div className="form" ref={formRef} onInput={clearProblem}>
           {d.kind !== "collector" && <TypesFields t={t} d={d} set={set} run={run} />}
           {d.kind !== "collector" && <TermsFields t={t} lang={t === DICTS.en ? "en" : "es"} d={d} set={set} />}
           {pub.canEdit && (<>
             <IdentityFields t={t} d={d} set={set} run={run} />
             <LinksWorksFields t={t} d={d} set={set} run={run} />
             <CopyFields t={t} d={d} set={set} />
-            <label>{t.googleEdit}<input type="email" value={d.googleEmail || ""} onChange={(e) => set({ googleEmail: e.target.value })} placeholder="tu@gmail.com" /></label>
+            <label>{t.googleEdit}<input data-path="googleEmail" type="email" value={d.googleEmail || ""} onChange={(e) => set({ googleEmail: e.target.value })} placeholder="tu@gmail.com" /></label>
           </>)}
-          {!pub.canEdit && <label>{t.yourBio}<textarea rows={4} value={d.bio} onChange={(e) => set({ bio: e.target.value })} maxLength={1200} /></label>}
+          {!pub.canEdit && <label>{t.yourBio}<textarea data-path="bio" rows={4} value={d.bio} onChange={(e) => set({ bio: e.target.value })} maxLength={LIMITS.bio} /></label>}
           {P.isKatho && !pub.canEdit && <button className="btn wide" onClick={() => { const c = clean(d); P.saveLocal({ types: c.types, bio: c.bio, donation: c.donation, terms: c.terms }); setToast({ msg: t.savedLocal }); }}>{t.saveLocal}</button>}
-          {pub.canEdit ? <button className="btn ink wide" disabled={!!busy} onClick={save}>{t.saveProfile}</button>
+          {pub.canEdit && problem && <p className="note err" role="alert"><span><b>{t.saveFailed}</b> {problem} {t.changesKept}</span></p>}
+          {pub.canEdit ? <><button className="btn ink wide" disabled={!!busy} onClick={save}>{t.saveProfile}</button>
+            <p className="small save-state" role="status">{busy ? busy : dirty ? t.unsaved : t.allSaved}</p></>
             : canSign ? <button className="btn ink wide" disabled={!!busy} onClick={signIn}>{t.signToEdit}</button>
             : <p className="small">{t.notOwnerDemo()}</p>}
           {!pub.canEdit && pub.hasGoogle && <GoogleButton t={t} run={run} />}
@@ -1148,7 +1212,12 @@ function Create({ t, signer, wallet, demo, setupDemo, connect, run, setToast, bu
   useEffect(() => { if (!wallet && demo && role !== "artist") pickRole("artist"); }, [demo, wallet, role]);
   const publish = () => run(t.publishing, async () => {
     const base = d.kind === "collector" ? { ...d, types: [], donation: { enabled: false, suggestedUsdc: 1 } } : d;
-    const r = await API.createProfile(clean({ ...base, address: signer.address }), signer);
+    const c = clean({ ...base, address: signer.address });
+    const pr = checkProfile(c);
+    if (pr) { setToast({ msg: describeProblem(pr, c, t === DICTS.en ? "en" : "es"), err: true }); return; }
+    let r: { slug: string };
+    try { r = await API.createProfile(c, signer); }
+    catch (e: any) { if (e?.problem) { setToast({ msg: describeProblem(e.problem, c, t === DICTS.en ? "en" : "es"), err: true }); return; } throw e; }
     setToast({ msg: t.published });
     location.href = `/@${r.slug}`;
   });
@@ -1689,8 +1758,8 @@ function CopyFields({ t, d, set }: any) {
       {COPY_KEYS.map((k) => (
         <label key={k}>{t.copyLabels[k]}
           {k === "commissionLede" || k === "donateText"
-            ? <textarea rows={3} maxLength={400} value={v[k] || ""} placeholder={t.pcopy[k]} onChange={(e) => up(k, e.target.value)} />
-            : <input maxLength={120} value={v[k] || ""} placeholder={t.pcopy[k]} onChange={(e) => up(k, e.target.value)} />}
+            ? <textarea data-path={`copy.${k}`} rows={3} maxLength={LIMITS.copyLong} value={v[k] || ""} placeholder={t.pcopy[k]} onChange={(e) => up(k, e.target.value)} />
+            : <input data-path={`copy.${k}`} maxLength={LIMITS.copyShort} value={v[k] || ""} placeholder={t.pcopy[k]} onChange={(e) => up(k, e.target.value)} />}
         </label>
       ))}
     </fieldset>
