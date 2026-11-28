@@ -1,4 +1,5 @@
 import { DEFAULT_BUILDER, contractNote, contractRules, normalizeBuilder, renderTerms, type ArtistTerms, type TermsBuilder } from "./terms";
+import { CenameMark } from "./CenameMark";
 import type { T } from "./i18n";
 import type { Artist } from "./artist";
 
@@ -16,7 +17,7 @@ export function TermsFields({ t, lang, d, set }: { t: T; lang: "es" | "en"; d: A
       <legend className="label">{t.myTerms}</legend>
       <p className="small hint">{t.myTermsHint}</p>
       <div className="terms-locked">
-        <p className="label">{t.termsLockedH}</p>
+        <p className="label">{t.termsLockedH} <CenameMark className="seal-mark" /></p>
         <div className="terms-preview-body">{contractRules(lang).split(/\n\n+/).map((p, i) => <p key={i}>{p}</p>)}</div>
         <p className="small hint">{t.termsLockedHint}</p>
       </div>

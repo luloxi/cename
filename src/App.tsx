@@ -9,6 +9,7 @@ import { DNDA, TOKEN, type Page } from "./content";
 import { ShareButton } from "./Share";
 import { PastCommissions } from "./PastCommissions";
 import { ArtistTermsBox, TermsFields } from "./TermsFields";
+import { CenameMark } from "./CenameMark";
 import { cleanTerms, hashTerms, renderTerms } from "./terms";
 import { describeProblem } from "./profileProblem";
 
@@ -25,7 +26,7 @@ const parseSub = (): Sub => {
 const pathSlug = () => { const m = decodeURIComponent(location.pathname).match(/^\/@([a-z0-9_]+)\/?$/); return m ? m[1] : null; };
 const isCreate = () => /^\/(crear|create)\/?$/.test(location.pathname);
 const isTerms = () => /^\/(terminos|terms)\/?$/.test(location.pathname);
-const infoPage = (): "dnda" | "token" | "mine" | "settings" | null => { const p = location.pathname.replace(/\/$/, ""); return p === "/manual-dnda" ? "dnda" : p === "/tokenizacion" ? "token" : p === "/mis-encargos" ? "mine" : p === "/configuracion" || p === "/settings" ? "settings" : null; };
+const infoPage = (): "dnda" | "token" | "mine" | "settings" | "about" | null => { const p = location.pathname.replace(/\/$/, ""); return p === "/manual-dnda" ? "dnda" : p === "/tokenizacion" ? "token" : p === "/mis-encargos" ? "mine" : p === "/configuracion" || p === "/settings" ? "settings" : p === "/sobre" || p === "/about" || p === "/sobre-cename" ? "about" : null; };
 const scrollTop = () => window.scrollTo({ top: 0, left: 0, behavior: "instant" });
 const go = (h: string) => { location.hash = h; scrollTop(); };
 
@@ -308,7 +309,7 @@ export default function App() {
   return (
     <div className="paper">
       <header className="top">
-        <a className="logo" href="/">CENAME</a>
+        <a className="logo" href="/"><CenameMark className="logo-mark" />CENAME</a>
         <Controls {...ctx} prefs={prefs} signOut={signOut} leaveDemo={() => { localStorage.removeItem("cename.demo"); setDemo(null); }} switchAccount={() => { signOut(); localStorage.removeItem("cename.demo"); setDemo(null); openLogin(true); }} />
       </header>
       {enterOpen && !meState.session && <LoginModal {...ctx} toast={toast} clearToast={() => setToast(null)} loginPassword={loginPassword} loginGoogle={loginGoogle} loginFreighter={loginFreighter} loginKit={loginKit} onClose={() => setEnterOpen(false)} />}
@@ -322,7 +323,7 @@ export default function App() {
       )}
       {busy && <div className="note busy" role="status"><span className="dots" />{busy}</div>}
       <main>
-        {landing ? <Landing {...ctx} /> : terms ? <Terms t={t} /> : info === "settings" ? <Settings {...ctx} /> : info === "dnda" ? <DndaManual t={t} /> : info === "token" ? <Tokenization t={t} /> : info === "mine" ? <Mine {...ctx} /> : create ? <Create {...ctx} /> : !P.artist ? (
+        {landing ? <Landing {...ctx} /> : terms ? <Terms t={t} /> : info === "about" ? <About t={t} /> : info === "settings" ? <Settings {...ctx} /> : info === "dnda" ? <DndaManual t={t} /> : info === "token" ? <Tokenization t={t} /> : info === "mine" ? <Mine {...ctx} /> : create ? <Create {...ctx} /> : !P.artist ? (
           <section className="sheet"><p className="mono">{P.loading ? t.loading : t.notFoundProfile}</p>{!P.loading && <a href="/">{t.back}</a>}</section>
         ) : (<>
           {sub.page === "perfil" && <Profile {...ctx} />}
@@ -333,18 +334,19 @@ export default function App() {
         </>)}
       </main>
       <footer className="foot">
-        <p>{t.footer}</p>
-        <p className="credits">
-          {t.creditsLead} <a href="https://lulox.com.ar" target="_blank" rel="noreferrer">Lulox</a> {t.creditsAnd} <a href="https://kathonejo.com" target="_blank" rel="noreferrer">Kathonejo</a>.
-        </p>
-        <p className="credits-nets">
-          <span>Lulox: <a href="https://github.com/luloxi" target="_blank" rel="noreferrer">GitHub</a> · <a href="https://x.com/LuloxDev" target="_blank" rel="noreferrer">X</a> · <a href="https://instagram.com/lulo.bianco" target="_blank" rel="noreferrer">Instagram</a></span>
-          <span>Kathonejo: <a href="https://www.instagram.com/kathonejo" target="_blank" rel="noreferrer">Instagram</a> · <a href="https://x.com/kathonejo" target="_blank" rel="noreferrer">X</a> · <a href="https://farcaster.xyz/kathonejo" target="_blank" rel="noreferrer">Farcaster</a> · <a href="https://objkt.com/users/tz1RJrNjLgJfuJvWEvBgzBXdbeCnL5SKxMyj" target="_blank" rel="noreferrer">objkt</a></span>
-        </p>
-        <p>
-          <a href="https://github.com/luloxi/cename" target="_blank" rel="noreferrer">{t.code} ↗</a>
-          {" "}· <a href="/crear">{t.createProfile}</a> · <a href="/terminos">{t.termsLink}</a> · <a href="/mis-encargos">{t.myCommissions}</a> · <a href="/tokenizacion">{t.tokenLink}</a>
-        </p>
+        <div className="foot-line">
+          <nav className="foot-info" aria-label={t.footProject}>
+            <span>{t.footer}</span>
+            <a href="/sobre">{t.aboutLink}</a>
+            <a href="https://github.com/luloxi/cename" target="_blank" rel="noreferrer">{t.code} ↗</a>
+            <a href="/terminos">{t.termsLink}</a>
+            <a href="/tokenizacion">{t.footToken}</a>
+          </nav>
+          <nav className="foot-actions" aria-label={t.footAccount}>
+            <a href="/crear">{t.createProfile}</a>
+            <a href="/mis-encargos">{t.myCommissions}</a>
+          </nav>
+        </div>
       </footer>
     </div>
   );
@@ -560,7 +562,7 @@ function Profile(ctx: any) {
                 <p>{ty.blurb}</p>
                 <dl className="terms">
                   <div><dt>{t.value}</dt><dd>{money(ty.priceUsdc)}</dd></div>
-                  <div><dt>{t.payment}</dt><dd>{t.in4}</dd></div>
+                  <div><dt>{t.payment}</dt><dd>{t.in4} <CenameMark className="seal-mark" /></dd></div>
                   <div><dt>{t.delivery}</dt><dd>{t.days(ty.deliveryDays)}</dd></div>
                 </dl>
                 <span className="go">{t.commissionCta}</span>
@@ -669,10 +671,22 @@ function ZoomImg({ src, alt }: { src: string; alt: string }) {
 function Donate({ t, P, signer, run, setToast, busy, setupDemo, connect, artistName, setEnterOpen }: any) {
   const a: Artist = P.artist;
   const [free, setFree] = useState("");
+  const [board, setBoard] = useState<API.Donor[] | null>(null);
+  useEffect(() => {
+    let off = false;
+    API.donations(a.slug).then((r) => { if (!off) setBoard(r.donors); }).catch(() => { if (!off) setBoard([]); });
+    return () => { off = true; };
+  }, [a.slug]);
   const give = (amount: number) => {
     if (!(amount > 0) || amount > 50) return setToast({ msg: t.pickAmount, err: true });
     if (signer.address === a.address) return setToast({ msg: t.ownAccount, err: true });
-    run(t.sendingDonation, async () => { const h = await S.donate(signer, a.address, amount); setToast({ msg: t.thanks(fmt(amount), artistName), hash: h }); setFree(""); });
+    run(t.sendingDonation, async () => {
+      const h = await S.donate(signer, a.address, amount);
+      setToast({ msg: t.thanks(fmt(amount), artistName), hash: h });
+      setFree("");
+      try { await API.recordDonation(h); } catch {}
+      try { setBoard((await API.donations(a.slug)).donors); } catch {}
+    });
   };
   return (
     <section className="block">
@@ -692,6 +706,29 @@ function Donate({ t, P, signer, run, setToast, busy, setupDemo, connect, artistN
         ) : (
           <div className="enter">
             <button className="btn ink" disabled={!!busy} onClick={() => setEnterOpen(true)}>{t.login}</button>
+          </div>
+        )}
+        {board && (
+          <div className="donate-board">
+            <h3>{t.boardTitle}</h3>
+            {board.length === 0 ? <p className="small">{t.boardEmpty}</p> : (
+              <ol>
+                {board.map((d) => {
+                  const href = d.slug ? `/@${d.slug}` : txLink(d.hash);
+                  const label = d.name || (d.slug ? `@${d.slug}` : short(d.address));
+                  return (
+                    <li key={d.hash} className={d.rank <= 3 ? `r${d.rank}` : undefined}>
+                      <a href={href} target={d.slug ? undefined : "_blank"} rel={d.slug ? undefined : "noreferrer"}>
+                        <span className="rank mono">{d.rank}</span>
+                        <span className="name">{label}</span>
+                        <span className="amt">{money(d.amount)}</span>
+                      </a>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+            <p className="small hint">{t.boardHint}</p>
           </div>
         )}
       </div>
@@ -882,6 +919,7 @@ function Ticket({ id, t, signer, run, setToast, tick, busy, demo, nameOf, resolv
         <p className="date">{fecha(created)}</p>
         <h2 className="h">{c.title}</h2>
         <blockquote>«{c.brief}»</blockquote>
+        <p className="label"><CenameMark className="seal-mark" />{t.milestonesLabel}</p>
         <ol className="milestones" aria-label={t.milestonesLabel}>
           {MILESTONES.map((m, i) => {
             const done = st !== 7 ? st >= m.paidAt : c.released >= quarter * BigInt(i + 1);
@@ -981,7 +1019,7 @@ function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: 
     <>
       <a className="back" href={`#/encargo/${c.commission_id}`}>{t.backCommission}</a>
       <section className="sheet cert">
-        <p className="label">{t.certNo} {pad(c.id)}</p>
+        <p className="label"><CenameMark className="seal-mark" />{t.certNo} {pad(c.id)}</p>
         <h2 className="title">{c.title}</h2>
         <p className="cert-text">{t.certText(nameOf(c.artist), nameOf(c.collector), fecha(d), usd(c.amount), c.royalty_bps / 100)}</p>
         <WorkPreview url={c.work_url} alt={t.deliveredWork} />
@@ -1415,6 +1453,44 @@ function Journal({ id, t, isArtist, run, tick, signer, artistAddr }: any) {
   );
 }
 
+
+function About({ t }: any) {
+  useEffect(() => { document.title = `${t.aboutTitle} · CENAME`; }, [t]);
+  return (
+    <>
+      <a className="back" href="/">{t.back}</a>
+      <article className="sheet longpage about-page">
+        <h1 className="h"><CenameMark className="seal-mark" />{t.aboutTitle}</h1>
+        {t.aboutBody.map((p: string) => <p key={p}>{p}</p>)}
+        <p>{t.aboutCode}{" "}<a href="https://github.com/luloxi/cename" target="_blank" rel="noreferrer">{t.aboutCodeLink} ↗</a></p>
+        <h2 className="h">{t.aboutUsTitle}</h2>
+        <p>{t.aboutUs}</p>
+        <div className="about-people">
+          <section className="about-person">
+            <h3>Lulox</h3>
+            <p className="about-links">
+              <a href="https://lulox.com.ar/" target="_blank" rel="noreferrer">{t.aboutSite} ↗</a>
+              <a href="https://github.com/luloxi" target="_blank" rel="noreferrer">GitHub ↗</a>
+              <a href="https://x.com/LuloxDev" target="_blank" rel="noreferrer">X ↗</a>
+              <a href="https://instagram.com/lulo.bianco" target="_blank" rel="noreferrer">Instagram ↗</a>
+            </p>
+          </section>
+          <section className="about-person">
+            <h3>Kathonejo</h3>
+            <p className="about-links">
+              <a href="https://kathonejo.com/" target="_blank" rel="noreferrer">{t.aboutSite} ↗</a>
+              <a href="https://www.instagram.com/kathonejo" target="_blank" rel="noreferrer">Instagram ↗</a>
+              <a href="https://x.com/kathonejo" target="_blank" rel="noreferrer">X ↗</a>
+              <a href="https://farcaster.xyz/kathonejo" target="_blank" rel="noreferrer">Farcaster ↗</a>
+              <a href="https://objkt.com/users/tz1RJrNjLgJfuJvWEvBgzBXdbeCnL5SKxMyj" target="_blank" rel="noreferrer">objkt ↗</a>
+            </p>
+          </section>
+        </div>
+      </article>
+    </>
+  );
+}
+
 function Terms({ t }: any) {
   useEffect(() => { document.title = `${t.termsTitle} · CENAME`; }, [t]);
   useEffect(() => { if (location.hash === "#regalias") document.getElementById("regalias")?.scrollIntoView(); }, []);
@@ -1422,7 +1498,7 @@ function Terms({ t }: any) {
     <>
       <a className="back" href="/">{t.back}</a>
       <section className="sheet terms">
-        <h1 className="h">{t.termsTitle}</h1>
+        <h1 className="h"><CenameMark className="seal-mark" />{t.termsTitle}</h1>
         {t.termsBody.map(([h, p]: [string, string]) => (<div key={h} className="term" id={/^(Regal|Royal)/.test(h) ? "regalias" : undefined}><h2>{h}</h2><p>{p}</p></div>))}
         <p className="small">{t.termsUpdated}</p>
       </section>
@@ -1850,7 +1926,7 @@ function Landing(ctx: any) {
       <section className="sheet steps">
         <p className="label">{t.landStepsKicker}</p>
         <ol className="steps-list">
-          {t.landSteps.map(([h, p]: [string, string], i: number) => (<li key={i}><span className="step-n" aria-hidden>{i + 1}</span><div><h3>{h}</h3><p>{p}</p></div></li>))}
+          {t.landSteps.map(([h, p]: [string, string], i: number) => (<li key={i}><span className="step-n" aria-hidden>{i + 1}</span><div><h3>{h}{(i === 1 || i === 2) && <CenameMark className="seal-mark" />}</h3><p>{p}</p></div></li>))}
         </ol>
       </section>
       <section className="sheet featured">

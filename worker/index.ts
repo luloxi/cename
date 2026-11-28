@@ -4,7 +4,7 @@
 // - Optional Google sign-in (ID token) when GOOGLE_CLIENT_ID is set
 // - Image uploads to R2, served from /media/*
 import { Account, Address, Asset, xdr, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, StrKey, TransactionBuilder, hash, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
-import { CONTRACT_ID, FAUCET_LOAD_USDC, FAUCET_MAX_BALANCE_USDC, RPC_URL, USDC_ISSUER } from "../src/config";
+import { CONTRACT_ID, FAUCET_LOAD_USDC, FAUCET_MAX_BALANCE_USDC, HORIZON_URL, RPC_URL, USDC_ISSUER } from "../src/config";
 import { IMAGE_TYPES, KATHO, KATHO_SLUG, LIMITS, RESERVED, SLUG_RE, checkProfile, validateProfile, type Artist } from "../src/artist";
 import { KATHO_EXAMPLES, type StoredReview } from "../src/reviews";
 import { bindKV, type D1KV } from "./d1kv";
@@ -603,6 +603,148 @@ async function profileHtml(req: Request, env: Env, url: URL): Promise<Response> 
   return new Response(out, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" } });
 }
 
+
+const DONATE_MEMO = "CENAME donacion";
+const HASH_RE = /^[a-f0-9]{64}$/i;
+const BOARD_TTL = 90;
+const BOARD_TOP = 10;
+
+type DonateRec = { from: string; amount: number; hash: string; at: number };
+type DonorRow = { rank: number; amount: number; name?: string; slug?: string; address: string; hash: string };
+
+const isPrueba = (s: string) => /prueba/i.test(s) || /^e2e[_-]?/i.test(s);
+const money2 = (n: number) => Math.round(n * 100) / 100;
+function isE2eJunk(amounts: number[], hasProfile: boolean) {
+  if (hasProfile) return false;
+  const xs = amounts.map(money2);
+  return xs.length <= 2 && xs.includes(1.5) && xs.every((x) => x === 1.5 || x === 3);
+}
+
+async function horizonPages(url: string, maxPages = 8): Promise<any[]> {
+  const rows: any[] = [];
+  let next: string | undefined = url;
+  for (let i = 0; i < maxPages && next; i++) {
+    const r = await fetch(next);
+    if (!r.ok) break;
+    const j: any = await r.json();
+    const rec = j._embedded?.records || [];
+    rows.push(...rec);
+    const href = j._links?.next?.href as string | undefined;
+    next = rec.length >= 200 && href ? href : undefined;
+  }
+  return rows;
+}
+
+async function scanHorizonDonations(artist: string): Promise<DonateRec[]> {
+  const base = `${HORIZON_URL}/accounts/${artist}`;
+  const [pays, txs] = await Promise.all([
+    horizonPages(`${base}/payments?limit=200&order=desc`),
+    horizonPages(`${base}/transactions?limit=200&order=desc`),
+  ]);
+  const memoOf = new Map<string, string>();
+  for (const tx of txs) {
+    const hash = String(tx.hash || "");
+    if (tx.memo_type === "text" && typeof tx.memo === "string") memoOf.set(hash, tx.memo);
+  }
+  const out: DonateRec[] = [];
+  const seen = new Set<string>();
+  for (const op of pays) {
+    if (op.type !== "payment" || op.transaction_successful === false) continue;
+    if (op.asset_code !== "USDC" || op.asset_issuer !== USDC_ISSUER) continue;
+    if (op.to !== artist) continue;
+    const hash = String(op.transaction_hash || op.hash || "");
+    if (!HASH_RE.test(hash) || seen.has(hash)) continue;
+    const memo = memoOf.get(hash);
+    if (memo !== DONATE_MEMO) continue;
+    const amount = Number(op.amount);
+    if (!(amount > 0)) continue;
+    seen.add(hash);
+    const at = Date.parse(op.created_at || "") || 0;
+    out.push({ from: String(op.from), amount, hash, at });
+  }
+  return out;
+}
+
+async function verifyDonationTx(hash: string): Promise<{ rec: DonateRec; artist: string } | null> {
+  const tr = await fetch(`${HORIZON_URL}/transactions/${hash}`);
+  if (!tr.ok) return null;
+  const tx: any = await tr.json();
+  if (tx.successful === false) return null;
+  if (tx.memo_type !== "text" || tx.memo !== DONATE_MEMO) return null;
+  const or_ = await fetch(`${HORIZON_URL}/transactions/${hash}/operations?limit=50`);
+  if (!or_.ok) return null;
+  const ops = ((await or_.json()) as any)._embedded?.records || [];
+  for (const op of ops) {
+    if (op.type !== "payment") continue;
+    if (op.asset_code !== "USDC" || op.asset_issuer !== USDC_ISSUER) continue;
+    const amount = Number(op.amount);
+    if (!(amount > 0) || !op.to || !op.from) continue;
+    const at = Date.parse(op.created_at || tx.created_at || "") || Date.now();
+    return { rec: { from: String(op.from), amount, hash, at }, artist: String(op.to) };
+  }
+  return null;
+}
+
+async function storedDonations(env: Env, artist: string): Promise<DonateRec[]> {
+  const listed = await env.KV.list({ prefix: `donate:${artist}:`, limit: 200 });
+  const out: DonateRec[] = [];
+  for (const k of listed.keys) {
+    const v = (await env.KV.get(k.name, "json")) as DonateRec | null;
+    if (v && HASH_RE.test(v.hash) && v.from && v.amount > 0) out.push(v);
+  }
+  return out;
+}
+
+async function buildBoard(env: Env, artist: string): Promise<DonorRow[]> {
+  const [chain, stored] = await Promise.all([scanHorizonDonations(artist), storedDonations(env, artist)]);
+  const byHash = new Map<string, DonateRec>();
+  for (const r of [...chain, ...stored]) if (!byHash.has(r.hash)) byHash.set(r.hash, r);
+  const byDonor = new Map<string, { amount: number; amounts: number[]; hash: string; at: number }>();
+  for (const r of byHash.values()) {
+    const cur = byDonor.get(r.from) || { amount: 0, amounts: [], hash: r.hash, at: r.at };
+    cur.amount += r.amount;
+    cur.amounts.push(r.amount);
+    if (r.at >= cur.at) { cur.hash = r.hash; cur.at = r.at; }
+    byDonor.set(r.from, cur);
+  }
+  const rows: DonorRow[] = [];
+  for (const [address, g] of byDonor) {
+    const slug = (await slugByAddress(env, address)) || undefined;
+    const prof = slug ? await getProfile(env, slug) : null;
+    const label = (await env.KV.get(`label:${address}`)) || "";
+    if (isPrueba(slug || "") || isPrueba(prof?.name || "") || isPrueba(label) || isPrueba(prof?.slug || "")) continue;
+    if (isE2eJunk(g.amounts, !!(prof || slug))) continue;
+    const name = (prof?.name || label || "").trim() || undefined;
+    rows.push({ rank: 0, amount: money2(g.amount), name, slug: prof?.slug || slug, address, hash: g.hash });
+  }
+  rows.sort((a, b) => b.amount - a.amount || a.address.localeCompare(b.address));
+  return rows.slice(0, BOARD_TOP).map((r, i) => ({ ...r, rank: i + 1 }));
+}
+
+async function donationBoard(env: Env, slug: string): Promise<Response> {
+  if (!SLUG_RE.test(slug)) return json({ error: "not_found" }, 404);
+  const prof = await getProfile(env, slug);
+  if (!prof) return json({ error: "not_found" }, 404);
+  const cacheKey = `donateboard:${prof.address}`;
+  const cached = (await env.KV.get(cacheKey, "json")) as { donors: DonorRow[] } | null;
+  if (cached?.donors) return json(cached);
+  const donors = await buildBoard(env, prof.address);
+  await env.KV.put(cacheKey, JSON.stringify({ donors }), { expirationTtl: BOARD_TTL });
+  return json({ donors });
+}
+
+async function recordDonation(req: Request, env: Env): Promise<Response> {
+  const body = (await req.json().catch(() => ({}))) as { hash?: string };
+  const hash = (body.hash || "").trim().toLowerCase();
+  if (!HASH_RE.test(hash)) return json({ error: "bad_hash" }, 400);
+  const verified = await verifyDonationTx(hash);
+  if (!verified) return json({ error: "bad_tx" }, 400);
+  const { rec, artist } = verified;
+  await env.KV.put(`donate:${artist}:${hash}`, JSON.stringify(rec));
+  await env.KV.delete(`donateboard:${artist}`);
+  return json({ ok: true });
+}
+
 async function api(req: Request, env: Env, url: URL): Promise<Response> {
   const p = url.pathname, method = req.method;
   const rm = p.match(/^\/api\/reviews\/([a-z0-9_]{3,24})$/);
@@ -683,6 +825,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const label = await env.KV.get(`label:${m[1]}`);
     return json(label ? { name: label } : null);
   }
+  if ((m = p.match(/^\/api\/donations\/([a-z0-9_]{3,24})$/)) && method === "GET") return donationBoard(env, m[1]);
+  if (p === "/api/donations" && method === "POST") return recordDonation(req, env);
   if (p === "/api/profiles" && method === "POST") {
     const s = await getSession(req, env);
     if (!s?.address) return json({ error: "login_wallet" }, 401);

@@ -182,7 +182,7 @@ fieldset legend { font:20px var(--head); background:var(--paper); border:1.5px s
 .pm-who { margin:4px 8px 6px; color:var(--soft); }
 .pm-item { display:block; text-align:left; font:600 14px var(--mono); padding:8px; border:0; background:none; color:var(--ink); text-decoration:none; }
 .pm-item:hover { background:var(--sol); color:#2B2B2B; }
-@media (max-width:480px) { .logo { font-size:24px; } .cp { gap:8px; } .cp-btn .cp-chip { width:20px; height:20px; } }
+@media (max-width:480px) { .logo { font-size:24px; gap:8px; } .logo-mark { height:32px; } .cp { gap:8px; } .cp-btn .cp-chip { width:20px; height:20px; } }
 
 /* ---------- v4: create + editor ---------- */
 .avatar.initial { display:grid; place-items:center; font:64px var(--head); color:#2B2B2B; }
@@ -566,7 +566,9 @@ body, html.dark body { background-image:none; font:400 16px/1.5 var(--type); let
 
 /* header */
 .top { padding:16px 0 14px; border-bottom:1px solid var(--hair); }
-.logo { font:800 26px/1 var(--head); letter-spacing:-.05em; text-transform:uppercase; }
+.logo { display:inline-flex; align-items:center; gap:10px; font:800 26px/1 var(--head); letter-spacing:-.05em; text-transform:uppercase; text-decoration:none; color:inherit; }
+.logo-mark { height:40px; width:auto; display:block; flex:none; color:currentColor; }
+.seal-mark { height:1.1em; width:auto; display:inline-block; vertical-align:-0.2em; margin-inline:0.35em 0; color:currentColor; pointer-events:none; flex:none; }
 .cp { gap:18px; align-items:center; }
 
 .bell { position:relative; }
@@ -781,7 +783,7 @@ html.dark .switch button.on { background:#F3F3F0; color:#0B0B0B; }
 .term { border-left:0; border-top:1px solid var(--hair); padding:14px 0 6px; margin:0; }
 .term h2 { font:700 20px/1.15 var(--head); letter-spacing:-.025em; }
 
-@media (max-width:480px) { .logo { font-size:22px; } .hero { padding-top:28px; } .cp { gap:12px; } }
+@media (max-width:480px) { .logo { font-size:22px; gap:8px; } .logo-mark { height:30px; } .hero { padding-top:28px; } .cp { gap:12px; } }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
 
 /* v5 fix: biglink rows stay high-contrast on the transparent dark ground
@@ -869,3 +871,36 @@ html.dark .form [aria-invalid="true"] { outline-color:#ffab9e; border-color:#ffa
 .legal-ver .acc-legal { padding: 0 0 12px; }
 .legal-ver .acc-legal p { margin: 0 0 8px; font-size: 15px; color: var(--soft); }
 .token-page .lede-plain { margin: 0 0 12px; max-width: 65ch; font-size: 18px; line-height: 1.5; color: var(--ink); }
+
+/* single-line footer: project info vs. account actions */
+.foot-line { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 24px; }
+.foot-info, .foot-actions { display:flex; flex-wrap:wrap; align-items:baseline; gap:0; }
+.foot-info > * + *::before, .foot-actions > * + *::before { content:"·"; margin:0 .55em; opacity:.65; }
+.foot-actions { margin-left:auto; }
+@media (min-width:720px) {
+  .foot-actions { border-left:1px solid var(--hair); padding-left:18px; }
+}
+.foot a { cursor:pointer; }
+
+/* donations leaderboard (lives on the pink donate sheet; ink stays dark) */
+.donate-board { margin-top:22px; padding-top:16px; border-top:1px solid rgba(16,16,16,.18); }
+.donate-board h3 { font:700 16px/1.25 var(--head); letter-spacing:-.03em; margin:0 0 8px; color:#101010; }
+.donate-board ol { list-style:none; margin:0; padding:0; }
+.donate-board li a { display:grid; grid-template-columns:1.8em 1fr auto; gap:8px 12px; align-items:center; min-height:44px; padding:2px 0; text-decoration:none; color:#101010; cursor:pointer; border-bottom:1px solid rgba(16,16,16,.12); }
+.donate-board li:last-child a { border-bottom:0; }
+.donate-board .rank { font:600 12px var(--mono); color:rgba(16,16,16,.55); }
+.donate-board .name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.donate-board .amt { font:600 14px var(--mono); white-space:nowrap; }
+.donate-board li.r1 .name, .donate-board li.r1 .amt,
+.donate-board li.r2 .name, .donate-board li.r2 .amt,
+.donate-board li.r3 .name, .donate-board li.r3 .amt { font-weight:800; }
+.donate-board a:hover .name { text-decoration:underline; }
+.donate-board .hint { margin:10px 0 0; color:rgba(16,16,16,.6); }
+
+/* about page */
+.about-page .h { display:flex; align-items:center; gap:2px; }
+.about-people { display:grid; gap:22px; margin-top:8px; }
+@media (min-width:700px) { .about-people { grid-template-columns:1fr 1fr; gap:32px; } }
+.about-person h3 { font:800 20px/1.1 var(--head); letter-spacing:-.03em; margin:0 0 8px; }
+.about-links { display:flex; flex-wrap:wrap; gap:8px 14px; margin:0; }
+.about-links a { cursor:pointer; }

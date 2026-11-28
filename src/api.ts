@@ -134,3 +134,8 @@ export async function saveCommissionTerms(id: number, body: { hash: string; text
   }
   return call(`/api/commissions/${id}/terms`, put(payload, "POST")).catch(() => null);
 }
+
+export type Donor = { rank: number; amount: number; name?: string; slug?: string; address: string; hash: string };
+export const donations = (slug: string) => call<{ donors: Donor[] }>(`/api/donations/${slug}`);
+export const recordDonation = (hash: string) => call<{ ok: boolean }>("/api/donations", put({ hash }, "POST")).catch(() => null);
+
