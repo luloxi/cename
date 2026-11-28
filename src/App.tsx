@@ -2,9 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Keypair } from "@stellar/stellar-sdk";
 import * as S from "./stellar";
 import * as API from "./api";
+import { escrow, EscrowError } from "./escrow";
 import { CONTRACT_ID, DEMO_VIDEO_POSTER, DEMO_VIDEO_URL, DEMO_VIDEO_YOUTUBE, accLink, txLink } from "./config";
 import { COPY_KEYS, KATHO, KATHO_SLUG, LIMITS, SLUG_RE, checkProfile, isPhysical, type Artist, type CommissionType, type CopyKey, type LinkItem } from "./artist";
-import { DICTS, setLangGlobal, type Lang, type T } from "./i18n";
+import { DICTS, err, setLangGlobal, type Lang, type T } from "./i18n";
 import { DNDA, TOKEN, type Page } from "./content";
 import { ShareButton } from "./Share";
 import { PastCommissions } from "./PastCommissions";
@@ -233,7 +234,7 @@ export default function App() {
   const run = useCallback(async (label: string, fn: () => Promise<any>) => {
     setBusy(label); setToast(null);
     try { const r = await fn(); refresh(); return r; }
-    catch (e: any) { setToast({ msg: e?.message || String(e), err: true }); }
+    catch (e: any) { setToast({ msg: EscrowError.is(e) ? err(e.code) : e?.message || String(e), err: true }); }
     finally { setBusy(""); }
   }, []);
   const pickRole = (r: "collector" | "artist") => { setRole(r); localStorage.setItem("cename.role", r); };
@@ -743,9 +744,8 @@ function Letters({ mine, tick, nameOf, t, artistName }: any) {
   useEffect(() => {
     let off = false;
     (async () => {
-      const n = await S.getCount();
-      const ids = Array.from({ length: Math.min(n, 30) }, (_, i) => n - i);
-      const res = await Promise.all(ids.map((i) => S.getCommission(i).catch(() => null)));
+      const ids = await escrow.recentIds(30);
+      const res = await Promise.all(ids.map((i) => escrow.get(i).catch(() => null)));
       if (!off) setItems((res.filter(Boolean) as S.Commission[]).filter((c) => mine.includes(c.collector) || mine.includes(c.artist)));
     })().catch(() => setItems([]));
     return () => { off = true; };
@@ -781,7 +781,7 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, co
     if (!text.trim()) return setToast({ msg: t.writeSomething(artistName), err: true });
     if (signer.address === artistAddr) return setToast({ msg: t.youAreArtist, err: true });
     run(t.signing, async () => {
-      const r = await S.createCommission(signer, {
+      const r = await escrow.create(signer, {
         artist: artistAddr, title: `${ty.name} · ${ty.medium}`, brief: text.trim(), total: S.toUnits(ty.priceUsdc),
         deadlineSecs: DEMO ? 120 : Math.round(ty.deliveryDays * 86400), royaltyBps: Math.round(ty.royaltyPct * 100),
       });
@@ -886,7 +886,7 @@ function Ticket({ id, t, signer, run, setToast, tick, busy, demo, nameOf, resolv
   const [c, setC] = useState<S.Commission | null | undefined>(undefined);
   const [snap, setSnap] = useState<API.TermsSnap | null>(null);
   const now = useNow();
-  useEffect(() => { S.getCommission(id).then((x) => { setC(x); resolve(x.artist); }).catch(() => setC(null)); }, [id, tick]);
+  useEffect(() => { escrow.get(id).then((x) => { setC(x); resolve(x.artist); }).catch(() => setC(null)); }, [id, tick]);
   useEffect(() => { API.getCommissionTerms(id).then((v) => setSnap(v)).catch(() => setSnap(null)); }, [id, tick]);
   if (c === undefined) return <section className="sheet"><p className="mono">{t.loading}</p></section>;
   if (c === null) return <section className="sheet"><p>{t.notFoundCommission(pad(id))}</p><a href="#/">{t.back}</a></section>;
@@ -945,6 +945,7 @@ function Ticket({ id, t, signer, run, setToast, tick, busy, demo, nameOf, resolv
           {c.refunded > 0n && <div><dt>{t.refunded}</dt><dd>{usd(c.refunded)}</dd></div>}
           <div><dt>{t.deadline}</dt><dd>{st === 5 || st === 6 ? t.fulfilled : st === 7 || expired ? t.expiredLc : t.expiresIn(fmtLeft(t, left))}</dd></div>
           <div><dt>{t.royalties}</dt><dd>{c.royalty_bps / 100}%</dd></div>
+          {c.escrow && <div><dt>{t.escrowAt}</dt><dd><a href={accLink(c.escrow)} target="_blank" rel="noreferrer">Trustless Work</a></dd></div>}
           {snap?.shipping === "coordinate" && <div className="full"><dt>{t.shipH}</dt><dd>{t.shipCoordNote}</dd></div>}
           {snap?.shipping === "none" && isPhysical({ title: c.title }) && <div><dt>{t.shipH}</dt><dd>{t.shipNo}</dd></div>}
         </dl>
@@ -965,29 +966,29 @@ function Ticket({ id, t, signer, run, setToast, tick, busy, demo, nameOf, resolv
           {st >= 5 && st !== 7 && c.work_url && <WorkPreview url={c.work_url} alt={t.ms.finals} label={t.ms.finals} />}
           {isArtist && !expired && (<>
             {st === 0 && <><p>{t.acceptText(aName, usd(quarter))}</p>
-              <button className="btn ink wide" disabled={!!busy} onClick={() => step(t.accepting, () => S.accept(signer, id), t.accepted, "accepted")}>{t.acceptBtn}</button></>}
+              <button className="btn ink wide" disabled={!!busy} onClick={() => step(t.accepting, () => escrow.accept(signer, id), t.accepted, "accepted")}>{t.acceptBtn}</button></>}
             {(st === 1 || st === 2) && <DeliverForm t={t} run={run} busy={busy} intro={st === 2 ? t.sketchesWait : t.sketchesText} label={st === 2 ? t.resendSketches : t.sendSketches}
-              onSend={(u: string, h: string) => step(t.sending, () => S.submitSketches(signer, id, u, h), t.sketchesSent, "sketches")} />}
+              onSend={(u: string, h: string) => step(t.sending, () => escrow.submitSketches(signer, id, u, h), t.sketchesSent, "sketches")} />}
             {st === 3 && <DeliverForm t={t} run={run} busy={busy} intro={t.jpgText(usd(quarter))} label={t.sendJpg}
-              onSend={(u: string, h: string) => step(t.sending, () => S.deliverJpg(signer, id, u, h), t.jpgSent, "jpg")} />}
+              onSend={(u: string, h: string) => step(t.sending, () => escrow.deliverJpg(signer, id, u, h), t.jpgSent, "jpg")} />}
             {(st === 4 || st === 5) && <DeliverForm t={t} run={run} busy={busy} dnda intro={st === 5 ? t.finalsWait : t.finalsText} label={st === 5 ? t.resendFinals : t.sendFinals}
               onSend={(u: string, h: string, reg: string) => step(t.sending, async () => {
-                const r = await S.deliverFinals(signer, id, u, h);
+                const r = await escrow.deliverFinals(signer, id, u, h);
                 if (reg) { const m = await API.me(); if (m.session?.address !== signer.address) await API.loginWallet(signer); await API.postJournal(id, { kind: "registry", text: reg }); }
                 return r;
               }, t.finalsSent, "finals")} />}
           </>)}
           {isCollector && st === 2 && (<>
             <p>{t.approveSketchesText(aName, usd(quarter))}</p>
-            <button className="btn ink wide" disabled={!!busy} onClick={() => step(t.approving, () => S.approveSketches(signer, id), t.sketchesApproved(aName), "sketches_ok")}>{t.approveSketchesBtn}</button>
+            <button className="btn ink wide" disabled={!!busy} onClick={() => step(t.approving, () => escrow.approveSketches(signer, id), t.sketchesApproved(aName), "sketches_ok")}>{t.approveSketchesBtn}</button>
           </>)}
           {isCollector && st === 5 && (<>
             <p>{t.approveText(aName, usd(inEscrow))}</p>
-            <button className="btn ink wide" disabled={!!busy} onClick={() => step(t.approving, () => S.approve(signer, id), t.approved(aName), "cert")}>{t.approveBtn}</button>
+            <button className="btn ink wide" disabled={!!busy} onClick={() => step(t.approving, () => escrow.approve(signer, id), t.approved(aName), "cert")}>{t.approveBtn}</button>
           </>)}
           {isCollector && open && (expired
             ? <><p>{c.released > 0n ? t.partialRefundText(usd(inEscrow), usd(c.released), aName) : t.refundText(usd(inEscrow))}</p>
-              <button className="btn rose wide" disabled={!!busy} onClick={() => step(t.refunding, () => S.refund(signer, id), t.refundedOk)}>{t.refundBtn}</button></>
+              <button className="btn rose wide" disabled={!!busy} onClick={() => step(t.refunding, () => escrow.refund(signer, id), t.refundedOk)}>{t.refundBtn}</button></>
             : st !== 2 && <p className="small">{t.hasTime(aName, fmtLeft(t, left))}</p>)}
           {isArtist && open && expired && <p className="small">{t.expiredArtist}</p>}
           {st === 6 && <button className="btn ink wide" onClick={() => go(`#/certificado/${c.cert_id}`)}>{t.seeCert}</button>}
@@ -1010,7 +1011,9 @@ function Ticket({ id, t, signer, run, setToast, tick, busy, demo, nameOf, resolv
 function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: any) {
   const [c, setC] = useState<S.Certificate | null | undefined>(undefined);
   const [reg, setReg] = useState("");
-  useEffect(() => { S.getCertificate(id).then((x) => { setC(x); resolve(x.artist); }).catch(() => setC(null)); }, [id, tick]);
+  useEffect(() => { escrow.certificate(id).then((x) => { setC(x); resolve(x.artist); }).catch(() => setC(null)); }, [id, tick]);
+  const [verifyOn, setVerifyOn] = useState(CONTRACT_ID);
+  useEffect(() => { escrow.certContract(id).then(setVerifyOn).catch(() => {}); }, [id]);
   // the DNDA number the artist left when delivering the finals (journal) pre-fills the on-chain link
   useEffect(() => { if (c && !c.registry) API.getJournal(c.commission_id).then((es) => { const r = es.filter((e) => e.kind === "registry").pop(); if (r) setReg((v) => v || r.text); }).catch(() => {}); }, [c?.commission_id]);
   if (c === undefined) return <section className="sheet"><p className="mono">{t.loading}</p></section>;
@@ -1032,7 +1035,7 @@ function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: 
           <div className="full"><dt>{t.registry}</dt><dd>{c.registry || t.noRegistry}</dd></div>
         </dl>
         {P.isKatho ? <img className="seal" src="/katho/sello.webp" alt={t.stampAlt} width={120} height={120} /> : <span className="seal seal-text" aria-hidden>CENAME</span>}
-        <p className="small"><a href={accLink(CONTRACT_ID)} target="_blank" rel="noreferrer">{t.verify}</a> · <a href="/tokenizacion">{t.tokenLink}</a></p>
+        <p className="small"><a href={accLink(verifyOn)} target="_blank" rel="noreferrer">{t.verify}</a> · <a href="/tokenizacion">{t.tokenLink}</a></p>
       </section>
       <section className="sheet">
         <details>
@@ -1041,7 +1044,7 @@ function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: 
           <p className="small">{t.regOther} <a href="/manual-dnda">{t.dndaManualLink}</a> · <a href="/tokenizacion">{t.tokenLink}</a></p>
         </details>
         {isArtist ? (
-          <form className="form" onSubmit={(e) => { e.preventDefault(); run(t.savingReg, async () => { const r = await S.setRegistry(signer, id, reg.trim()); setToast({ msg: t.regSaved, hash: r.hash }); }); }}>
+          <form className="form" onSubmit={(e) => { e.preventDefault(); run(t.savingReg, async () => { const r = await escrow.setRegistry(signer, id, reg.trim()); setToast({ msg: t.regSaved, hash: r.hash }); }); }}>
             <label>{t.fileNo}<input value={reg} onChange={(e) => setReg(e.target.value)} placeholder="EX-2026-12345678" required /></label>
             <button className="btn wide" disabled={!!busy}>{t.joinCert}</button>
           </form>
@@ -1388,14 +1391,14 @@ function Extension({ c, t, isArtist, isCollector, busy, step, signer }: any) {
         <p>{t.extPending(newDate(c.ext_deadline))}</p>
         {c.ext_reason && <blockquote>«{c.ext_reason}»</blockquote>}
         {isCollector && <div className="row">
-          <button className="btn ink" disabled={!!busy} onClick={() => step(t.extAccepting, () => S.acceptExtension(signer, c.id), t.extAccepted(newDate(c.ext_deadline)), "extension_ok")}>{t.extAccept}</button>
-          <button className="btn rose" disabled={!!busy} onClick={() => step(t.extRejecting, () => S.rejectExtension(signer, c.id), t.extRejected, "extension_no")}>{t.extReject}</button>
+          <button className="btn ink" disabled={!!busy} onClick={() => step(t.extAccepting, () => escrow.acceptExtension(signer, c.id), t.extAccepted(newDate(c.ext_deadline)), "extension_ok")}>{t.extAccept}</button>
+          <button className="btn rose" disabled={!!busy} onClick={() => step(t.extRejecting, () => escrow.rejectExtension(signer, c.id), t.extRejected, "extension_no")}>{t.extReject}</button>
         </div>}
         {!isCollector && <p className="small">{t.extWaiting}</p>}
       </>) : isArtist && (
         <details>
           <summary>{t.extAsk}</summary>
-          <form className="form" onSubmit={(e) => { e.preventDefault(); const nd = Number(c.deadline) + Math.round(Number(days) * 86400); step(t.extSending, () => S.requestExtension(signer, c.id, nd, reason.trim()), t.extSent, "extension"); }}>
+          <form className="form" onSubmit={(e) => { e.preventDefault(); const nd = Number(c.deadline) + Math.round(Number(days) * 86400); step(t.extSending, () => escrow.requestExtension(signer, c.id, nd, reason.trim()), t.extSent, "extension"); }}>
             <label>{t.extDays}<input type="number" min="1" max="120" step="1" value={days} onChange={(e) => setDays(e.target.value)} required /></label>
             <label>{t.extReason}<input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} required placeholder={t.extReasonPh} /></label>
             <button className="btn wide" disabled={!!busy}>{t.extSend}</button>
@@ -1542,9 +1545,8 @@ function Mine(ctx: any) {
   useEffect(() => {
     let off = false;
     (async () => {
-      const n = await S.getCount();
-      const ids = Array.from({ length: Math.min(n, 40) }, (_, i) => n - i);
-      const res = (await Promise.all(ids.map((i) => S.getCommission(i).catch(() => null)))).filter(Boolean) as S.Commission[];
+      const ids = await escrow.recentIds(40);
+      const res = (await Promise.all(ids.map((i) => escrow.get(i).catch(() => null)))).filter(Boolean) as S.Commission[];
       const minec = res.filter((c) => mine.includes(c.collector) || mine.includes(c.artist));
       const withSlug = await Promise.all(minec.map(async (c) => ({ ...c, slug: (await API.byAddress(c.artist))?.slug || (c.artist === KATHO.address ? KATHO_SLUG : undefined) })));
       if (!off) setItems(withSlug);
