@@ -391,7 +391,7 @@ async function displayName(env: Env, address: string, sess: Session | null): Pro
   return "Coleccionista";
 }
 function mapExample(e: (typeof KATHO_EXAMPLES)[number]) {
-  return { id: e.id, example: true, name: e.name, type: e.type, typeEn: e.typeEn, img: e.img, date: e.date, stars: e.stars, text: e.text, textEn: e.textEn };
+  return { id: e.id, sample: true, name: e.name, type: e.type, typeEn: e.typeEn, img: e.img, date: e.date, stars: e.stars, text: e.text, textEn: e.textEn };
 }
 async function reviews(req: Request, env: Env, slug: string): Promise<Response> {
   if (!SLUG_RE.test(slug)) return json({ error: "not_found" }, 404);

@@ -387,8 +387,6 @@ function Profile(ctx: any) {
         </div>
       </section>}
 
-      <PastCommissions t={t} lang={lang} slug={a.slug} artistAddress={a.address} signer={signer} tick={tick} />
-
       {!collector && <section className="block" id="encargar">
         <h2 className="h">{cp("commissionTitle")}</h2>
         <p className="lede">{cp("commissionLede")} {t.certBornA}<CertTip t={t} />.</p>
@@ -408,6 +406,8 @@ function Profile(ctx: any) {
           ))}
         </div>
       </section>}
+
+      <PastCommissions t={t} lang={lang} slug={a.slug} artistAddress={a.address} signer={signer} tick={tick} />
 
       {!collector && a.donation.enabled && <Donate {...ctx} />}
 

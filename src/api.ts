@@ -85,7 +85,7 @@ export const follow = (slug: string) => call<Follows>(`/api/follows/${slug}`, { 
 export const unfollow = (slug: string) => call<Follows>(`/api/follows/${slug}`, { method: "DELETE" });
 export const directory = () => call<{ profiles: Card[] }>("/api/profiles").then((r) => r.profiles);
 
-export type ReviewItem = { id: string; example?: boolean; name: string; type: string; typeEn?: string; img: string; date: string; stars: number; text: string; textEn?: string; commissionId?: number };
+export type ReviewItem = { id: string; sample?: boolean; name: string; type: string; typeEn?: string; img: string; date: string; stars: number; text: string; textEn?: string; commissionId?: number };
 export const getReviews = (slug: string) => call<{ items: ReviewItem[] }>(`/api/reviews/${slug}`);
 export async function putReview(slug: string, body: { commissionId: number; stars: number; text: string }, signer?: Signer | null) {
   const payload: any = { ...body };

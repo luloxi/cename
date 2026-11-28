@@ -61,8 +61,7 @@ async function shotShareAndPast(W, theme) {
   await past.scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
   if (!/Encargos anteriores|Past commissions/.test(await past.innerText())) throw new Error("past commissions missing");
-  await page.locator("#resenas .ex").first().waitFor({ timeout: 15000 });
-  if (!/ejemplo|example/i.test(await past.innerText())) throw new Error("example tag missing");
+  if (/ejemplo|example/i.test(await past.innerText())) throw new Error("sample tag should not be visible");
   await past.screenshot({ path: `${OUT}/reviews-${W}-${theme}.png` });
 
   await page.goto(BASE + "/@kathonejo#/encargar/digital");

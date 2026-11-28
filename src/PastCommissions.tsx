@@ -62,7 +62,7 @@ export function PastCommissions({ t, lang, slug, artistAddress, signer, tick }: 
             belongs = !!(meta && meta.slug === slug);
           }
           if (!belongs) continue;
-          const mine = reviews.items.find((r) => r.commissionId === i && !r.example);
+          const mine = reviews.items.find((r) => r.commissionId === i && !r.sample);
           const date = c.created_at ? new Date(Number(c.created_at) * 1000).toISOString().slice(0, 10) : "";
           found.push({ commissionId: i, type: String(c.title || "").split(" · ")[0] || String(c.title || ""), date, mine: mine ? { stars: mine.stars, text: mine.text } : undefined });
         }
@@ -131,16 +131,15 @@ export function PastCommissions({ t, lang, slug, artistAddress, signer, tick }: 
         <ul className="past-list">
           {list.map((r) => (
             <li key={r.id} className="past-item">
-              {r.img && <img src={r.img} alt="" width={72} height={72} />}
+              {r.img && <img src={r.img} alt="" width={52} height={52} />}
               <div>
                 <p className="past-meta">
                   <b>{lang === "en" ? r.typeEn || r.type : r.type}</b>
                   <span> · {r.name}</span>
                   <span> · {fmtDate(r.date, lang)}</span>
-                  {r.example && <>{" "}<span className="ex">{t.exampleTag}</span></>}
                 </p>
                 <Stars n={r.stars} />
-                <p>{lang === "en" ? r.textEn || r.text : r.text}</p>
+                <p className="past-text">{lang === "en" ? r.textEn || r.text : r.text}</p>
               </div>
             </li>
           ))}
