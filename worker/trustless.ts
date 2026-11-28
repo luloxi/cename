@@ -15,6 +15,7 @@ const TW_API = "https://dev.api.trustlesswork.com";
 const PENDING_TTL = 900;
 
 export interface TrustlessEnv {
+  DB: D1Database;
   KV: D1KV;
   FAUCET_SECRET: string;
   ESCROW_PROVIDER?: string;
@@ -108,6 +109,15 @@ async function loadRecord(env: TrustlessEnv, id: number): Promise<TwRecord> {
   const r = (await env.KV.get(recKey(id), "json")) as TwRecord | null;
   if (!r) throw new EscrowError("not_found");
   return r;
+}
+/** Atomic in D1, so two collectors signing at once never get the same commission id. */
+async function nextCount(env: TrustlessEnv): Promise<number> {
+  const row = await env.DB.prepare(
+    "INSERT INTO kv (key, value) VALUES ('tw:count', '1') ON CONFLICT(key) DO UPDATE SET value = CAST(value AS INTEGER) + 1 RETURNING value",
+  ).first<{ value: string }>();
+  const n = Number(row?.value);
+  if (!Number.isInteger(n) || n < 1) throw new EscrowError("provider_unavailable", "counter");
+  return n;
 }
 const saveRecord = (env: TrustlessEnv, r: TwRecord) => env.KV.put(recKey(r.id), JSON.stringify(r));
 const txHash = (xdr: string) => {
@@ -213,9 +223,7 @@ class TrustlessService {
       if (rec.collector !== collector) throw new EscrowError("forbidden");
       if (rec.txs.deploy) return { id, xdr: null };
     } else {
-      const n = Number((await this.env.KV.get("tw:count")) || 0) + 1;
-      await this.env.KV.put("tw:count", String(n));
-      id = TW_ID_BASE + n;
+      id = TW_ID_BASE + (await nextCount(this.env));
       await this.env.KV.put(idemKey, String(id), { expirationTtl: 86400 });
       rec = {
         id, contractId: "", engagementId: `cename-${id}`, collector, artist, title, brief, total: total.toString(), royaltyBps,
