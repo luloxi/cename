@@ -31,6 +31,8 @@ pub enum Error {
     NotOwner = 7,
     NoExtension = 8,
     BadDeadline = 9,
+    AlreadySet = 10,
+    AlreadyMinted = 11,
 }
 
 #[contracttype]
@@ -102,6 +104,11 @@ pub enum Key {
     CertCount,
     Commission(u32),
     Cert(u32),
+    /// v4: operator allowed to mint certificates for escrows held outside this contract (Trustless Work).
+    Admin,
+    /// v4: certificate id -> external escrow contract id (and the reverse, so one escrow mints once).
+    CertEscrow(u32),
+    EscrowCert(String),
 }
 
 const TTL_MIN: u32 = 518_400; // ~30 days
@@ -401,6 +408,82 @@ impl Cename {
         c.ext_deadline = 0;
         save(&env, &c);
         env.events().publish((symbol_short!("ext_no"), id), ());
+    }
+
+    /// v4: one-time setup of the operator that mints certificates for Trustless Work escrows.
+    pub fn set_admin(env: Env, admin: Address) {
+        if env.storage().instance().has(&Key::Admin) {
+            panic_with_error!(&env, Error::AlreadySet);
+        }
+        admin.require_auth();
+        env.storage().instance().set(&Key::Admin, &admin);
+        bump_instance(&env);
+    }
+
+    /// v4: certificate of origin for a commission whose money moved through an external escrow
+    /// (Trustless Work multi-release). The operator mints it right after the last milestone is
+    /// released, once it has checked on-chain that all four milestones were paid. One per escrow.
+    #[allow(clippy::too_many_arguments)]
+    pub fn mint(
+        env: Env,
+        ref_id: u32,
+        escrow: String,
+        collector: Address,
+        artist: Address,
+        token: Address,
+        title: String,
+        work_url: String,
+        work_hash: String,
+        amount: i128,
+        royalty_bps: u32,
+    ) -> u32 {
+        let admin: Address = env
+            .storage()
+            .instance()
+            .get(&Key::Admin)
+            .unwrap_or_else(|| panic_with_error!(&env, Error::NotOwner));
+        admin.require_auth();
+        if royalty_bps > 5_000 {
+            panic_with_error!(&env, Error::BadRoyalty);
+        }
+        if amount <= 0 {
+            panic_with_error!(&env, Error::BadAmount);
+        }
+        let ek = Key::EscrowCert(escrow.clone());
+        if env.storage().persistent().has(&ek) {
+            panic_with_error!(&env, Error::AlreadyMinted);
+        }
+        let cert_id: u32 = env.storage().instance().get(&Key::CertCount).unwrap_or(0) + 1;
+        env.storage().instance().set(&Key::CertCount, &cert_id);
+        bump_instance(&env);
+        let cert = Certificate {
+            id: cert_id,
+            commission_id: ref_id,
+            owner: collector.clone(),
+            collector: collector.clone(),
+            artist,
+            title,
+            work_url,
+            work_hash,
+            amount,
+            token,
+            royalty_bps,
+            issued_at: env.ledger().timestamp(),
+            registry: String::from_str(&env, ""),
+        };
+        save_cert(&env, &cert);
+        env.storage().persistent().set(&ek, &cert_id);
+        env.storage().persistent().extend_ttl(&ek, TTL_MIN, TTL_MAX);
+        let ck = Key::CertEscrow(cert_id);
+        env.storage().persistent().set(&ck, &escrow);
+        env.storage().persistent().extend_ttl(&ck, TTL_MIN, TTL_MAX);
+        env.events().publish((symbol_short!("mint"), cert_id), collector);
+        cert_id
+    }
+
+    /// v4: the external escrow (Trustless Work contract id) behind a certificate, or "".
+    pub fn cert_escrow(env: Env, cert_id: u32) -> String {
+        env.storage().persistent().get(&Key::CertEscrow(cert_id)).unwrap_or(String::from_str(&env, ""))
     }
 
     /// Artist links the official registry reference (e.g. DNDA file number) to the certificate.

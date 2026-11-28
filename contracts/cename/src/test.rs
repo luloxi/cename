@@ -104,3 +104,21 @@ fn extension_moves_the_refund_deadline() {
     assert_eq!(c.refund(&id), 75);
     assert_eq!(t.balance(&artist), 25);
 }
+
+
+#[test]
+fn trustless_mint_once_by_admin() {
+    let (env, client, _admin, collector, artist) = setup();
+    let op = Address::generate(&env);
+    client.set_admin(&op);
+    let esc = String::from_str(&env, "CESCROW");
+    let id = client.mint(&100001, &esc, &collector, &artist, &client.address, &String::from_str(&env, "t"),
+        &String::from_str(&env, "u"), &String::from_str(&env, "h"), &50_000_000, &1000);
+    let c = client.certificate(&id);
+    assert_eq!(c.owner, collector);
+    assert_eq!(c.commission_id, 100001);
+    assert_eq!(client.cert_escrow(&id), esc);
+    assert!(client.try_mint(&100001, &esc, &collector, &artist, &client.address, &String::from_str(&env, "t"),
+        &String::from_str(&env, "u"), &String::from_str(&env, "h"), &50_000_000, &1000).is_err());
+    assert!(client.try_set_admin(&artist).is_err());
+}
