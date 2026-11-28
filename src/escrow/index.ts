@@ -1,6 +1,6 @@
 import { ownProvider } from "./own";
 import { trustlessProvider } from "./trustless";
-import { isTrustlessId } from "./mapping";
+import { TW_ID_BASE, isTrustlessId } from "./mapping";
 import type { EscrowProvider } from "./provider";
 
 type EscrowConfig = { provider: "own" | "trustless"; certContract: string };
@@ -30,7 +30,13 @@ async function forId(id: number): Promise<EscrowProvider> {
 
 export const escrow = {
   provider: activeEscrow,
-  count: async () => (await activeEscrow()).count(),
+  /** Newest commission ids across both providers, newest provider first. */
+  recentIds: async (limit: number) => {
+    const active = await activeEscrow();
+    const down = (top: number, floor: number) => Array.from({ length: Math.max(0, Math.min(top - floor, limit)) }, (_, i) => top - i);
+    const tw = active.name === "trustless" ? down(await active.count(), TW_ID_BASE) : [];
+    return [...tw, ...down(await ownProvider.count(), 0)].slice(0, limit);
+  },
   certContract: async (certId: number) => (await forId(certId)).certContract,
   get: async (id: number) => (await forId(id)).get(id),
   certificate: async (id: number) => (await forId(id)).certificate(id),
