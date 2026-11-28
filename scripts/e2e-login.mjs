@@ -38,7 +38,7 @@ const signup = async (p, user) => {
   await btn(/^(Crear cuenta|Create account)$/, p).click();
   await p.waitForSelector(".modal", { state: "detached", timeout: 30000 });
   await waitIdle(p);
-  await p.waitForFunction(() => /\$ ?\d/.test(document.querySelector(".bar .chip.mono")?.textContent || ""), null, { timeout: 90000 });
+  await p.waitForFunction(async () => { const m = await (await fetch("/api/me")).json(); if (!m.session?.address) return false; const r = await (await fetch(`https://horizon-testnet.stellar.org/accounts/${m.session.address}`)).json(); return (r.balances || []).some((b) => b.asset_code === "USDC" && +b.balance > 0); }, null, { timeout: 90000, polling: 2000 });
 };
 
 // 1) the modal (Google button rendered by GIS, password, wallet, test accounts)
@@ -60,7 +60,7 @@ await page.locator(".modal > .x").click();
 // 2) artist: sign up with username + password → wallet created and funded on its own
 const artistUser = "prueba_art_" + id;
 await signup(page, artistUser);
-await deck("bar-embedded");
+await page.locator(".pm-avatar").click(); await page.waitForTimeout(1500); await deck("menu-embedded"); await page.keyboard.press("Escape");
 // 3) create the profile (signed by the embedded wallet on the server)
 await page.goto(BASE + "/crear"); await page.waitForSelector("text=/paso 1 de 3|step 1 of 3/", { timeout: 30000 });
 const slug = `prueba${id}`;

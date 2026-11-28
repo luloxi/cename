@@ -33,7 +33,11 @@ const waitIdle = async () => {
 const hashes = [];
 const grab = async () => { const h = await page.locator(".note a").first().getAttribute("href").catch(() => null); if (h) hashes.push(h); };
 const btn = (re) => page.getByRole("button", { name: re });
-const role = (r) => page.getByRole("tab", { name: r }).click();
+const role = async (r) => { // the role switch lives in the avatar menu now
+  const src = String(r instanceof RegExp ? r.source : r);
+  const re = /Coleccionista|Collector/.test(src) ? /Coleccionista|Collector/ : /Usar como (?!Coleccionista)|Use as (?!Collector)/;
+  await page.locator(".pm-avatar").click(); await page.getByRole("menuitemradio", { name: re }).click();
+};
 
 // 1) create the profile
 await page.goto(BASE + "/crear"); await page.waitForTimeout(1200);

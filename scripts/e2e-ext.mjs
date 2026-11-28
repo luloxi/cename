@@ -13,15 +13,18 @@ const deck = async (n, sel) => { await closeNote(); await page.evaluate((q) => {
 const waitIdle = async () => { await page.waitForSelector(".note.busy", { state: "detached", timeout: 180000 }).catch(() => {}); await page.waitForTimeout(700); if (await page.locator(".note.err").count()) throw new Error("UI error: " + (await page.locator(".note.err").innerText())); };
 const hashes = []; const grab = async (k) => { const h = await page.locator(".note a").first().getAttribute("href").catch(() => null); if (h) hashes.push([k, h]); };
 const click = async (n, k) => { await page.getByRole("button", { name: n }).click(); await waitIdle(); if (k) await grab(k); };
-const role = (r) => page.getByRole("tab", { name: r }).click();
+const role = async (r) => { // the role switch lives in the avatar menu now
+  const src = String(r instanceof RegExp ? r.source : r);
+  const re = /Coleccionista|Collector/.test(src) ? /Coleccionista|Collector/ : /Usar como (?!Coleccionista)|Use as (?!Collector)/;
+  await page.locator(".pm-avatar").click(); await page.getByRole("menuitemradio", { name: re }).click();
+};
 const art = await browser.newPage({ viewport: { width: 500, height: 500 } });
 await art.setContent(`<body style="margin:0;background:#FAF4E6"><svg width="500" height="500"><circle cx="250" cy="230" r="150" fill="none" stroke="#2B2B2B" stroke-width="6" stroke-dasharray="14 8"/><path d="M120 400 Q250 300 380 400" stroke="#2B2B2B" stroke-width="5" fill="none"/></svg></body>`);
 await art.screenshot({ path: "/tmp/boceto.png" }); await art.close();
 
 await page.goto(BASE + "/@kathonejo?demo=1"); await page.waitForTimeout(1200);
-await page.getByRole("button", { name: "entrar para encargar" }).click();
+await page.locator(".cp-login").click();
 await page.locator(".modal").getByRole("button", { name: "Usar cuentas de prueba" }).click(); await page.waitForSelector(".note.busy", { timeout: 5000 }); await waitIdle(); await grab("faucet");
-await page.waitForFunction(() => /US\$ \d/.test(document.querySelector(".bar .chip.mono")?.textContent || ""), null, { timeout: 30000 });
 await page.locator(".type", { hasText: "Boceto mágico" }).click();
 await page.locator(".typed textarea").fill("Un conejito con una lunita, para probar la prórroga.");
 if (!(await page.locator(".terms-ok a[href='/terminos']").count())) throw new Error("no terms link on the letter");

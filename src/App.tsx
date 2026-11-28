@@ -161,9 +161,8 @@ export default function App() {
     <div className="paper">
       <header className="top">
         <a className="logo" href="/">CENAME</a>
-        <Controls {...ctx} prefs={prefs} signOut={signOut} />
+        <Controls {...ctx} prefs={prefs} signOut={signOut} leaveDemo={() => { localStorage.removeItem("cename.demo"); setDemo(null); }} switchAccount={() => { signOut(); localStorage.removeItem("cename.demo"); setDemo(null); setEnterOpen(true); }} />
       </header>
-      {!(landing && !signer) && <WalletBar {...ctx} disconnect={() => { setWallet(null); localStorage.removeItem("cename.wallet"); }} />}
       {enterOpen && !meState.session && <LoginModal {...ctx} toast={toast} clearToast={() => setToast(null)} loginPassword={loginPassword} loginGoogle={loginGoogle} loginFreighter={loginFreighter} loginKit={loginKit} onClose={() => setEnterOpen(false)} />}
       {toast && (
         <div className={`note ${toast.err ? "err" : ""}`} role="status">
@@ -196,8 +195,10 @@ export default function App() {
 const FlagAR = () => (<svg viewBox="0 0 16 16" aria-hidden><rect width="16" height="16" fill="#74ACDF" /><rect y="5.2" width="16" height="5.6" fill="#fff" /><circle cx="8" cy="8" r="1.55" fill="#F6B40E" /><circle cx="8" cy="8" r=".85" fill="#DB7A00" /></svg>);
 const FlagUS = () => (<svg viewBox="0 0 16 16" aria-hidden><rect width="16" height="16" fill="#fff" />{[0, 2.46, 4.92, 7.38, 9.85, 12.31, 14.77].map((y) => <rect key={y} y={y} width="16" height="1.23" fill="#B22234" />)}<rect width="7.2" height="7.6" fill="#3C3B6E" /><g fill="#fff">{[[1.4, 1.4], [3.6, 1.4], [5.8, 1.4], [2.5, 2.8], [4.7, 2.8], [1.4, 4.2], [3.6, 4.2], [5.8, 4.2], [2.5, 5.6], [4.7, 5.6]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r=".45" />)}</g></svg>);
 
-function Controls({ t, prefs, me, signer, signIn, signOut, busy, setEnterOpen }: any) {
+function Controls({ t, prefs, me, signer, signOut, busy, setEnterOpen, demo, wallet, role, pickRole, P, artistName, prepare, tick, leaveDemo, switchAccount }: any) {
   const [open, setOpen] = useState(false);
+  const [bal, setBal] = useState<number | null | undefined>(undefined);
+  useEffect(() => { setBal(undefined); if (signer && open) S.usdcBalance(signer.address).then(setBal); }, [signer?.address, tick, open]);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -207,7 +208,7 @@ function Controls({ t, prefs, me, signer, signIn, signOut, busy, setEnterOpen }:
     return () => { document.removeEventListener("pointerdown", d); document.removeEventListener("keydown", k); };
   }, [open]);
   const sess = me.session;
-  const initial = (me.profile?.name || sess?.email || sess?.address || "·").trim().charAt(0).toUpperCase();
+  const initial = (me.profile?.name || sess?.email || sess?.username || (demo && role === "artist" ? artistName : "") || (demo ? "✦" : signer?.address) || "·").trim().charAt(0).toUpperCase();
   return (
     <aside className="cp">
       <div className="cp-lang" role="group" aria-label={t.langLabel}>
@@ -225,21 +226,30 @@ function Controls({ t, prefs, me, signer, signIn, signOut, busy, setEnterOpen }:
           <button type="button" aria-pressed={prefs.theme === "light"} aria-label={t.light} title={t.light} className={`cp-btn${prefs.theme === "light" ? " on" : ""}`} onClick={() => prefs.setTheme("light")}><span className="cp-chip sw-light" /></button>
         </div>
       </div>
-      {sess ? (
+      {sess || signer ? (
         <div className="pm" ref={ref}>
           <button type="button" className="pm-avatar" aria-label={t.account} title={t.account} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
             {me.profile?.avatar ? <img src={me.profile.avatar} alt="" width={36} height={36} /> : <span aria-hidden>{initial}</span>}
           </button>
           {open && (
-            <div className="pm-menu" role="menu">
-              <p className="pm-who mono small">{sess.email || sess.username || short(sess.address)}</p>
+            <div className="pm-menu" role="menu" onClick={(e) => { if ((e.target as HTMLElement).closest("a,button")) setOpen(false); }}>
+              <p className="pm-who mono small">{me.profile?.name || sess?.email || sess?.username || (demo ? t.testAccount : short(signer?.address))}</p>
+              {demo && !wallet && (
+                <div className="pm-roles" role="group" aria-label={t.switchAccount}>
+                  <button role="menuitemradio" aria-checked={role === "collector"} className={`pm-item${role === "collector" ? " on" : ""}`} onClick={() => pickRole("collector")}>{t.actAs(t.collector)}</button>
+                  <button role="menuitemradio" aria-checked={role === "artist"} className={`pm-item${role === "artist" ? " on" : ""}`} onClick={() => pickRole("artist")}>{t.actAs(P?.isKatho ? artistName : t.artist)}</button>
+                </div>
+              )}
               {me.profile ? (<>
                 <a role="menuitem" className="pm-item" href={`/@${me.profile.slug}`}>{t.myProfile}</a>
                 <a role="menuitem" className="pm-item" href={`/@${me.profile.slug}#/artista`}>{t.editProfile}</a>
               </>) : <a role="menuitem" className="pm-item" href="/crear">{t.createProfile}</a>}
               <a role="menuitem" className="pm-item" href="/mis-encargos">{t.myCommissions}</a>
+              {signer && <div className="pm-bal"><span>{t.balanceLabel} <b>{bal === undefined ? "…" : bal === null || bal === -1 ? t.noUsdc : money(bal)}</b></span><a className="small" href="/configuracion">{t.balDetail}</a></div>}
+              {signer && <button role="menuitem" className="pm-item" disabled={!!busy} onClick={prepare}>{t.addTestFunds}</button>}
               <a role="menuitem" className="pm-item" href="/configuracion">{t.settings}</a>
-              <button role="menuitem" className="pm-item" onClick={() => { setOpen(false); signOut(); }}>{t.logout}</button>
+              <button role="menuitem" className="pm-item" onClick={switchAccount}>{t.switchAccount}</button>
+              <button role="menuitem" className="pm-item" onClick={() => { if (sess) signOut(); if (demo) leaveDemo(); }}>{t.logout}</button>
             </div>
           )}
         </div>
@@ -250,30 +260,6 @@ function Controls({ t, prefs, me, signer, signIn, signOut, busy, setEnterOpen }:
   );
 }
 
-function WalletBar({ t, signer, wallet, demo, role, pickRole, setupDemo, connect, prepare, busy, tick, disconnect, P, artistName, enterOpen, setEnterOpen }: any) {
-  const [bal, setBal] = useState<number | null | undefined>(undefined);
-  useEffect(() => { setBal(undefined); if (signer) S.usdcBalance(signer.address).then(setBal); }, [signer?.address, tick]);
-  if (!signer) return (
-    <div className="bar">
-      <button className="chip" onClick={() => setEnterOpen(true)}>{t.enterToCommission}</button>
-    </div>
-  );
-  const low = bal === null || bal === -1 || (bal !== undefined && bal < 2);
-  return (
-    <div className="bar">
-      {!wallet && demo && (
-        <div className="switch" role="tablist" aria-label="role">
-          <button role="tab" aria-selected={role === "collector"} className={role === "collector" ? "on" : ""} onClick={() => pickRole("collector")}>{t.collector}</button>
-          <button role="tab" aria-selected={role === "artist"} className={role === "artist" ? "on" : ""} onClick={() => pickRole("artist")}>{P?.isKatho ? artistName : t.artist}</button>
-        </div>
-      )}
-      <a className="chip mono" href="/configuracion" title={t.settings}>{t.balanceLabel} {bal === undefined ? "…" : bal === null || bal === -1 ? t.noUsdc : money(bal)}</a>
-      {low && <button className="chip" disabled={!!busy} onClick={prepare}>{t.askUsdc}</button>}
-      {wallet?.kind === "freighter" && <button className="chip ghost" onClick={disconnect}>{t.exit}</button>}
-      <a className="chip ghost" href="/configuracion" aria-label={t.settings} title={t.settings}>⚙</a>
-    </div>
-  );
-}
 
 let LOCALE = "es-AR";
 /** The artist's own text for a profile slot, or the first-person default in the UI language. */
@@ -289,6 +275,7 @@ function Profile(ctx: any) {
   LOCALE = lang === "en" ? "en-US" : "es-AR";
   const a: Artist = P.artist;
   const cp = copyOf(a, t);
+  const collector = a.kind === "collector";
   const [zoom, setZoom] = useState<number | null>(null);
   useEffect(() => { document.title = `${a.name} · CENAME`; }, [a.name]);
   useEffect(() => {
@@ -324,14 +311,14 @@ function Profile(ctx: any) {
             <span className="arrow" aria-hidden>↗</span>
           </a>
         )}
-        <a className="biglink commission" href="#encargar"><b>{cp("commissionTitle")}</b><span className="small">{cp("commissionSub")}</span><span className="arrow" aria-hidden>↓</span></a>
+        {!collector && <a className="biglink commission" href="#encargar"><b>{cp("commissionTitle")}</b><span className="small">{cp("commissionSub")}</span><span className="arrow" aria-hidden>↓</span></a>}
         {a.links.length > 0 && <ul className="linklist">
           {a.links.map((l) => <li key={l.url}><a className="biglink" href={l.url} target="_blank" rel="noreferrer"><b>{l.label}</b><span className="small">{l.handle}</span><span className="arrow" aria-hidden>↗</span></a></li>)}
         </ul>}
       </section>
 
       {a.works.length > 0 && <section className="block">
-        <h2 className="h">{cp("featuredTitle")}</h2>
+        <h2 className="h">{collector ? (a.copy?.featuredTitle?.trim() || t.collectionTitle) : cp("featuredTitle")}</h2>
         {a.works.some((w) => w.certified) && <p className="lede">{cp("featuredLede")}</p>}
         <div className="gallery">
           {a.works.map((w, i) => (
@@ -343,7 +330,7 @@ function Profile(ctx: any) {
         </div>
       </section>}
 
-      <section className="block" id="encargar">
+      {!collector && <section className="block" id="encargar">
         <h2 className="h">{cp("commissionTitle")}</h2>
         <p className="lede">{cp("commissionLede")} {t.certBornA}<CertTip t={t} />.</p>
         <div className="types">
@@ -361,12 +348,12 @@ function Profile(ctx: any) {
             </a>
           ))}
         </div>
-      </section>
+      </section>}
 
-      {a.donation.enabled && <Donate {...ctx} />}
+      {!collector && a.donation.enabled && <Donate {...ctx} />}
 
 
-      {P.isKatho && <section className="block"><a className="biglink invite" href="/crear"><span className="label">{t.areYouArtist}</span><b>{t.createYours}</b></a></section>}
+      {(P.isKatho || collector) && <section className="block"><a className="biglink invite" href="/crear"><span className="label">{t.areYouArtist}</span><b>{t.createYours}</b></a></section>}
 
       {signer && <Letters mine={mine} tick={tick} nameOf={nameOf} t={t} artistName={artistName} />}
 
@@ -387,7 +374,7 @@ function Profile(ctx: any) {
   );
 }
 
-function Donate({ t, P, signer, run, setToast, busy, setupDemo, connect, artistName }: any) {
+function Donate({ t, P, signer, run, setToast, busy, setupDemo, connect, artistName, setEnterOpen }: any) {
   const a: Artist = P.artist;
   const [free, setFree] = useState("");
   const give = (amount: number) => {
@@ -413,7 +400,7 @@ function Donate({ t, P, signer, run, setToast, busy, setupDemo, connect, artistN
         ) : (
           <div className="enter">
             <button className="btn ink" disabled={!!busy} onClick={() => setupDemo(false)}>{t.useTestAccounts}</button>
-            <button className="btn" disabled={!!busy} onClick={connect}>{t.connectFreighter}</button>
+            <button className="btn" disabled={!!busy} onClick={() => setEnterOpen(true)}>{t.login}</button>
           </div>
         )}
       </div>
@@ -451,7 +438,7 @@ function Letters({ mine, tick, nameOf, t, artistName }: any) {
   );
 }
 
-function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, connect, artistName }: any) {
+function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, connect, artistName, setEnterOpen }: any) {
   const a: Artist = P.artist;
   // price, delivery and royalties come from the published profile (server), never from local edits
   const ty: CommissionType | undefined = (P.published?.types || a.types).find((x: CommissionType) => x.id === typeId);
@@ -503,7 +490,7 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, co
           <div className="enter">
             <p className="small">{t.toSign}</p>
             <button className="btn ink" disabled={!!busy} onClick={() => setupDemo(false)}>{t.useTestAccounts}</button>
-            <button className="btn" disabled={!!busy} onClick={connect}>{t.connectFreighter}</button>
+            <button className="btn" disabled={!!busy} onClick={() => setEnterOpen(true)}>{t.login}</button>
           </div>
         )}
       </section>
@@ -842,7 +829,7 @@ function Editor({ t, P, signer, run, setToast, busy, me, signIn }: any) {
         <p>{t.studioText}</p>
         {P.local && <p className="note">{t.localChanges} <button className="link" onClick={() => P.saveLocal(null)}>{t.discard}</button></p>}
         <div className="form">
-          <TypesFields t={t} d={d} set={set} />
+          {d.kind !== "collector" && <TypesFields t={t} d={d} set={set} />}
           {pub.canEdit && (<>
             <IdentityFields t={t} d={d} set={set} run={run} />
             <LinksWorksFields t={t} d={d} set={set} run={run} />
@@ -876,7 +863,8 @@ function Create({ t, signer, wallet, demo, setupDemo, connect, run, setToast, bu
   const signedIn = !!me.session?.address && me.session.address === signer?.address;
   useEffect(() => { if (stepN === 0 && signedIn && !me.profile) setStep(1); }, [signedIn, me.profile]);
   const publish = () => run(t.publishing, async () => {
-    const r = await API.createProfile(clean({ ...d, address: signer.address }), signer);
+    const base = d.kind === "collector" ? { ...d, types: [], donation: { enabled: false, suggestedUsdc: 1 } } : d;
+    const r = await API.createProfile(clean({ ...base, address: signer.address }), signer);
     setToast({ msg: t.published });
     location.href = `/@${r.slug}`;
   });
@@ -908,6 +896,11 @@ function Create({ t, signer, wallet, demo, setupDemo, connect, run, setToast, bu
         </>)}
         {stepN === 1 && (<div className="form">
           <p className="label">{t.step(1)} · {t.hello}</p>
+          <div className="switch kind-switch" role="radiogroup" aria-label={t.profileKind}>
+            <button type="button" role="radio" aria-checked={d.kind !== "collector"} className={d.kind !== "collector" ? "on" : ""} onClick={() => set({ kind: "artist" })}>{t.iAmArtist}</button>
+            <button type="button" role="radio" aria-checked={d.kind === "collector"} className={d.kind === "collector" ? "on" : ""} onClick={() => set({ kind: "collector" })}>{t.iAmCollector}</button>
+          </div>
+          <p className="small hint">{d.kind === "collector" ? t.collectorHint : t.artistHint}</p>
           <p className="small mono">{t.signedAs(me.session?.email || me.session?.username || short(signer?.address || ""))}</p>
           <IdentityFields t={t} d={d} set={set} run={run} create slugState={{ touched, touch: () => setTouched(true), free }} />
           <button className="btn ink wide" disabled={!can1} onClick={() => (can1 ? setStep(2) : setToast({ msg: t.needName, err: true }))}>{t.continue}</button>
@@ -915,7 +908,9 @@ function Create({ t, signer, wallet, demo, setupDemo, connect, run, setToast, bu
         {stepN === 2 && (<div className="form">
           <p className="label">{t.step(2)} · {t.step2}</p>
           <LinksWorksFields t={t} d={d} set={set} run={run} />
-          <div className="row between"><button className="link" onClick={() => setStep(1)}>{t.backStep}</button><button className="btn ink" onClick={() => setStep(3)}>{t.continue}</button></div>
+          <div className="row between"><button className="link" onClick={() => setStep(1)}>{t.backStep}</button>{d.kind === "collector"
+            ? <button className="btn ink" disabled={!!busy} onClick={publish}>{t.publish}</button>
+            : <button className="btn ink" onClick={() => setStep(3)}>{t.continue}</button>}</div>
         </div>)}
         {stepN === 3 && (<div className="form">
           <p className="label">{t.step(3)} · {t.step3}</p>

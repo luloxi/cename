@@ -22,6 +22,8 @@ export type Artist = {
   types: CommissionType[];
   donation: Donation;
   copy?: ProfileCopy;
+  /** "collector": a collector's own page (bio, links, works they own), no commission section. Default "artist". */
+  kind?: "artist" | "collector";
 };
 
 export const KATHO_SLUG = "kathonejo";
@@ -99,7 +101,8 @@ export function validateProfile(p: any): string | null {
   if (!Array.isArray(p.links) || p.links.length > 12 || !p.links.every((l: any) => str(l.label, 40) && str(l.handle, 60) && isUrl(l.url))) return "links";
   if (!Array.isArray(p.awards) || p.awards.length > 8 || !p.awards.every((a: any) => str(a, 120))) return "text";
   if (!Array.isArray(p.works) || p.works.length > 16 || !p.works.every((w: any) => isUrl(w.src) && str(w.title, 80) && (w.detail === undefined || str(w.detail, 120)))) return "works";
-  if (!Array.isArray(p.types) || p.types.length < 1 || p.types.length > 6) return "types";
+  if (p.kind !== undefined && p.kind !== "artist" && p.kind !== "collector") return "bad";
+  if (!Array.isArray(p.types) || (p.kind !== "collector" && p.types.length < 1) || p.types.length > 6) return "types";
   const okType = (t: any) => str(t.id, 24) && str(t.name, 60) && t.name.trim() && str(t.medium, 60) && str(t.blurb, 200)
     && t.priceUsdc > 0 && t.priceUsdc <= 50
     && Number.isInteger(t.deliveryDays) && t.deliveryDays >= 1 && t.deliveryDays <= 365 && t.royaltyPct >= 0 && t.royaltyPct <= 50

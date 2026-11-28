@@ -345,7 +345,7 @@ async function directory(env: Env): Promise<Response> {
   const ps = (await Promise.all(l.keys.map((k) => env.KV.get(k.name, "json")))).filter(Boolean) as Artist[];
   if (!ps.some((p) => p.slug === KATHO_SLUG)) ps.unshift(KATHO);
   // automated test artists (e2e "prueba…") stay reachable by URL but out of the directory
-  return json({ profiles: ps.filter((p) => !/^prueba/.test(p.slug)).map(card) });
+  return json({ profiles: ps.filter((p) => !/^prueba/.test(p.slug) && p.kind !== "collector").map(card) });
 }
 
 async function api(req: Request, env: Env, url: URL): Promise<Response> {

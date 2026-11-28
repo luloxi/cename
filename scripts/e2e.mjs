@@ -17,7 +17,11 @@ const waitIdle = async () => {
 };
 const hashes = [];
 const grab = async () => { const h = await page.locator(".note a").first().getAttribute("href").catch(() => null); if (h) hashes.push(h); };
-const role = (r) => page.getByRole("tab", { name: r }).click();
+const role = async (r) => { // the role switch lives in the avatar menu now
+  const src = String(r instanceof RegExp ? r.source : r);
+  const re = /Coleccionista|Collector/.test(src) ? /Coleccionista|Collector/ : /Usar como (?!Coleccionista)|Use as (?!Collector)/;
+  await page.locator(".pm-avatar").click(); await page.getByRole("menuitemradio", { name: re }).click();
+};
 const closeNote = async () => { const x = page.locator(".note .x"); if (await x.count()) await x.first().click(); };
 // clean viewport shot for the deck (no toasts)
 const deck = async (n, sel) => { await closeNote(); if (sel) await page.evaluate((q) => { const e = document.querySelector(q); if (e) scrollTo(0, e.getBoundingClientRect().top + scrollY - 12); }, sel); await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/deck-${W}-${n}.png` }); };
@@ -29,10 +33,9 @@ if (await page.locator("section.about").count()) throw new Error("duplicated abo
 if (!REFUND) { await deck("1-perfil"); await page.evaluate(() => document.querySelector(".gallery").scrollIntoView()); await page.waitForTimeout(600); await page.screenshot({ path: `${OUT}/deck-${W}-2-obras.png` }); await page.evaluate(() => scrollTo(0, 0)); }
 await page.locator(".work").first().click(); await page.waitForSelector(".lightbox"); await shot("02-obra");
 await page.getByRole("button", { name: "cerrar" }).click();
-await page.getByRole("button", { name: "entrar para encargar" }).click();
+await page.locator(".cp-login").click();
 await page.locator(".modal").getByRole("button", { name: "Usar cuentas de prueba" }).click();
 await page.waitForSelector(".note.busy", { timeout: 5000 }); await waitIdle(); await grab();
-await page.waitForFunction(() => /US\$ \d/.test(document.querySelector(".bar .chip.mono")?.textContent || ""), null, { timeout: 30000 });
 if (!REFUND) {
   await page.getByRole("button", { name: /^Donar (US\$ )?\d/ }).click(); await waitIdle(); await grab();
   await page.locator(".donate").scrollIntoViewIfNeeded(); await shot("02b-donacion"); await deck("6-donacion", ".donate");
