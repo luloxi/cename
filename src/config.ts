@@ -10,3 +10,6 @@ export const USDC_ISSUER = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLL
 export const EXPERT = "https://stellar.expert/explorer/testnet";
 export const txLink = (h: string) => `${EXPERT}/tx/${h}`;
 export const accLink = (a: string) => `${EXPERT}/${a.startsWith("C") ? "contract" : "account"}/${a}`;
+
+/** Active escrow. "cename" is the on-chain contract (extensions included). "trustless" would be Trustless Work, which this build does not wire and which has no official extensions here. */
+export const ESCROW_PROVIDER: "cename" | "trustless" = "cename";

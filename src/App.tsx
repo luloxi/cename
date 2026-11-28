@@ -25,7 +25,8 @@ const pathSlug = () => { const m = decodeURIComponent(location.pathname).match(/
 const isCreate = () => /^\/(crear|create)\/?$/.test(location.pathname);
 const isTerms = () => /^\/(terminos|terms)\/?$/.test(location.pathname);
 const infoPage = (): "dnda" | "token" | "mine" | "settings" | null => { const p = location.pathname.replace(/\/$/, ""); return p === "/manual-dnda" ? "dnda" : p === "/tokenizacion" ? "token" : p === "/mis-encargos" ? "mine" : p === "/configuracion" || p === "/settings" ? "settings" : null; };
-const go = (h: string) => { location.hash = h; window.scrollTo(0, 0); };
+const scrollTop = () => window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+const go = (h: string) => { location.hash = h; scrollTop(); };
 // Hidden demo mode for the video: ?demo=1 makes every deadline 2 minutes so the refund can be shown live.
 const DEMO = new URLSearchParams(location.search).get("demo") === "1";
 
@@ -118,7 +119,20 @@ export default function App() {
   const t: T = DICTS[prefs.lang];
   LOCALE = prefs.lang === "en" ? "en-US" : "es-AR";
   const [sub, setSub] = useState<Sub>(parseSub());
-  useEffect(() => { const f = () => setSub(parseSub()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
+  useEffect(() => {
+    const f = () => {
+      setSub(parseSub());
+      // App routes (#/encargar, #/encargo, #/certificado, #/artista, #/) open at the top.
+      // Intentional anchors (#encargar, #contacto, #resenas, #dinero, #regalias) keep their own scroll.
+      if (location.hash.startsWith("#/")) {
+        scrollTop();
+        requestAnimationFrame(scrollTop);
+      }
+    };
+    addEventListener("hashchange", f);
+    return () => removeEventListener("hashchange", f);
+  }, []);
+  useEffect(() => { if (location.hash.startsWith("#/")) scrollTop(); }, []);
   const create = isCreate();
   const terms = isTerms();
   const info = infoPage();

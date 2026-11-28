@@ -1,10 +1,8 @@
-import { DEFAULT_BUILDER, normalizeBuilder, renderTerms, type ArtistTerms, type TermsBuilder } from "./terms";
+import { DEFAULT_BUILDER, contractNote, contractRules, normalizeBuilder, renderTerms, type ArtistTerms, type TermsBuilder } from "./terms";
 import type { T } from "./i18n";
 import type { Artist } from "./artist";
 
 const REVS = [0, 1, 2, 3] as const;
-const EXTS = [0, 7, 14, 30] as const;
-
 export function TermsFields({ t, lang, d, set }: { t: T; lang: "es" | "en"; d: Artist; set: (p: Partial<Artist>) => void }) {
   const terms: ArtistTerms = d.terms || { mode: "default" };
   const mode = terms.mode || "default";
@@ -17,6 +15,11 @@ export function TermsFields({ t, lang, d, set }: { t: T; lang: "es" | "en"; d: A
     <fieldset className="plain terms-fields">
       <legend className="label">{t.myTerms}</legend>
       <p className="small hint">{t.myTermsHint}</p>
+      <div className="terms-locked">
+        <p className="label">{t.termsLockedH}</p>
+        <div className="terms-preview-body">{contractRules(lang).split(/\n\n+/).map((p, i) => <p key={i}>{p}</p>)}</div>
+        <p className="small hint">{t.termsLockedHint}</p>
+      </div>
       <div className="term-modes" role="radiogroup" aria-label={t.myTerms}>
         {(["default", "custom", "builder"] as const).map((m) => (
           <label key={m} className={mode === m ? "on" : ""}>
@@ -29,6 +32,7 @@ export function TermsFields({ t, lang, d, set }: { t: T; lang: "es" | "en"; d: A
       {mode === "custom" && (
         <label className="terms-custom">{t.termsCustomLabel}
           <textarea rows={8} maxLength={4000} value={terms.custom || ""} onChange={(e) => up({ mode: "custom", custom: e.target.value })} placeholder={t.termsCustomPh} />
+          <span className="small hint">{contractNote(lang)}</span>
         </label>
       )}
 
@@ -56,18 +60,6 @@ export function TermsFields({ t, lang, d, set }: { t: T; lang: "es" | "en"; d: A
               <option value="personal">{t.tbRepPersonal}</option>
               <option value="shared">{t.tbRepShared}</option>
               <option value="artist">{t.tbRepArtist}</option>
-            </select>
-          </label>
-          <label>{t.tbExtension}
-            <select value={b.extensionDays} onChange={(e) => upB({ extensionDays: Number(e.target.value) as TermsBuilder["extensionDays"] })}>
-              {EXTS.map((n) => <option key={n} value={n}>{t.tbExtN(n)}</option>)}
-            </select>
-          </label>
-          <label>{t.tbCancel}
-            <select value={b.cancellation} onChange={(e) => upB({ cancellation: e.target.value as TermsBuilder["cancellation"] })}>
-              <option value="before_accept">{t.tbCanBeforeAccept}</option>
-              <option value="before_sketches">{t.tbCanBeforeSketches}</option>
-              <option value="never_after_accept">{t.tbCanNeverAfter}</option>
             </select>
           </label>
           <label>{t.tbShipping}

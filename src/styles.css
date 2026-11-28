@@ -584,6 +584,15 @@ html.dark .cp-login { background:#F3F3F0; color:#0B0B0B; border-color:#F3F3F0; -
   .avatar { width:152px; height:152px; border-radius:20px; }
   .avatar.mini { border-radius:50%; }
 }
+/* Home hero: title + claim must fit the first screen, including short desktops. */
+.landing-hero { padding:clamp(12px, 3.2vh, 40px) 0 clamp(16px, 3vh, 32px); }
+.landing-hero h1 {
+  max-width:12ch;
+  font-size:clamp(40px, min(11.5vw, 12vh), 104px) !important;
+  line-height:.88 !important;
+  margin:0 0 10px !important;
+}
+.landing-hero .claim { margin-top:8px; font-size:clamp(15px, min(1.6vw, 2.4vh), 20px); }
 .hero-actions { margin:22px 0 0; gap:8px; }
 .hero-about { max-width:none; margin-top:44px; padding:22px 0 0; border-top:1px solid var(--hair); display:grid; gap:10px; }
 @media (min-width:860px) { .hero-about { grid-template-columns:200px 1fr; column-gap:32px; } .hero-about .h { grid-row:span 2; font:600 10.5px/1.4 var(--type); letter-spacing:.12em; text-transform:uppercase; color:var(--soft); margin:6px 0 0; } }
@@ -773,3 +782,9 @@ html.dark .term-modes label.on { background:#F3F3F0; color:#0B0B0B; border-color
 .mine-tabs { margin: 0 0 22px; }
 .mine-tabs button { flex: 1 1 auto; min-height: 44px; }
 .empty-mine { margin: 8px 0 0; color: var(--soft); max-width: 46ch; }
+
+.terms-locked { border:1px solid var(--hair); border-radius:12px; padding:14px 16px; display:grid; gap:8px; background:var(--card); }
+.terms-locked .label { justify-self:start; }
+.terms-locked .terms-preview-body { margin:0; }
+.terms-locked .terms-preview-body p { margin:0 0 8px; }
+.terms-custom .hint { margin-top:6px; }
