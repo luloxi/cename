@@ -11,7 +11,7 @@ Built for the **Sin Coordenadas / FLAT 2026 × Stellar** hackathon (Art track). 
 
 | What | ID |
 | --- | --- |
-| **CENAME v3 escrow (4 milestones + official extensions) + certificate** (Soroban), used by the app | [`CBPHVBAW4A5AA2XFEBQNJSDUX4CRBY4T5DM3V6LB2CXJVV34JSMUEGPP`](https://stellar.expert/explorer/testnet/contract/CBPHVBAW4A5AA2XFEBQNJSDUX4CRBY4T5DM3V6LB2CXJVV34JSMUEGPP) |
+| **CENAME v3 escrow** (4 milestones + official extensions + certificate): legacy, for commissions created before Trustless Work | [`CBPHVBAW4A5AA2XFEBQNJSDUX4CRBY4T5DM3V6LB2CXJVV34JSMUEGPP`](https://stellar.expert/explorer/testnet/contract/CBPHVBAW4A5AA2XFEBQNJSDUX4CRBY4T5DM3V6LB2CXJVV34JSMUEGPP) |
 | CENAME v2 escrow (4 milestones, no extensions), first v4 release | [`CBJLM7FSP54F7OLRDOSLYD3PLXDGBCAQLL374IUJQ2BRVOWJIKANFMM2`](https://stellar.expert/explorer/testnet/contract/CBJLM7FSP54F7OLRDOSLYD3PLXDGBCAQLL374IUJQ2BRVOWJIKANFMM2) |
 | CENAME v1 escrow (advance + balance), used up to v3 | [`CCYULRO4ML6VUOCTYGPDIGJV6FDUO2X7U5LTVDMFRSH26NTIHIUKFZBV`](https://stellar.expert/explorer/testnet/contract/CCYULRO4ML6VUOCTYGPDIGJV6FDUO2X7U5LTVDMFRSH26NTIHIUKFZBV) |
 | CENAME v4: certificates for commissions escrowed on Trustless Work | [`CCOZP4KE4ZLWMWYMEORLKLO7WBQAYT3TEERQD564IXKJO4ZFZ23TQ4GC`](https://stellar.expert/explorer/testnet/contract/CCOZP4KE4ZLWMWYMEORLKLO7WBQAYT3TEERQD564IXKJO4ZFZ23TQ4GC) |
@@ -19,7 +19,7 @@ Built for the **Sin Coordenadas / FLAT 2026 × Stellar** hackathon (Art track). 
 
 ## Transacciones en testnet
 
-Contract v3 (4 milestones + official extensions + certificate), used by the app: [`CBPHVBAW4A5AA2XFEBQNJSDUX4CRBY4T5DM3V6LB2CXJVV34JSMUEGPP`](https://stellar.expert/explorer/testnet/contract/CBPHVBAW4A5AA2XFEBQNJSDUX4CRBY4T5DM3V6LB2CXJVV34JSMUEGPP)
+Contract v3 (legacy commissions, still readable in the app): [`CBPHVBAW4A5AA2XFEBQNJSDUX4CRBY4T5DM3V6LB2CXJVV34JSMUEGPP`](https://stellar.expert/explorer/testnet/contract/CBPHVBAW4A5AA2XFEBQNJSDUX4CRBY4T5DM3V6LB2CXJVV34JSMUEGPP)
 
 Transactions shown in the pitch deck (28 Nov 2026, Stellar testnet):
 
@@ -90,6 +90,8 @@ Refund path (commission #2, 2 USDC, 20-second deadline):
 | `refund` after deadline – 1.5 USDC back to collector | [ecadc60c…](https://stellar.expert/explorer/testnet/tx/ecadc60c7877bcbc7939b42bbfdaa9017d04c87a5c1d06ff4ce94330027b23b3) |
 
 ## How it works
+
+The table below is the legacy CENAME contract ([`CBPHVBAW…`](https://stellar.expert/explorer/testnet/contract/CBPHVBAW4A5AA2XFEBQNJSDUX4CRBY4T5DM3V6LB2CXJVV34JSMUEGPP)), which still holds older commissions. New commissions use Trustless Work for the money and contract v4 for the certificate; see [Escrow providers](#escrow-providers-trustless-work-live-on-testnet).
 
 | Milestone | Who signs | Function | Released |
 | --- | --- | --- | --- |
@@ -183,12 +185,13 @@ Visual language follows the pitch deck: Special Elite / Courier Prime / IBM Plex
 
 Serves the static app and the API: auth (`/api/auth/*`, `/api/me`), profiles (`GET /api/profiles/:slug`, `POST /api/profiles`, `PUT /api/profiles/:slug`, `GET /api/profiles/check/:slug`, `GET /api/profiles/by-address/:G`), image upload to R2 (`POST /api/upload`, images up to 3 MB, served from `/media/*`) and `POST /api/faucet`, a **testnet-only** USDC faucet that sends 200 testnet USDC to an account that already trusts USDC. The faucet key is a Cloudflare secret (`FAUCET_SECRET`), never in the repo. A `staging` environment (`wrangler deploy --env staging`, `cename-staging.*.workers.dev`) is used to test every change before it goes live.
 
-## Escrow providers: Trustless Work integration
+## Escrow providers: Trustless Work (live on testnet)
 
-Escrow sits behind a small `EscrowProvider` interface (`src/escrow/`) with two implementations, chosen by the Worker's `ESCROW_PROVIDER` variable:
+New commissions at [cename.lulox.com.ar](https://cename.lulox.com.ar) use **[Trustless Work](https://docs.trustlesswork.com)** multi-release escrow on Stellar testnet (`ESCROW_PROVIDER=trustless`). Each commission gets its own escrow: the collector locks the USDC, and the artist is paid in four 25% milestones (budget, sketches, JPG, finals). After the last release, [CENAME contract v4](https://stellar.expert/explorer/testnet/contract/CCOZP4KE4ZLWMWYMEORLKLO7WBQAYT3TEERQD564IXKJO4ZFZ23TQ4GC) mints the certificate of origin in a **separate** transaction; the artist can then link a DNDA registry number on that certificate.
 
-- **CENAME contract** (the default when the flag is off; commissions created before the switch stay on it): the Soroban contract above. The final release and the certificate of origin happen in the same `approve` call. No platform fee.
-- **[Trustless Work](https://docs.trustlesswork.com)** (`ESCROW_PROVIDER=trustless`, testnet, live in production for new commissions): every commission gets its own Trustless Work multi-release escrow that holds the USDC and pays the artist in four 25% milestones. The certificate of origin and the DNDA registry link are written to the CENAME contract v4 in a separate transaction after the last release.
+Older commissions stay on the legacy CENAME contract [`CBPHVBAW…`](https://stellar.expert/explorer/testnet/contract/CBPHVBAW4A5AA2XFEBQNJSDUX4CRBY4T5DM3V6LB2CXJVV34JSMUEGPP), where the last payout and the certificate happen in the same `approve` call. The app routes each commission by its id (Trustless Work ids start at 100001).
+
+The two providers sit behind a small `EscrowProvider` interface (`src/escrow/`). The Trustless Work API (v1, `dev.api.trustlesswork.com`) is called only from the Worker, with the API key as a secret. The Worker builds each transaction, the collector or artist signs it in their own wallet, and the Worker submits it. Operator steps (releases, dispute resolves, certificate mint) are derived from on-chain state, so running them twice is harmless.
 
 ```mermaid
 sequenceDiagram
@@ -206,38 +209,37 @@ sequenceDiagram
   A->>K: link DNDA registry number
 ```
 
-How it maps, and what does not map one to one:
+What does not map one to one (kept short):
 
-- **Calls.** The Trustless Work REST API (v1, `dev.api.trustlesswork.com`) is called only from the Worker, with the API key as a Worker secret. The Worker builds each transaction, the collector or artist signs it in their own wallet, and the Worker submits it. Each step is idempotent: operator steps are derived from on-chain milestone state, so running them twice does nothing.
-- **Fees.** Trustless Work charges 0.3% and CENAME takes a 0.7% `platformFee`, 1% in total on every release. The CENAME contract charges nothing, so this is a real difference between the two providers.
-- **Roles.** Trustless Work v1 has a single approver per escrow. The collector is the approver; the artist is the service provider. The budget and JPG milestones are pre-approved by the collector when the escrow is created, mirroring the CENAME contract, where those two pay out when the artist acts. The CENAME operator key is the release signer and the platform address, so it pays out what the collector approved. A CENAME-held key is the dispute resolver.
-- **Certificate.** The live CENAME contract only issues a certificate inside `approve`, so contract v4 adds an admin-only `mint`, one per escrow. Payment and certificate are two transactions. If the mint failed, the money would already be with the artist; the Worker finishes any pending release or mint the next time the commission is opened.
-- **Deadline and extensions.** Trustless Work escrows have no deadline. CENAME keeps the deadline and official extensions off-chain in the Worker, signed by both parties (SEP-53 message or session). The CENAME contract enforces them on-chain.
-- **Refund after the deadline.** There is no refund call. The collector disputes each unpaid milestone (one transaction each) and the resolver sends it back to the collector, minus the 1% fees.
+- **Fees.** 1% on every release (0.3% Trustless Work + 0.7% CENAME). The legacy contract charges nothing.
+- **Certificate.** Payment and certificate are two transactions, not atomic. If the mint is interrupted, the money is already with the artist; the Worker finishes the mint the next time the commission is opened.
+- **Deadline and extensions.** Trustless Work escrows have no deadline. CENAME keeps the deadline and official extensions off-chain in the Worker, signed by both parties (SEP-53 message or session).
+- **Refund after the deadline.** There is no refund call. The collector disputes each unpaid milestone (one transaction each) and the resolver sends it back, minus the 1% fees.
+- **Roles.** Trustless Work v1 has a single approver: the collector. CENAME's operator is the release signer and the platform address; a CENAME-held key is the dispute resolver.
 
-Contract v4 (certificate for external escrows): [`CCOZP4KE…`](https://stellar.expert/explorer/testnet/contract/CCOZP4KE4ZLWMWYMEORLKLO7WBQAYT3TEERQD564IXKJO4ZFZ23TQ4GC), admin set in [`c025eed8…`](https://stellar.expert/explorer/testnet/tx/c025eed8ceb1cedb6acadddf81cd6960b662dc46cf225b7a2a837b65ba7cb9f2).
+Contract v4 (certificates for external escrows): [`CCOZP4KE…`](https://stellar.expert/explorer/testnet/contract/CCOZP4KE4ZLWMWYMEORLKLO7WBQAYT3TEERQD564IXKJO4ZFZ23TQ4GC), admin set in [`c025eed8…`](https://stellar.expert/explorer/testnet/tx/c025eed8ceb1cedb6acadddf81cd6960b662dc46cf225b7a2a837b65ba7cb9f2).
 
-Full commission on staging (escrow [`CASGJ25B…`](https://stellar.expert/explorer/testnet/contract/CASGJ25B47K2IMKKJ4SGQLGXUZGYEJ3HHWZMBE626NCA25YLQBD34B7F)):
+Production smoke test (28 Nov 2026, commission 100001, 22 USDC, certificate 100004, escrow [`CBLTYNH2…`](https://stellar.expert/explorer/testnet/contract/CBLTYNH2NOCBHOFYMOL525CJKV7TLTMTXAUPTNEERSUUGLMCAJ6HHAE5)):
 
 | Step | Transaction |
 | --- | --- |
-| deploy (collector) | [`388767ad…`](https://stellar.expert/explorer/testnet/tx/388767ad5f1a5293da22d806c04c0382b80e268eb01c4d25326687d63ae2d03a) |
-| fund | [`8186e39c…`](https://stellar.expert/explorer/testnet/tx/8186e39cc8c281e69d83facd27e72db0b5a4447487e21630beafbb6b49e16956) |
-| approve budget + JPG milestones | [`ba083c78…`](https://stellar.expert/explorer/testnet/tx/ba083c7836d1d3eab39b1e3338556719401fef22183c7103565dec93a8468044) · [`bf9396f2…`](https://stellar.expert/explorer/testnet/tx/bf9396f2905d5fcd3fa1713f3611d0cbcb185909f16fb34bd2a26134c9419c16) |
-| artist accepts | [`9f534261…`](https://stellar.expert/explorer/testnet/tx/9f53426159db0ab15cf570b3b9a229ff6971043a0f3fa78468e27b0df2aff2e5) |
-| release 1/4 | [`c550db77…`](https://stellar.expert/explorer/testnet/tx/c550db77652d6a27e6ff6ac53c87de13112d2f44b27db6eb7e190aa5b0960555) |
-| sketches delivered | [`fcaade89…`](https://stellar.expert/explorer/testnet/tx/fcaade898d5c6ef6ff50b17a354ca9fec974a7a2bb25503e5edcd2b5686f7e0e) |
-| sketches approved | [`7d3a10d9…`](https://stellar.expert/explorer/testnet/tx/7d3a10d9ea11d6b00690727e5867a070bcad4112b750558cd5b99f0bd1510426) |
-| release 2/4 | [`f5652fe6…`](https://stellar.expert/explorer/testnet/tx/f5652fe60d1e4fc0f3e769744decc5f36b9c26edc594259fef18ceb8545c89c5) |
-| JPG delivered | [`bf619590…`](https://stellar.expert/explorer/testnet/tx/bf6195903cb69ed8d87568bb1ef4eb1c2d9aa69824b43c94ee2ecfcd2f5059fa) |
-| release 3/4 | [`74f935f7…`](https://stellar.expert/explorer/testnet/tx/74f935f7a5fe215c7078e8698375c210cf6253bb3464f977a94ed163fdca4057) |
-| finals delivered | [`d05c199a…`](https://stellar.expert/explorer/testnet/tx/d05c199af8d160073d3982d89d72ac1cdcaad9dacc1c451c0372b238fb50f92c) |
-| finals approved | [`63bacfc4…`](https://stellar.expert/explorer/testnet/tx/63bacfc485fe9526aed052a122b93742608202cda65abf5f1af2077bd5b802f4) |
-| release 4/4 | [`6c7cd97f…`](https://stellar.expert/explorer/testnet/tx/6c7cd97fc93a8998daac3e3e1fe65efad693ab3579d13244fcdf8a6332ae4f38) |
-| certificate minted (CENAME v4) | [`14714190…`](https://stellar.expert/explorer/testnet/tx/1471419004e2751d2dcb834fe1c5c915d5932564af8a57fa465bdf8ea8fbab22) |
-| DNDA registry linked (CENAME v4) | [`2ea3ed29…`](https://stellar.expert/explorer/testnet/tx/2ea3ed292bb49e1096529e5506cbf073d1e224cd35e449bda8f22923451c323e) |
+| deploy (collector) | [`4fde308e…`](https://stellar.expert/explorer/testnet/tx/4fde308e845b43f58ad7780bf57f38c8a08f6b0b9824d6f91e90acf09ed31249) |
+| fund | [`39a9d18d…`](https://stellar.expert/explorer/testnet/tx/39a9d18dc1602a4fc001a420ed696b2b539912620bd1c1dff30aaa1075f03f60) |
+| approve budget + JPG milestones | [`a69afbb9…`](https://stellar.expert/explorer/testnet/tx/a69afbb95a55d15095ce4651bdc1d24037f4b6033ad95346fa381facd0995326) · [`7f75372c…`](https://stellar.expert/explorer/testnet/tx/7f75372cd6e742ce3052e5161b2af076f42b46f4409f9ffaa07cf0fec83c7698) |
+| artist accepts | [`af0d03e6…`](https://stellar.expert/explorer/testnet/tx/af0d03e625ce6f3c8fd705a709535c133390f97caff97326c16a242516448cc5) |
+| release 1/4 | [`d455da28…`](https://stellar.expert/explorer/testnet/tx/d455da283125be75d517e7e086a66a69a6aeaf3cc954b335c7612a346f6c041b) |
+| sketches delivered | [`a3239698…`](https://stellar.expert/explorer/testnet/tx/a32396988ed220d890d52f2c122b561984dade8b15e8fcc3f94e5fa1305d4197) |
+| sketches approved | [`700a2ac7…`](https://stellar.expert/explorer/testnet/tx/700a2ac7ca11698e1bd8d4422acede16be47204b2f50b2b17bd67f0e92b280f1) |
+| release 2/4 | [`a0c7e089…`](https://stellar.expert/explorer/testnet/tx/a0c7e08972a9ab7ab283559446b56c625712b1f167789925775ddd13da2e5020) |
+| JPG delivered | [`b7802278…`](https://stellar.expert/explorer/testnet/tx/b7802278046738068c5dc54c508ee4e852b0cc51b500025cb9ad1c703eb09273) |
+| release 3/4 | [`008ff654…`](https://stellar.expert/explorer/testnet/tx/008ff65451ec475a9366fe43e56e582975d1c30072aac33ceeb5af4b64d46e73) |
+| finals delivered | [`2f9c6d3f…`](https://stellar.expert/explorer/testnet/tx/2f9c6d3fde23fe45798e1337984139282e6171f36d1d5b79b00bfe7d5d5170af) |
+| finals approved | [`5568c1a3…`](https://stellar.expert/explorer/testnet/tx/5568c1a38d31b3939439388adbeef1c625d221265e6c879e64136b01aab8a8e1) |
+| release 4/4 | [`93785e82…`](https://stellar.expert/explorer/testnet/tx/93785e82034952c7a889bc89e7fa7a7c6c3c89983facd979e49ffc9427ba5c3b) |
+| certificate minted (CENAME v4) | [`1b7062bf…`](https://stellar.expert/explorer/testnet/tx/1b7062bf287d4e9ef7f497a9041db0843082d735763468f2b729f198e0ae1dd1) |
+| DNDA registry linked (CENAME v4) | [`cdac517a…`](https://stellar.expert/explorer/testnet/tx/cdac517ad8b31fbbf08859709c4d6f35945e302d44284576abe752ce58f62faa) |
 
-Refund after the deadline, two milestones paid (escrow [`CA5UWJP2…`](https://stellar.expert/explorer/testnet/contract/CA5UWJP2TIJ3C2GX4EDV33LDVAXSGUL3VNITF3GGOCDZOMZPUCXWPMIV)):
+Refund after the deadline, two milestones already paid (verified on staging, escrow [`CA5UWJP2…`](https://stellar.expert/explorer/testnet/contract/CA5UWJP2TIJ3C2GX4EDV33LDVAXSGUL3VNITF3GGOCDZOMZPUCXWPMIV)):
 
 | Step | Transaction |
 | --- | --- |
