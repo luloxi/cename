@@ -9,7 +9,6 @@ import { CONTRACT_ID, HORIZON_URL, NETWORK_PASSPHRASE, RPC_URL, USDC_ISSUER, USD
 
 export const server = new rpc.Server(RPC_URL);
 export const horizon = new Horizon.Server(HORIZON_URL);
-const contract = new Contract(CONTRACT_ID);
 const USDC = new Asset("USDC", USDC_ISSUER);
 const READER = "GACCLHPYOUDSE762U3NU2XCPQE27EVNVVS7PQIOSZAUT75ZRJFNW7ZFA";
 
@@ -51,18 +50,19 @@ export async function freighterSigner(): Promise<Signer> {
 
 // ---------- values ----------
 const addr = (a: string) => new Address(a).toScVal();
-const u32 = (n: number) => nativeToScVal(n, { type: "u32" });
+export const u32 = (n: number) => nativeToScVal(n, { type: "u32" });
 const u64 = (n: number | bigint) => nativeToScVal(BigInt(n), { type: "u64" });
 const i128 = (n: bigint) => nativeToScVal(n, { type: "i128" });
-const str = (s: string) => nativeToScVal(s, { type: "string" });
+export const str = (s: string) => nativeToScVal(s, { type: "string" });
 
 export const toUnits = (usdc: string | number) => BigInt(Math.round(Number(usdc) * 1e7));
 export const fromUnits = (u: bigint | number) => Number(u) / 1e7;
 
 // ---------- reads ----------
-async function read(method: string, ...args: xdr.ScVal[]): Promise<any> {
+const read = (method: string, ...args: xdr.ScVal[]) => readOn(CONTRACT_ID, method, ...args);
+export async function readOn(contractId: string, method: string, ...args: xdr.ScVal[]): Promise<any> {
   const tx = new TransactionBuilder(new Account(READER, "0"), { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
-    .addOperation(contract.call(method, ...args)).setTimeout(30).build();
+    .addOperation(new Contract(contractId).call(method, ...args)).setTimeout(30).build();
   const sim = await server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim)) throw new Error(friendly(sim.error));
   return scValToNative(sim.result!.retval);
@@ -73,6 +73,8 @@ export type Commission = {
   total: bigint; released: bigint; refunded: bigint; royalty_bps: number;
   created_at: bigint; deadline: bigint; status: number; sketch_url: string; sketch_hash: string; jpg_url: string; jpg_hash: string; work_url: string; work_hash: string; cert_id: number;
   ext_deadline: bigint; ext_reason: string; extensions: number;
+  /** Set when the money is held by an external escrow contract (Trustless Work). */
+  escrow?: string;
 };
 export type Certificate = {
   id: number; commission_id: number; owner: string; collector: string; artist: string; title: string;
@@ -92,10 +94,11 @@ export async function usdcBalance(a: string): Promise<number | null> {
 }
 
 // ---------- writes ----------
-export async function invoke(signer: Signer, method: string, ...args: xdr.ScVal[]): Promise<{ hash: string; value: any }> {
+export const invoke = (signer: Signer, method: string, ...args: xdr.ScVal[]) => invokeOn(CONTRACT_ID, signer, method, ...args);
+export async function invokeOn(contractId: string, signer: Signer, method: string, ...args: xdr.ScVal[]): Promise<{ hash: string; value: any }> {
   const source = await server.getAccount(signer.address);
   const built = new TransactionBuilder(source, { fee: "100000", networkPassphrase: NETWORK_PASSPHRASE })
-    .addOperation(contract.call(method, ...args)).setTimeout(120).build();
+    .addOperation(new Contract(contractId).call(method, ...args)).setTimeout(120).build();
   let prepared;
   try { prepared = await server.prepareTransaction(built); }
   catch (e: any) { throw new Error(friendly(String(e?.message ?? e))); }
