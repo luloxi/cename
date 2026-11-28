@@ -113,6 +113,17 @@ const txHash = (xdr: string) => {
   try { return Buffer.from(TransactionBuilder.fromXDR(xdr, Networks.TESTNET).hash()).toString("hex"); }
   catch { throw new EscrowError("bad_request", "xdr"); }
 };
+/** Who is on a Trustless Work commission and where it stands, for the journal, terms, reviews and alerts. */
+export async function trustlessParties(env: TrustlessEnv, id: number) {
+  try {
+    const rec = await loadRecord(env, id);
+    if (!rec.contractId || !env.TRUSTLESS_WORK_API_KEY) return null;
+    const v = toView(rec, await new TrustlessWork(env.TRUSTLESS_WORK_API_KEY).milestones(rec.contractId), USDC_SAC);
+    return { artist: v.artist, collector: v.collector, title: v.title, status: v.status, work_url: v.work_url, created_at: v.created_at };
+  } catch {
+    return null;
+  }
+}
 /** Remember which wallet must sign a transaction we built, so the embedded wallet can sign it. */
 async function remember(env: TrustlessEnv, xdr: string, p: Pending) {
   await env.KV.put(`tw:tx:${txHash(xdr)}`, JSON.stringify(p), { expirationTtl: PENDING_TTL });

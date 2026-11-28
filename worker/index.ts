@@ -8,7 +8,8 @@ import { CONTRACT_ID, FAUCET_LOAD_USDC, FAUCET_MAX_BALANCE_USDC, HORIZON_URL, RP
 import { IMAGE_TYPES, KATHO, KATHO_SLUG, LIMITS, RESERVED, SLUG_RE, checkProfile, validateProfile, type Artist } from "../src/artist";
 import { KATHO_EXAMPLES, type StoredReview } from "../src/reviews";
 import { bindKV, type D1KV } from "./d1kv";
-import { builtFor, handleTrustless, trustlessEnabled, type TrustlessEnv } from "./trustless";
+import { builtFor, handleTrustless, trustlessEnabled, trustlessParties, type TrustlessEnv } from "./trustless";
+import { isTrustlessId } from "../src/escrow/mapping";
 
 interface Env extends TrustlessEnv { ASSETS: Fetcher; FAUCET_SECRET: string; DB: D1Database; KV: D1KV; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; }
 /** kind: "wallet" = the user signs (Freighter / test keys); "google" | "password" = an embedded wallet signs on the server. */
@@ -313,7 +314,7 @@ async function notifyCommission(req: Request, env: Env): Promise<Response> {
   if (!Number.isInteger(id) || id <= 0) return json({ error: "bad_request" }, 400);
   const doneKey = `notified:${CONTRACT_ID}:${id}`;
   if (await env.KV.get(doneKey)) return json({ ok: true, already: true });
-  const c = await commissionParties(id);
+  const c = await commissionParties(env, id);
   if (!c) return json({ error: "not_found" }, 404);
   await env.KV.put(doneKey, "1", { expirationTtl: 60 * 60 * 24 * 90 });
   const out = await postAlert(env, "commissioned", id, c);
@@ -338,7 +339,7 @@ async function notifyEvent(req: Request, env: Env): Promise<Response> {
   const id = Number(b?.id);
   const kind = String(b?.kind || "");
   if (!Number.isInteger(id) || id <= 0 || !INBOX_KINDS.has(kind) || kind === "commissioned") return json({ error: "bad_request" }, 400);
-  const c = await commissionParties(id);
+  const c = await commissionParties(env, id);
   if (!c) return json({ error: "not_found" }, 404);
   if (s.address !== c.artist && s.address !== c.collector) return json({ error: "forbidden" }, 403);
   const to = targetOf(kind, c.artist, c.collector);
@@ -420,7 +421,8 @@ async function notifyLatest(req: Request, env: Env): Promise<Response> {
 // ---- commission journal ("bitácora del taller"): notes, sketches and free progress marks by the artist ----
 type Entry = { at: number; kind: "note" | "sketch" | "progress" | "registry"; text: string; img?: string; hash?: string };
 const KINDS = new Set(["note", "sketch", "progress", "registry"]);
-async function commissionParties(id: number): Promise<{ artist: string; collector: string; title: string; status: number; work_url: string; created_at: number } | null> {
+async function commissionParties(env: Env, id: number): Promise<{ artist: string; collector: string; title: string; status: number; work_url: string; created_at: number } | null> {
+  if (isTrustlessId(id)) return trustlessParties(env, id);
   try {
     const server = new rpc.Server(RPC_URL);
     const tx = new TransactionBuilder(new Account("GACCLHPYOUDSE762U3NU2XCPQE27EVNVVS7PQIOSZAUT75ZRJFNW7ZFA", "0"), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
@@ -441,7 +443,7 @@ async function journal(req: Request, env: Env, id: number): Promise<Response> {
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const sess = await getSession(req, env);
   if (!sess?.address) return json({ error: "login_wallet" }, 401);
-  const parties = await commissionParties(id);
+  const parties = await commissionParties(env, id);
   if (!parties) return json({ error: "not_found" }, 404);
   if (parties.artist !== sess.address) return json({ error: "not_artist" }, 403);
   const b = (await req.json().catch(() => null)) as Partial<Entry> | null;
@@ -520,7 +522,7 @@ async function reviews(req: Request, env: Env, slug: string): Promise<Response> 
   const stars = Number(b?.stars);
   const text = String(b?.text || "").trim();
   if (!Number.isInteger(id) || id < 1 || !Number.isInteger(stars) || stars < 1 || stars > 5 || text.length < 4 || text.length > 280) return json({ error: "invalid" }, 400);
-  const parties = await commissionParties(id);
+  const parties = await commissionParties(env, id);
   if (!parties) return json({ error: "not_found" }, 404);
   if (parties.status !== 6) return json({ error: "not_done" }, 403);
   const sess = await getSession(req, env);
@@ -553,7 +555,7 @@ async function commissionTerms(req: Request, env: Env, id: number): Promise<Resp
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const existing = (await env.KV.get(key, "json")) as { hash: string } | null;
   if (existing?.hash) return json({ ok: true, ...existing });
-  const parties = await commissionParties(id);
+  const parties = await commissionParties(env, id);
   if (!parties) return json({ error: "not_found" }, 404);
   const b = (await req.json().catch(() => null)) as { hash?: string; text?: string; slug?: string; address?: string; signature?: string; shipping?: string } | null;
   const text = String(b?.text || "").slice(0, 8000);
