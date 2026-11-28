@@ -1,0 +1,405 @@
+// Trustless Work escrow provider, server side. Every call to the Trustless Work API happens here, with the
+// API key as a Worker secret. Users sign their own transactions; the CENAME operator signs only the steps
+// that `operatorSteps` derives from on-chain state, so retries are safe.
+import type { D1KV } from "./d1kv";
+import { Address, Contract, Keypair, Networks, StrKey, TransactionBuilder, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
+import { RPC_URL, USDC_ISSUER, USDC_SAC } from "../src/config";
+import { EscrowError, HTTP_STATUS } from "../src/escrow/errors";
+import {
+  MILESTONE, MILESTONE_LABELS, MS_STATUS, PLATFORM_FEE_PCT, ROLE_OF, STATUS, TW_ID_BASE, USER_OPS, allowedOp, deriveStatus,
+  decodeEvidence, encodeEvidence, operatorSteps, refundAmount, refundableIndexes, splitQuarters, toUnits, toView,
+  type OperatorStep, type TwMilestone, type TwRecord, type TxLabel, type UserOp,
+} from "../src/escrow/mapping";
+
+const TW_API = "https://dev.api.trustlesswork.com";
+const PENDING_TTL = 900;
+
+export interface TrustlessEnv {
+  KV: D1KV;
+  FAUCET_SECRET: string;
+  ESCROW_PROVIDER?: string;
+  TRUSTLESS_WORK_API_KEY?: string;
+  TW_RESOLVER_SECRET?: string;
+  CERT_CONTRACT_ID?: string;
+}
+export type TrustlessDeps = {
+  sessionAddress: (req: Request) => Promise<string | null>;
+  verifyMessage: (address: string, message: string, signature: string) => boolean;
+  priceOk: (artist: string, total: bigint, royaltyBps: number) => Promise<boolean>;
+};
+
+export const trustlessEnabled = (env: TrustlessEnv) =>
+  env.ESCROW_PROVIDER === "trustless" && !!env.TRUSTLESS_WORK_API_KEY && !!env.TW_RESOLVER_SECRET && !!env.CERT_CONTRACT_ID;
+
+// ---------- Trustless Work REST client ----------
+
+class TrustlessWork {
+  constructor(private readonly key: string) {}
+
+  private async call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+    let res: Response;
+    try {
+      res = await fetch(TW_API + path, {
+        method,
+        headers: { "x-api-key": this.key, "content-type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } catch {
+      throw new EscrowError("provider_unavailable");
+    }
+    const text = await res.text();
+    let data: any = null;
+    try { data = JSON.parse(text); } catch { data = null; }
+    if (!res.ok) {
+      const detail = String(data?.message ?? text).slice(0, 240);
+      throw new EscrowError(res.status >= 502 ? "provider_unavailable" : "provider_rejected", detail);
+    }
+    return data as T;
+  }
+
+  async build(path: string, body: Record<string, unknown>): Promise<string> {
+    const d = await this.call<{ unsignedTransaction?: string }>("POST", path, body);
+    if (typeof d?.unsignedTransaction !== "string") throw new EscrowError("provider_rejected", "no transaction");
+    return d.unsignedTransaction;
+  }
+
+  async submit(signedXdr: string): Promise<{ contractId?: string }> {
+    const d = await this.call<{ status?: string; contractId?: string; message?: string }>("POST", "/helper/send-transaction", { signedXdr });
+    if (d?.status !== "SUCCESS") throw new EscrowError("provider_rejected", d?.message);
+    return { contractId: d.contractId };
+  }
+
+  async milestones(contractId: string): Promise<TwMilestone[]> {
+    const d = await this.call<unknown[]>("GET", `/helper/get-escrow-by-contract-ids?contractIds[]=${contractId}&validateOnChain=true`);
+    const e: any = Array.isArray(d) ? d.find((x: any) => x?.contractId === contractId) : null;
+    if (!e) throw new EscrowError("not_found", "escrow");
+    return parseMilestones(e.milestones);
+  }
+}
+
+function parseMilestones(raw: unknown): TwMilestone[] {
+  if (!Array.isArray(raw) || raw.length !== 4) throw new EscrowError("provider_rejected", "milestones");
+  return raw.map((m: any) => {
+    const f = m?.flags ?? {};
+    if (typeof m?.amount !== "number") throw new EscrowError("provider_rejected", "milestone amount");
+    return {
+      description: String(m.description ?? ""), amount: m.amount, status: String(m.status ?? ""), evidence: String(m.evidence ?? ""),
+      receiver: String(m.receiver ?? ""),
+      flags: { approved: !!f.approved, released: !!f.released, disputed: !!f.disputed, resolved: !!f.resolved },
+    };
+  });
+}
+
+// ---------- storage ----------
+
+const recKey = (id: number) => `tw:c:${id}`;
+type Pending = { id: number; label: TxLabel; signer: string };
+
+async function loadRecord(env: TrustlessEnv, id: number): Promise<TwRecord> {
+  const r = (await env.KV.get(recKey(id), "json")) as TwRecord | null;
+  if (!r) throw new EscrowError("not_found");
+  return r;
+}
+const saveRecord = (env: TrustlessEnv, r: TwRecord) => env.KV.put(recKey(r.id), JSON.stringify(r));
+const txHash = (xdr: string) => {
+  try { return Buffer.from(TransactionBuilder.fromXDR(xdr, Networks.TESTNET).hash()).toString("hex"); }
+  catch { throw new EscrowError("bad_request", "xdr"); }
+};
+/** Remember which wallet must sign a transaction we built, so the embedded wallet can sign it. */
+async function remember(env: TrustlessEnv, xdr: string, p: Pending) {
+  await env.KV.put(`tw:tx:${txHash(xdr)}`, JSON.stringify(p), { expirationTtl: PENDING_TTL });
+}
+export async function builtFor(env: TrustlessEnv, xdr: string): Promise<string | null> {
+  const p = (await env.KV.get(`tw:tx:${txHash(xdr)}`, "json")) as Pending | null;
+  return p?.signer ?? null;
+}
+
+// ---------- input validation ----------
+
+type Body = Record<string, unknown>;
+const field = {
+  address(b: Body, k: string): string {
+    const v = b[k];
+    if (typeof v !== "string" || !StrKey.isValidEd25519PublicKey(v)) throw new EscrowError("bad_request", k);
+    return v;
+  },
+  text(b: Body, k: string, max: number, min = 1): string {
+    const v = b[k];
+    if (typeof v !== "string" || v.trim().length < min || v.length > max) throw new EscrowError("bad_request", k);
+    return v.trim();
+  },
+  int(b: Body, k: string, min: number, max: number): number {
+    const v = b[k];
+    if (typeof v !== "number" || !Number.isInteger(v) || v < min || v > max) throw new EscrowError("bad_request", k);
+    return v;
+  },
+  stroops(b: Body, k: string): bigint {
+    const v = b[k];
+    if (typeof v !== "string" || !/^[1-9][0-9]{0,15}$/.test(v)) throw new EscrowError("bad_request", k);
+    return BigInt(v);
+  },
+};
+async function readBody(req: Request): Promise<Body> {
+  const b = await req.json().catch(() => null);
+  if (!b || typeof b !== "object" || Array.isArray(b)) throw new EscrowError("bad_request", "body");
+  return b as Body;
+}
+const isUserOp = (v: unknown): v is UserOp => typeof v === "string" && (USER_OPS as readonly string[]).includes(v);
+const now = () => Math.floor(Date.now() / 1000);
+
+// ---------- the service ----------
+
+class TrustlessService {
+  private readonly tw: TrustlessWork;
+  private readonly operator: Keypair;
+  private readonly resolver: Keypair;
+
+  constructor(private readonly env: TrustlessEnv, private readonly deps: TrustlessDeps) {
+    this.tw = new TrustlessWork(env.TRUSTLESS_WORK_API_KEY!);
+    this.operator = Keypair.fromSecret(env.FAUCET_SECRET);
+    this.resolver = Keypair.fromSecret(env.TW_RESOLVER_SECRET!);
+  }
+
+  async count() {
+    return TW_ID_BASE + Number((await this.env.KV.get("tw:count")) || 0);
+  }
+
+  async view(id: number) {
+    const rec = await loadRecord(this.env, id);
+    if (!rec.contractId || !rec.txs.deploy) throw new EscrowError("not_found");
+    return toView(rec, await this.tw.milestones(rec.contractId), USDC_SAC);
+  }
+
+  /** Allocates the commission (idempotent per `idem`) and returns the deploy transaction for the collector. */
+  async create(b: Body) {
+    const collector = field.address(b, "signer"), artist = field.address(b, "artist");
+    if (collector === artist) throw new EscrowError("bad_request", "artist");
+    const title = field.text(b, "title", 120), brief = field.text(b, "brief", 400);
+    const total = field.stroops(b, "total"), royaltyBps = field.int(b, "royaltyBps", 0, 5000);
+    const deadlineSecs = field.int(b, "deadlineSecs", 60, 366 * 86400), idem = field.text(b, "idem", 64, 8);
+    if (!(await this.deps.priceOk(artist, total, royaltyBps))) throw new EscrowError("bad_price");
+
+    const idemKey = `tw:idem:${idem}`;
+    let id = Number(await this.env.KV.get(idemKey)) || 0;
+    let rec: TwRecord;
+    if (id) {
+      rec = await loadRecord(this.env, id);
+      if (rec.collector !== collector) throw new EscrowError("forbidden");
+      if (rec.txs.deploy) return { id, xdr: null };
+    } else {
+      const n = Number((await this.env.KV.get("tw:count")) || 0) + 1;
+      await this.env.KV.put("tw:count", String(n));
+      id = TW_ID_BASE + n;
+      await this.env.KV.put(idemKey, String(id), { expirationTtl: 86400 });
+      rec = {
+        id, contractId: "", engagementId: `cename-${id}`, collector, artist, title, brief, total: total.toString(), royaltyBps,
+        createdAt: now(), deadline: now() + deadlineSecs, extension: null, extensions: 0, certId: 0, txs: {},
+      };
+      await saveRecord(this.env, rec);
+    }
+    const quarters = splitQuarters(total);
+    const xdr = await this.tw.build("/deployer/multi-release", {
+      signer: collector, engagementId: rec.engagementId, title: rec.title, description: rec.brief,
+      roles: {
+        approver: collector, serviceProvider: artist, platformAddress: this.operator.publicKey(),
+        releaseSigner: this.operator.publicKey(), disputeResolver: this.resolver.publicKey(),
+      },
+      platformFee: PLATFORM_FEE_PCT,
+      milestones: quarters.map((q, i) => ({ description: MILESTONE_LABELS[i], amount: toUnits(q), receiver: artist })),
+      trustline: { address: USDC_ISSUER, symbol: "USDC" },
+    });
+    await remember(this.env, xdr, { id, label: "deploy", signer: collector });
+    return { id, xdr };
+  }
+
+  /** Builds the user's next transaction for `op`, or `{ xdr: null }` when there is nothing left to sign. */
+  async build(id: number, b: Body) {
+    const signer = field.address(b, "signer");
+    const op = b.op === "setup" ? await this.nextSetupOp(id) : b.op;
+    if (op === null) return { xdr: null };
+    if (!isUserOp(op)) throw new EscrowError("bad_request", "op");
+    const rec = await loadRecord(this.env, id);
+    if (signer !== rec[ROLE_OF[op]]) throw new EscrowError("forbidden");
+    const ms = await this.tw.milestones(rec.contractId);
+    const status = deriveStatus(ms);
+    if (op === "fund" ? !!rec.txs.fund : !allowedOp(op, status, ms)) throw new EscrowError("bad_state", op);
+    if (ROLE_OF[op] === "artist" && now() > rec.deadline) throw new EscrowError("deadline_passed");
+    if (op === "dispute" && now() <= rec.deadline) throw new EscrowError("deadline_not_reached");
+
+    const c = rec.contractId;
+    const status_ = (i: number, newStatus: string, newEvidence = "") =>
+      this.tw.build("/escrow/multi-release/change-milestone-status", { contractId: c, milestoneIndex: String(i), newStatus, newEvidence, serviceProvider: signer });
+    const approve = (i: number) => this.tw.build("/escrow/multi-release/approve-milestone", { contractId: c, milestoneIndex: String(i), approver: signer });
+    const evidence = () => encodeEvidence(field.text(b, "url", 500), field.text(b, "hash", 128));
+    let label: TxLabel = op, xdr: string;
+    switch (op) {
+      case "fund": xdr = await this.tw.build("/escrow/multi-release/fund-escrow", { contractId: c, signer, amount: toUnits(BigInt(rec.total)) }); break;
+      case "approveBudget": xdr = await approve(MILESTONE.budget); break;
+      case "approveJpg": xdr = await approve(MILESTONE.jpg); break;
+      case "accept": xdr = await status_(MILESTONE.budget, MS_STATUS.accepted); break;
+      case "sketches": xdr = await status_(MILESTONE.sketches, MS_STATUS.delivered, evidence()); break;
+      case "jpg": xdr = await status_(MILESTONE.jpg, MS_STATUS.delivered, evidence()); break;
+      case "finals": xdr = await status_(MILESTONE.finals, MS_STATUS.delivered, evidence()); break;
+      case "approveSketches": xdr = await approve(MILESTONE.sketches); break;
+      case "approveFinals": xdr = await approve(MILESTONE.finals); break;
+      case "dispute": {
+        const i = refundableIndexes(ms)[0];
+        label = `dispute${i as 0 | 1 | 2 | 3}`;
+        xdr = await this.tw.build("/escrow/multi-release/dispute-milestone", { contractId: c, milestoneIndex: String(i), signer });
+        break;
+      }
+    }
+    await remember(this.env, xdr, { id, label, signer });
+    return { xdr };
+  }
+
+  private async nextSetupOp(id: number): Promise<UserOp | null> {
+    const rec = await loadRecord(this.env, id);
+    if (!rec.txs.fund) return "fund";
+    const ms = await this.tw.milestones(rec.contractId);
+    if (!ms[MILESTONE.budget].flags.approved) return "approveBudget";
+    if (!ms[MILESTONE.jpg].flags.approved) return "approveJpg";
+    return null;
+  }
+
+  /** Submits a transaction we built, then runs whatever the operator owes. */
+  async submit(b: Body) {
+    const signedXdr = field.text(b, "xdr", 20_000);
+    const hash = txHash(signedXdr);
+    const p = (await this.env.KV.get(`tw:tx:${hash}`, "json")) as Pending | null;
+    if (!p) throw new EscrowError("bad_request", "unknown transaction");
+    const res = await this.tw.submit(signedXdr);
+    const rec = await loadRecord(this.env, p.id);
+    if (p.label === "deploy") {
+      if (!res.contractId) throw new EscrowError("provider_rejected", "no contract id");
+      rec.contractId = res.contractId;
+    }
+    rec.txs[p.label] = hash;
+    await saveRecord(this.env, rec);
+    await this.env.KV.delete(`tw:tx:${hash}`);
+    const steps = rec.contractId ? await this.settle(rec) : [];
+    return { id: rec.id, hash, steps };
+  }
+
+  /** Runs the operator steps until on-chain state asks for nothing more. */
+  private async settle(rec: TwRecord) {
+    const done: { label: TxLabel; hash: string }[] = [];
+    for (let round = 0; round < 6; round++) {
+      const ms = await this.tw.milestones(rec.contractId);
+      const [step] = operatorSteps(ms, rec.certId > 0);
+      if (!step) break;
+      const r = await this.runStep(rec, ms, step);
+      rec.txs[r.label] = r.hash;
+      await saveRecord(this.env, rec);
+      done.push(r);
+    }
+    return done;
+  }
+
+  private async runStep(rec: TwRecord, ms: TwMilestone[], step: OperatorStep): Promise<{ label: TxLabel; hash: string }> {
+    const c = rec.contractId;
+    if (step.kind === "release") {
+      const xdr = await this.tw.build("/escrow/multi-release/release-milestone-funds", { contractId: c, milestoneIndex: String(step.index), releaseSigner: this.operator.publicKey() });
+      return { label: `release${step.index as 0 | 1 | 2 | 3}`, hash: await this.signAndSubmit(xdr, this.operator) };
+    }
+    if (step.kind === "resolve") {
+      const xdr = await this.tw.build("/escrow/multi-release/resolve-milestone-dispute", {
+        contractId: c, milestoneIndex: String(step.index), disputeResolver: this.resolver.publicKey(),
+        distributions: [{ address: rec.collector, amount: refundAmount(ms[step.index].amount) }],
+      });
+      return { label: `resolve${step.index as 0 | 1 | 2 | 3}`, hash: await this.signAndSubmit(xdr, this.resolver) };
+    }
+    const fin = decodeEvidence(ms[MILESTONE.finals].evidence);
+    const r = await invokeContract(this.env.CERT_CONTRACT_ID!, this.operator, "mint", [
+      nativeToScVal(rec.id, { type: "u32" }), nativeToScVal(c, { type: "string" }),
+      new Address(rec.collector).toScVal(), new Address(rec.artist).toScVal(), new Address(USDC_SAC).toScVal(),
+      nativeToScVal(rec.title, { type: "string" }), nativeToScVal(fin.url, { type: "string" }),
+      nativeToScVal(fin.hash, { type: "string" }), nativeToScVal(BigInt(rec.total), { type: "i128" }),
+      nativeToScVal(rec.royaltyBps, { type: "u32" }),
+    ]);
+    rec.certId = Number(r.value);
+    return { label: "mint", hash: r.hash };
+  }
+
+  private async signAndSubmit(xdr: string, kp: Keypair) {
+    const tx = TransactionBuilder.fromXDR(xdr, Networks.TESTNET);
+    tx.sign(kp);
+    await this.tw.submit(tx.toXDR());
+    return Buffer.from(tx.hash()).toString("hex");
+  }
+
+  /** Extensions live off-chain: Trustless Work escrows have no deadline. Signed by the right party. */
+  async extension(req: Request, id: number, b: Body) {
+    const rec = await loadRecord(this.env, id);
+    const op = b.op;
+    if (op !== "request" && op !== "accept" && op !== "reject") throw new EscrowError("bad_request", "op");
+    const who = op === "request" ? rec.artist : rec.collector;
+    const newDeadline = op === "request" ? field.int(b, "newDeadline", 1, 4_102_444_800) : 0;
+    const message = `CENAME extension\n${id}\n${op}\n${newDeadline || ""}`;
+    const signed = typeof b.signature === "string" && this.deps.verifyMessage(who, message, b.signature);
+    if (!signed && (await this.deps.sessionAddress(req)) !== who) throw new EscrowError("forbidden");
+    const status = deriveStatus(await this.tw.milestones(rec.contractId));
+    if (status > STATUS.finals) throw new EscrowError("bad_state");
+    if (op === "request") {
+      if (newDeadline <= rec.deadline || newDeadline <= now()) throw new EscrowError("bad_request", "newDeadline");
+      rec.extension = { deadline: newDeadline, reason: field.text(b, "reason", 300) };
+    } else {
+      if (!rec.extension) throw new EscrowError("bad_state", "no extension");
+      if (op === "accept") { rec.deadline = rec.extension.deadline; rec.extensions += 1; }
+      rec.extension = null;
+    }
+    await saveRecord(this.env, rec);
+    return { ok: true };
+  }
+}
+
+async function invokeContract(contractId: string, kp: Keypair, method: string, args: ReturnType<typeof nativeToScVal>[]) {
+  const server = new rpc.Server(RPC_URL);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const acc = await server.getAccount(kp.publicKey());
+      const built = new TransactionBuilder(acc, { fee: "100000", networkPassphrase: Networks.TESTNET })
+        .addOperation(new Contract(contractId).call(method, ...args)).setTimeout(120).build();
+      const tx = await server.prepareTransaction(built);
+      tx.sign(kp);
+      const sent = await server.sendTransaction(tx);
+      if (sent.status === "ERROR") throw new Error("rejected");
+      for (let i = 0; i < 30; i++) {
+        await new Promise((r) => setTimeout(r, 1500));
+        const r = await server.getTransaction(sent.hash);
+        if (r.status === "SUCCESS") return { hash: sent.hash, value: r.returnValue ? scValToNative(r.returnValue) : null };
+        if (r.status === "FAILED") throw new EscrowError("provider_rejected", method);
+      }
+      throw new EscrowError("provider_unavailable", method);
+    } catch (e) {
+      if (EscrowError.is(e) || attempt >= 2) throw e;
+      await new Promise((r) => setTimeout(r, 1000 + attempt * 1500));
+    }
+  }
+}
+
+// ---------- routing ----------
+
+const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+
+export async function handleTrustless(req: Request, env: TrustlessEnv, path: string, deps: TrustlessDeps): Promise<Response> {
+  try {
+    if (!trustlessEnabled(env)) throw new EscrowError("not_configured");
+    const svc = new TrustlessService(env, deps);
+    const m = path.match(/^\/api\/escrow\/tw(?:\/(\d+))?(\/[a-z]+)?$/);
+    if (!m) throw new EscrowError("not_found");
+    const id = m[1] ? Number(m[1]) : 0, tail = m[2] ?? "", method = req.method;
+    if (id && id <= TW_ID_BASE) throw new EscrowError("not_found");
+    if (!id && tail === "/count" && method === "GET") return json({ count: await svc.count() });
+    if (!id && !tail && method === "POST") return json(await svc.create(await readBody(req)));
+    if (!id && tail === "/submit" && method === "POST") return json(await svc.submit(await readBody(req)));
+    if (id && !tail && method === "GET") return json(await svc.view(id));
+    if (id && tail === "/build" && method === "POST") return json(await svc.build(id, await readBody(req)));
+    if (id && tail === "/extension" && method === "POST") return json(await svc.extension(req, id, await readBody(req)));
+    throw new EscrowError("not_found");
+  } catch (e) {
+    const err = EscrowError.is(e) ? e : new EscrowError("provider_unavailable");
+    if (!EscrowError.is(e)) console.error("trustless", e);
+    return json({ error: err.code, detail: err.detail }, HTTP_STATUS[err.code]);
+  }
+}

@@ -8,8 +8,9 @@ import { CONTRACT_ID, FAUCET_LOAD_USDC, FAUCET_MAX_BALANCE_USDC, HORIZON_URL, RP
 import { IMAGE_TYPES, KATHO, KATHO_SLUG, LIMITS, RESERVED, SLUG_RE, checkProfile, validateProfile, type Artist } from "../src/artist";
 import { KATHO_EXAMPLES, type StoredReview } from "../src/reviews";
 import { bindKV, type D1KV } from "./d1kv";
+import { builtFor, handleTrustless, trustlessEnabled, type TrustlessEnv } from "./trustless";
 
-interface Env { ASSETS: Fetcher; FAUCET_SECRET: string; DB: D1Database; KV: D1KV; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; }
+interface Env extends TrustlessEnv { ASSETS: Fetcher; FAUCET_SECRET: string; DB: D1Database; KV: D1KV; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; }
 /** kind: "wallet" = the user signs (Freighter / test keys); "google" | "password" = an embedded wallet signs on the server. */
 type Session = { address?: string; email?: string; username?: string; name?: string; kind?: "wallet" | "google" | "password" };
 
@@ -142,8 +143,10 @@ async function walletSign(req: Request, env: Env): Promise<Response> {
   if (src !== w.address) return json({ error: "not_your_tx" }, 403);
   const ops = "innerTransaction" in tx ? tx.innerTransaction.operations : tx.operations;
   if (ops.some((o: any) => o.source && o.source !== w.address)) return json({ error: "not_your_tx" }, 403);
-  const bad = await checkCreate(env, ops);
-  if (bad) return json({ error: bad }, 400);
+  if ((await builtFor(env, String(b?.xdr))) !== w.address) {
+    const bad = await checkCreate(env, ops);
+    if (bad) return json({ error: bad }, 400);
+  }
   tx.sign(await w.kp());
   return json({ xdr: tx.toXDR() });
 }
@@ -159,17 +162,19 @@ async function checkCreate(env: Env, ops: any[]): Promise<string | null> {
     const fn = typeof fnRaw === "string" ? fnRaw : fnRaw?.bytes ? Buffer.from(fnRaw.bytes).toString() : String(fnRaw);
     const ca = val.call(f, f.contractAddress);
     let cid = ""; try { cid = Address.fromScAddress(ca).toString(); } catch { try { cid = scValToNative(xdr.ScVal.scvAddress(ca)); } catch {} }
-    if (cid !== CONTRACT_ID) return "bad_contract";
+    if (cid !== CONTRACT_ID && cid !== env.CERT_CONTRACT_ID) return "bad_contract";
     if (fn !== "create") continue;
     const a = (val.call(f, f.args) as any[]).map((x: any) => scValToNative(x));
     const artist = String(a[1]), total = BigInt(a[5]), royaltyBps = Number(a[7]);
-    const slug = await slugByAddress(env, artist);
-    const prof = slug ? await getProfile(env, slug) : null;
-    if (!prof) continue; // artist without a CENAME profile (e.g. the demo's test artist)
-    const ok = prof.types.some((t) => BigInt(Math.round(t.priceUsdc * 1e7)) === total && Math.round(t.royaltyPct * 100) === royaltyBps);
-    if (!ok) return "bad_price";
+    if (!(await priceMatches(env, artist, total, royaltyBps))) return "bad_price";
   }
   return null;
+}
+/** Artists without a CENAME profile (e.g. the demo's test artist) have no published prices to check. */
+async function priceMatches(env: Env, artist: string, total: bigint, royaltyBps: number): Promise<boolean> {
+  const slug = await slugByAddress(env, artist);
+  const prof = slug ? await getProfile(env, slug) : null;
+  return !prof || prof.types.some((t) => BigInt(Math.round(t.priceUsdc * 1e7)) === total && Math.round(t.royaltyPct * 100) === royaltyBps);
 }
 const sha256hex = async (t: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((x) => x.toString(16).padStart(2, "0")).join("");
 /** A 400 that names the field (path), the rule and the limit, and leaves the reason in the logs (never the body). */
@@ -758,7 +763,15 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (p === "/api/profiles" && method === "GET") return directory(env);
   const jm = p.match(/^\/api\/journal\/(\d+)$/);
   if (jm) return journal(req, env, Number(jm[1]));
-  if (p === "/api/config") return json({ google: env.GOOGLE_CLIENT_ID || null, embedded: !!env.WALLET_KEY, email: !!(env.EMAIL && env.EMAIL_FROM), vapid: env.VAPID_PUBLIC || null });
+  if (p === "/api/config") return json({
+    google: env.GOOGLE_CLIENT_ID || null, embedded: !!env.WALLET_KEY, email: !!(env.EMAIL && env.EMAIL_FROM), vapid: env.VAPID_PUBLIC || null,
+    escrow: trustlessEnabled(env) ? { provider: "trustless", certContract: env.CERT_CONTRACT_ID } : { provider: "own", certContract: CONTRACT_ID },
+  });
+  if (p.startsWith("/api/escrow/tw")) return handleTrustless(req, env, p, {
+    sessionAddress: async (r) => (await getSession(r, env))?.address ?? null,
+    verifyMessage: (a, m, sig) => { try { return verifySep53(a, m, sig); } catch { return false; } },
+    priceOk: (artist, total, bps) => priceMatches(env, artist, total, bps),
+  });
   if (p === "/api/notify/commission" && method === "POST") return notifyCommission(req, env);
   if (p === "/api/notify/event" && method === "POST") return notifyEvent(req, env);
   if (p === "/api/notify/settings") return notifySettings(req, env);
