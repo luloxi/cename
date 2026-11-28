@@ -90,9 +90,33 @@ Any artist creates a profile at **`/crear`** in three light, letter-style steps:
 
 **Storage:** profiles are stored in Workers KV (`profile:<slug>`, `addr:<G…>`), images in R2 (`cename-media`). A D1 database was planned, but the Cloudflare account is at the free-plan limit of 10 D1 databases; KV covers this access pattern (read by handle, one profile per wallet).
 
-**Google sign-in for Katho (not active yet):** the code is in place (Google Identity Services button + server-side ID-token check of `aud`, `email_verified` and `email`) and turns on when the Worker var `GOOGLE_CLIENT_ID` is set. Missing human step: in Google Cloud Console, add `https://cename.lulox.com.ar` (and the staging origin) to **Authorized JavaScript origins** of an OAuth web client, then set `GOOGLE_CLIENT_ID` and redeploy. A Google session can only edit the CENAME profile whose `googleEmail` matches; it grants nothing else.
+### Sign-in modal and embedded wallets (v4.2)
 
-The root opens on **Kathonejo** (Katherine Sánchez Carrasco), also at `/@kathonejo`:
+One **Entrar** modal, three ways in:
+
+| Option | Who signs | How |
+| --- | --- | --- |
+| **Google** | embedded wallet (Worker) | Google Identity Services returns an ID token; the Worker verifies the JWT locally against Google's JWKS (RS256, `aud` = `GOOGLE_CLIENT_ID`, `iss`, `exp`, `email_verified`). No client secret is used or needed. |
+| **Username + password** | embedded wallet (Worker) | PBKDF2-SHA256 (100,000 iterations, 16-byte salt) in Workers KV, constant work for unknown users, 8 failed tries per user/IP lock for 10 minutes. |
+| **Wallet** | the user | Freighter, or any wallet through **Stellar Wallets Kit** (xBull, Albedo, Lobstr, Hana, Rabet…, loaded only when picked). SEP-53 signed challenge → session cookie. |
+
+**Why a custodial testnet wallet and not Privy / Web3Auth / Passkey Kit:** Privy and Web3Auth both need a dashboard sign-up to get an app/client id (a human step, and their Stellar support sits outside their main EVM/Solana flows); Stellar's Passkey Kit (smart wallets) needs a transaction relayer and an indexer with their own keys, also sign-ups, and deploys a smart-contract wallet per user. A server-generated **testnet-only** keypair works today, is free and needs no human step: the secret is encrypted with AES-GCM using a key derived from the Worker secret `WALLET_KEY` and never leaves the Worker. On first sign-in the Worker-side wallet is created, the app funds it with Friendbot, opens the USDC trustline and loads 20 test dollars, so a new artist never sees the word "wallet". For mainnet this must be replaced by a non-custodial option (passkeys / Privy).
+
+**Signatures control the profile:** every `POST /api/profiles` and `PUT /api/profiles/:slug` carries a wallet signature over `CENAME profile\n<slug>\n<sha256(body)>` (SEP-53 format). Wallet users sign it in Freighter/the kit (`x-cename-sig` header); for Google/password accounts the Worker signs it with the embedded wallet. The last proof is stored in `proof:<slug>`. Transactions of embedded accounts go through `POST /api/wallet/sign`, which only signs testnet transactions whose source (and every operation source) is that account's wallet.
+
+**Katho:** `kathonejo@gmail.com` signs in with Google and can edit `/@kathonejo` because the profile lists that `googleEmail`. That session only grants CENAME profile editing. Her payout address is still the original testnet artist account; moving payouts to her Google embedded wallet is a one-line profile change, left for after the demo.
+
+**Crypto out of sight:** the UI talks in dollars (`US$ 5` / `$5`). Wallet address, network, contract and Stellar Expert links live in **Configuración** (`/configuracion`), which also explains that the dollars are USDC travelling over the Stellar network.
+
+**Alerts:** artists turn on email alerts and device alerts in Configuración. After a commission is created the app calls `POST /api/notify/commission` (once per commission; the Worker reads the commission from the contract and finds the artist's profile).
+- **Web push:** installable PWA (`manifest.webmanifest`, icons, `sw.js`). Pushes are sent with VAPID (ES256 JWT signed in the Worker, `VAPID_JWK` secret, `VAPID_PUBLIC` var) and carry no payload; the service worker asks `/api/notify/latest` what it was about and opens the ticket.
+- **Email:** wired to Cloudflare Email Sending (`env.EMAIL.send`), off until set up. Human steps: onboard `lulox.com.ar` in Email Sending (adds SPF/DKIM/MX records on the `cf-bounce` subdomain and DMARC), add `"send_email": [{ "name": "EMAIL" }]` and `EMAIL_FROM` (e.g. `avisos@lulox.com.ar`) to `wrangler.jsonc`. On the Workers Free plan Email Sending only delivers to verified destination addresses; mailing any artist needs Workers Paid (US$5/month, 3,000 emails included). Tests never email real people.
+
+### Landing
+
+`/` explains CENAME in plain words (hero, 3 steps, featured artists, calls to commission or create an artist profile). Old links like `/#/encargo/12` redirect to `/@kathonejo#/encargo/12`.
+
+**Kathonejo** (Katherine Sánchez Carrasco) lives at `/@kathonejo`:
 
 | Type | Price (testnet USDC) | Delivery | Royalties |
 | --- | --- | --- | --- |
@@ -150,7 +174,10 @@ SECRET=$(stellar keys show me) node scripts/get-usdc.mjs 50
 # App
 echo "FAUCET_SECRET=$(stellar keys show me)" > .dev.vars   # testnet key, git-ignored
 pnpm build && pnpm exec wrangler dev
-pnpm exec wrangler secret put FAUCET_SECRET && pnpm run deploy
+pnpm exec wrangler secret put FAUCET_SECRET   # testnet faucet key
+pnpm exec wrangler secret put WALLET_KEY      # random 32 bytes, base64: encrypts embedded testnet wallets (keep a copy!)
+pnpm exec wrangler secret put VAPID_JWK       # P-256 private JWK for web push (VAPID_PUBLIC goes in vars)
+pnpm run deploy
 ```
 
 End-to-end UI test (Playwright, real testnet transactions):
@@ -160,12 +187,18 @@ BASE=http://localhost:8787 W=390 node scripts/e2e.mjs            # Katho: donati
 BASE=http://localhost:8787 W=1280 REFUND=1 node scripts/e2e.mjs  # partial refund, uses ?demo=1 (2-minute deadline)
 BASE=http://localhost:8787 W=390 THEME=light LANG_=es node scripts/e2e-v4.mjs  # new artist: create profile, get commissioned, get paid
 BASE=http://localhost:8787 SLUG=<handle> node scripts/shots-v4.mjs              # deck screenshots, light/dark × es/en
+BASE=http://localhost:8787 W=390 node scripts/e2e-login.mjs                     # sign-in modal, password accounts, embedded wallet, alerts
+BASE=http://localhost:8787 node scripts/landing-shots.mjs                       # landing at 390/1280 + internal links
 ```
 
 ## Out of scope for the MVP / coming soon
 
 - **Coming soon:** email newsletters from the artist to her collectors and followers.
-- **Roadmap:** Google sign-in for artists (needs the OAuth origin step above), custom profile colors, dispute resolution for milestones.
+- **Roadmap:** non-custodial embedded wallets for mainnet (passkeys / Privy), custom profile colors, dispute resolution for milestones, D1 instead of KV when a database slot is free.
+
+## Stellar Scaffold and Stellar Wallets Kit
+
+CENAME was not started from [Scaffold Stellar](https://github.com/theahaco/scaffold-stellar). What we took: **Stellar Wallets Kit** (the wallet picker Scaffold uses), added as a lazily loaded option in the sign-in modal. Worth adding later from Scaffold: generated TypeScript contract clients (`stellar contract bindings typescript`) instead of the hand-written calls in `src/stellar.ts`; its `environments.toml` for local/testnet/mainnet contract ids; and its contract-watch dev loop. Not adopted now because they would touch every contract call a few hours before the demo.
 - Card on-ramp, marketplace, international shipping, ratings/messaging, full tokenization. The certificate and royalty info are designed so those can be added later.
 
 ## License

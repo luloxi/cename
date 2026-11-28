@@ -34,7 +34,7 @@ await page.locator(".modal").getByRole("button", { name: "Usar cuentas de prueba
 await page.waitForSelector(".note.busy", { timeout: 5000 }); await waitIdle(); await grab();
 await page.waitForFunction(() => /US\$ \d/.test(document.querySelector(".bar .chip.mono")?.textContent || ""), null, { timeout: 30000 });
 if (!REFUND) {
-  await page.getByRole("button", { name: /^Donar \d/ }).click(); await waitIdle(); await grab();
+  await page.getByRole("button", { name: /^Donar (US\$ )?\d/ }).click(); await waitIdle(); await grab();
   await page.locator(".donate").scrollIntoViewIfNeeded(); await shot("02b-donacion"); await deck("6-donacion", ".donate");
   await page.locator("#free").fill("1,5"); await page.locator(".free button").click(); await waitIdle(); await grab();
 }

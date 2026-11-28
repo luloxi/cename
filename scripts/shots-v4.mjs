@@ -3,7 +3,7 @@
 import { chromium } from "playwright";
 const BASE = process.env.BASE, SLUG = process.env.SLUG, CID = process.env.CID || "1", CERT = process.env.CERT || "1";
 const OUT = process.env.OUT || "/workspace/cename-shots/v4/deck";
-const pages = [["landing", "/"], ["katho", "/@kathonejo"], ["perfil", `/@${SLUG}`], ["crear", "/crear"], ["carta", `/@${SLUG}#/encargar/boceto`], ["ticket", `/@${SLUG}#/encargo/${CID}`], ["certificado", `/@${SLUG}#/certificado/${CERT}`], ["terminos", "/terminos"], ["mis-encargos", "/mis-encargos"], ["manual-dnda", "/manual-dnda"], ["tokenizacion", "/tokenizacion"]];
+const pages = [["landing", "/"], ["katho", "/@kathonejo"], ["configuracion", "/configuracion"], ["perfil", `/@${SLUG}`], ["crear", "/crear"], ["carta", `/@${SLUG}#/encargar/boceto`], ["ticket", `/@${SLUG}#/encargo/${CID}`], ["certificado", `/@${SLUG}#/certificado/${CERT}`], ["terminos", "/terminos"], ["mis-encargos", "/mis-encargos"], ["manual-dnda", "/manual-dnda"], ["tokenizacion", "/tokenizacion"]];
 const browser = await chromium.launch();
 for (const W of [390, 1280]) for (const theme of ["light", "dark"]) for (const lang of ["es", "en"]) {
   const ctx = await browser.newContext({ viewport: { width: W, height: W < 600 ? 844 : 900 }, colorScheme: theme });

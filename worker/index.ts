@@ -224,10 +224,17 @@ async function notifyCommission(req: Request, env: Env): Promise<Response> {
   }
   return json({ ok: true, push: push.sent, mailed });
 }
+/** The profile this session may edit: by wallet address, or by the Google email the profile lists (Katho: kathonejo@gmail.com). */
+async function ownedProfile(env: Env, s: Session | null): Promise<Artist | null> {
+  if (!s) return null;
+  let slug = s.address ? await slugByAddress(env, s.address) : null;
+  if (!slug && s.email) slug = s.email === KATHO.googleEmail ? KATHO_SLUG : await env.KV.get(`email:${s.email}`);
+  const prof = slug ? await getProfile(env, slug) : null;
+  return prof && canEdit(s, prof) ? prof : null;
+}
 async function notifySettings(req: Request, env: Env): Promise<Response> {
   const s = await getSession(req, env);
-  const slug = s?.address ? await slugByAddress(env, s.address) : null;
-  const prof = slug ? await getProfile(env, slug) : s?.email === KATHO.googleEmail ? KATHO : null;
+  const prof = await ownedProfile(env, s);
   if (!s || !prof || !canEdit(s, prof)) return json({ error: "not_owner" }, 403);
   const n = await getNotif(env, prof.slug);
   if (req.method === "PUT") {
@@ -241,8 +248,7 @@ async function notifySettings(req: Request, env: Env): Promise<Response> {
 }
 async function pushSubscribe(req: Request, env: Env): Promise<Response> {
   const s = await getSession(req, env);
-  const slug = s?.address ? await slugByAddress(env, s.address) : null;
-  const prof = slug ? await getProfile(env, slug) : s?.email === KATHO.googleEmail ? KATHO : null;
+  const prof = await ownedProfile(env, s);
   if (!s || !prof || !canEdit(s, prof)) return json({ error: "not_owner" }, 403);
   const b = (await req.json().catch(() => null)) as { endpoint?: string } | null;
   const ep = String(b?.endpoint || "");
@@ -255,9 +261,9 @@ async function pushSubscribe(req: Request, env: Env): Promise<Response> {
 /** The service worker asks what the last push was about (pushes carry no payload). */
 async function notifyLatest(req: Request, env: Env): Promise<Response> {
   const s = await getSession(req, env);
-  const slug = s?.address ? await slugByAddress(env, s.address) : s?.email === KATHO.googleEmail ? KATHO_SLUG : null;
-  if (!slug) return json({ latest: null });
-  return json({ latest: (await getNotif(env, slug)).latest || null });
+  const prof = await ownedProfile(env, s);
+  if (!prof) return json({ latest: null });
+  return json({ latest: (await getNotif(env, prof.slug)).latest || null });
 }
 
 // ---- commission journal ("bitácora del taller"): notes, sketches and free progress marks by the artist ----
