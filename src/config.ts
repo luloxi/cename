@@ -53,5 +53,5 @@ export const DEMO_VIDEO_URL = "/media/demo/cename-demo.mp4";
 /** Lightweight poster (not the mp4). Empty string skips the poster attribute. */
 export const DEMO_VIDEO_POSTER = "/media/demo/cename-demo.jpg";
 /** Optional “watch on YouTube” link under the player. Empty string hides it. */
-export const DEMO_VIDEO_YOUTUBE = "https://youtu.be/Kz1FvJwJA6c";
+export const DEMO_VIDEO_YOUTUBE = "https://youtu.be/Kz1FvJwA6ic";
 
