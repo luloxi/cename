@@ -485,11 +485,11 @@ function Profile(ctx: any) {
     if (!collector || !base.address) { setOwned([]); return; }
     let gone = false;
     (async () => {
+      const ids = await escrow.recentIds(30).catch(() => [] as number[]);
+      const all = await Promise.all(ids.map((i) => escrow.get(i).catch(() => null)));
       const found: Artist["works"] = [];
-      for (const i of await escrow.recentIds(30).catch(() => [] as number[])) {
-        let c: S.Commission;
-        try { c = await escrow.get(i); } catch { continue; }
-        if (c.collector !== base.address || c.status !== 6 || !c.work_url) continue;
+      for (const c of all) {
+        if (!c || c.collector !== base.address || c.status !== 6 || !c.work_url) continue;
         found.push({ src: c.work_url, title: String(c.title || "").split(" · ")[0] || String(c.title || ""), certified: true });
       }
       if (!gone) setOwned(found);
@@ -558,7 +558,7 @@ function Profile(ctx: any) {
 
       {a.works.length > 0 && <section className="block">
         <h2 className="h">{collector ? (a.copy?.featuredTitle?.trim() || t.collectionTitle) : cp("featuredTitle")}</h2>
-        {a.works.some((w) => w.certified) && <p className="lede">{cp("featuredLede")}</p>}
+        {!collector && a.works.some((w) => w.certified) && <p className="lede">{cp("featuredLede")}</p>}
         <div className="gallery">
           {a.works.map((w, i) => (
             <button key={w.src + i} className="work" onClick={() => setZoom(i)} aria-label={t.see(w.title)}>
