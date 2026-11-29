@@ -477,9 +477,27 @@ const hora = (d: Date) => d.toLocaleString(LOCALE, { day: "2-digit", month: "2-d
 function Profile(ctx: any) {
   const { t, lang, P, mine, tick, signer, nameOf, artistName } = ctx;
   LOCALE = lang === "en" ? "en-US" : "es-AR";
-  const a: Artist = P.artist;
+  const base: Artist = P.artist;
+  const collector = base.kind === "collector";
+  // A collector's page also shows the finished works they commissioned (the certificate holder), read from the contract.
+  const [owned, setOwned] = useState<Artist["works"]>([]);
+  useEffect(() => {
+    if (!collector || !base.address) { setOwned([]); return; }
+    let gone = false;
+    (async () => {
+      const found: Artist["works"] = [];
+      for (const i of await escrow.recentIds(30).catch(() => [] as number[])) {
+        let c: S.Commission;
+        try { c = await escrow.get(i); } catch { continue; }
+        if (c.collector !== base.address || c.status !== 6 || !c.work_url) continue;
+        found.push({ src: c.work_url, title: String(c.title || "").split(" · ")[0] || String(c.title || ""), certified: true });
+      }
+      if (!gone) setOwned(found);
+    })();
+    return () => { gone = true; };
+  }, [base.address, collector, tick]);
+  const a: Artist = useMemo(() => ({ ...base, works: [...base.works, ...owned.filter((w) => !base.works.some((x) => x.src === w.src))] }), [base, owned]);
   const cp = copyOf(a, t);
-  const collector = a.kind === "collector";
   const [zoom, setZoom] = useState<number | null>(null);
   useEffect(() => { document.title = `${a.name} · CENAME`; }, [a.name]);
   useEffect(() => {
