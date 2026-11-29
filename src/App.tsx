@@ -339,7 +339,6 @@ export default function App() {
       <footer className="foot">
         <div className="foot-line">
           <nav className="foot-info" aria-label={t.footProject}>
-            <span>{t.footer}</span>
             <a href="/sobre">{t.aboutLink}</a>
             <a href="https://github.com/luloxi/cename" target="_blank" rel="noreferrer">{t.code} ↗</a>
             <a href="/terminos">{t.termsLink}</a>
