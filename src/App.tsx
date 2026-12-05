@@ -11,6 +11,7 @@ import { ShareButton } from "./Share";
 import { PastCommissions } from "./PastCommissions";
 import { ArtistTermsBox, TermsFields } from "./TermsFields";
 import { CenameMark } from "./CenameMark";
+import { NewsletterForm } from "./NewsletterForm";
 import { cleanTerms, hashTerms, renderTerms } from "./terms";
 import { describeProblem } from "./profileProblem";
 
@@ -337,6 +338,7 @@ export default function App() {
         </>)}
       </main>
       <footer className="foot">
+        <NewsletterForm t={t} lang={prefs.lang} />
         <div className="foot-line">
           <nav className="foot-info" aria-label={t.footProject}>
             <a href="/sobre">{t.aboutLink}</a>

@@ -99,6 +99,10 @@ const es = {
   donate: (v: string) => `Donar US$ ${v}`, otherAmount: "otro monto", donateBtn: "Donar", sendingDonation: "Enviando tu donación…", thanks: (v: string, n: string) => `Gracias. Le llegaron US$ ${v} a ${n}.`,
   pickAmount: "Elegí un monto entre US$ 0,1 y US$ 50 de prueba.", ownAccount: "Esa es la cuenta del artista. Pasá a Coleccionista para donar.",
   footer: "Funciona en la red de prueba de Stellar.", creditsLead: "Lo hicieron", creditsAnd: "y", contract: "contrato", code: "código",
+  nlTitle: "Las novedades de CENAME, en tu mail", nlPlaceholder: "tu@mail.com", nlButton: "Suscribirme", nlSending: "Enviando",
+  nlOk: "Listo. Te mandé un mail para confirmar. Si no lo ves, mirá en spam.",
+  nlInvalid: "Ese mail no parece válido.", nlLimit: "Probaste muchas veces. Intentá de nuevo en una hora.",
+  nlError: "No pudimos enviarlo. Probá de nuevo en un rato.",
   boardTitle: "Los que más donaron", boardEmpty: "Todavía no hay donaciones para mostrar.", boardHint: "Montos en USDC de la red de prueba.",
   aboutLink: "Sobre CENAME", aboutTitle: "Sobre CENAME",
   aboutBody: [
@@ -387,6 +391,10 @@ const en: Dict = {
   donate: (v) => `Donate $${v}`, otherAmount: "other amount", donateBtn: "Donate", sendingDonation: "Sending your donation…", thanks: (v, n) => `Thank you. ${n} received $${v}.`,
   pickAmount: "Pick an amount between $0.1 and $50 (test money).", ownAccount: "That's the artist's account. Switch to Collector to donate.",
   footer: "It runs on the Stellar test network.", creditsLead: "Made by", creditsAnd: "and", contract: "contract", code: "code",
+  nlTitle: "What's new at CENAME, in your inbox", nlPlaceholder: "you@mail.com", nlButton: "Subscribe", nlSending: "Sending",
+  nlOk: "Done. I sent you an email to confirm. If you don't see it, check spam.",
+  nlInvalid: "That email doesn't look valid.", nlLimit: "You tried a lot of times. Try again in an hour.",
+  nlError: "We couldn't send it. Try again in a bit.",
   boardTitle: "Top donors", boardEmpty: "There are no donations to show yet.", boardHint: "Amounts are in testnet USDC.",
   aboutLink: "About", aboutTitle: "About CENAME",
   aboutBody: [

@@ -928,3 +928,16 @@ html.dark .form [aria-invalid="true"] { outline-color:#ffab9e; border-color:#ffa
   background: #101010;
   cursor: pointer;
 }
+
+/* Newsletter (footer): one field, one button, the result right below. */
+.nl-form { width:min(26rem, 100%); margin:0 0 16px; display:flex; flex-direction:column; align-items:stretch; gap:6px; text-align:left; }
+.nl-title { margin:0; font-size:13px; color:var(--soft); }
+.nl-row { display:flex; gap:8px; }
+.nl-input { flex:1 1 auto; min-width:0; min-height:44px; width:auto; }
+.nl-btn { flex:none; min-height:44px; padding:10px 16px; font:600 14px var(--type); color:var(--paper); background:var(--ink); border:1px solid var(--ink); border-radius:8px; cursor:pointer; touch-action:manipulation; }
+.nl-btn:disabled { cursor:not-allowed; opacity:.6; }
+.nl-status { margin:0; min-height:1.4em; font-size:13px; line-height:1.4; color:var(--ink); }
+.nl-status.is-error { color:#a23a3a; }
+html.dark .nl-status.is-error { color:#ffab9e; }
+.nl-hp { position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
+@media (max-width:380px) { .nl-row { flex-direction:column; } }

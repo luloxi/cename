@@ -170,6 +170,8 @@ All types are paid in 4 parts of 25%. **Hidden demo mode:** `?demo=1` gives ever
 
 **Theme and language:** a header copied from lulox.com.ar (language flags ES/EN, theme swatches, avatar menu). Dark theme is carbon paper: the background goes dark, while the yellow, pink and sky-blue blocks keep their pastel tones with dark ink on them (AA contrast). The choice is remembered and the default follows `prefers-color-scheme`.
 
+**Newsletter:** the footer has an email field and a button (`src/NewsletterForm.tsx`). It does a `fetch` to Malito's public endpoint (`POST https://malito.lulox.com.ar/b/s/cename`, list `cename`, CORS only for `cename.lulox.com.ar`), which sends a confirmation email (double opt-in) in the page language. Malito adds a honeypot and a limit of 5 per hour per IP. No secret lives in this repo.
+
 Artwork and photo come from Kathonejo's public pages ([linktr.ee/kathonejo](https://linktr.ee/kathonejo) and [kathonejo-obras.vercel.app](https://kathonejo-obras.vercel.app)) and are served from `public/katho/`. They belong to the artist and are used with her participation in the team.
 
 Visual language follows the pitch deck: Special Elite / Courier Prime / IBM Plex Mono, cream paper texture, pastel yellow, pink and sky blue blocks with ink borders. The commission is a letter; its follow-up is a typewriter ticket with a log; the certificate carries the artist's stamp.
