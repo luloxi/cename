@@ -12,6 +12,7 @@ import { PastCommissions } from "./PastCommissions";
 import { ArtistTermsBox, TermsFields } from "./TermsFields";
 import { CenameMark } from "./CenameMark";
 import { NewsletterForm } from "./NewsletterForm";
+import { NewsletterPrompt } from "./NewsletterModal";
 import { cleanTerms, hashTerms, renderTerms } from "./terms";
 import { describeProblem } from "./profileProblem";
 
@@ -337,6 +338,7 @@ export default function App() {
           {sub.page === "artista" && <Editor {...ctx} />}
         </>)}
       </main>
+      <NewsletterPrompt t={t} lang={prefs.lang} signedIn={Boolean(meState.session)} loginOpen={enterOpen || afterGoogle} />
       <footer className="foot">
         <NewsletterForm t={t} lang={prefs.lang} />
         <div className="foot-line">

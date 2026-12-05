@@ -10,8 +10,9 @@ import { KATHO_EXAMPLES, type StoredReview } from "../src/reviews";
 import { bindKV, type D1KV } from "./d1kv";
 import { builtFor, handleTrustless, trustlessConfigured, trustlessEnabled, trustlessParties, type TrustlessEnv } from "./trustless";
 import { isTrustlessId } from "../src/escrow/mapping";
+import { askOwnListed } from "../src/newsletter";
 
-interface Env extends TrustlessEnv { ASSETS: Fetcher; FAUCET_SECRET: string; DB: D1Database; KV: D1KV; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; }
+interface Env extends TrustlessEnv { ASSETS: Fetcher; FAUCET_SECRET: string; DB: D1Database; KV: D1KV; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; NEWSLETTER_SITE_SECRET?: string; }
 /** kind: "wallet" = the user signs (Freighter / test keys); "google" | "password" = an embedded wallet signs on the server. */
 type Session = { address?: string; email?: string; username?: string; name?: string; kind?: "wallet" | "google" | "password" };
 
@@ -815,6 +816,18 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (p === "/api/auth/password" && method === "POST") return passwordAuth(req, env);
   if (p === "/api/wallet/sign" && method === "POST") return walletSign(req, env);
   if (p === "/api/auth/logout" && method === "POST") return json({ ok: true }, 200, { "set-cookie": `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
+  if (p === "/api/newsletter/status") {
+    const sess = await getSession(req, env);
+    const email = sess?.email?.trim();
+    if (!email) return json({ listed: false, session: Boolean(sess) });
+    const secret = env.NEWSLETTER_SITE_SECRET?.trim();
+    if (!secret) return json({ listed: false, session: true });
+    try {
+      return json({ listed: await askOwnListed(secret, email), session: true });
+    } catch {
+      return json({ listed: false, session: true });
+    }
+  }
   if (p === "/api/me") {
     const s = await getSession(req, env);
     if (!s) return json({ session: null });

@@ -941,3 +941,15 @@ html.dark .form [aria-invalid="true"] { outline-color:#ffab9e; border-color:#ffa
 html.dark .nl-status.is-error { color:#ffab9e; }
 .nl-hp { position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
 @media (max-width:380px) { .nl-row { flex-direction:column; } }
+
+/* Newsletter suggestion modal: compact card, not a full-screen takeover. */
+.nlm-backdrop { position:fixed; inset:0; z-index:80; display:flex; align-items:flex-end; justify-content:center; padding:12px 12px max(12px, env(safe-area-inset-bottom)); background:rgba(16,16,16,.28); }
+.nlm-dialog { position:relative; width:min(22.5rem, 100%); margin-bottom:8px; padding:18px 16px 14px; background:var(--paper); color:var(--ink); border:1px solid var(--hair); border-radius:14px; box-shadow:0 12px 36px rgba(16,16,16,.16); text-align:center; }
+.nlm-icon { display:block; margin:2px auto 8px; color:var(--ink); }
+.nlm-title { margin:0 0 10px; font:600 18px/1.2 var(--head); letter-spacing:-.03em; }
+.nlm-close { position:absolute; top:4px; right:4px; width:44px; height:44px; border:0; background:transparent; color:inherit; font-size:24px; line-height:1; cursor:pointer; }
+.nlm-check { display:flex; align-items:center; justify-content:center; gap:8px; margin:10px 0 0; font-size:13px; color:var(--soft); cursor:pointer; }
+.nlm-check input { width:18px; height:18px; cursor:pointer; }
+.nlm-dialog .nl-form { width:100%; }
+@media (min-width:720px) { .nlm-backdrop { align-items:center; padding:24px; } .nlm-dialog { margin-bottom:0; } }
+@media (prefers-reduced-motion: reduce) { .nlm-backdrop, .nlm-dialog { transition:none; animation:none; } }

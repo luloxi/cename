@@ -172,6 +172,8 @@ All types are paid in 4 parts of 25%. **Hidden demo mode:** `?demo=1` gives ever
 
 **Newsletter:** the footer has an email field and a button (`src/NewsletterForm.tsx`). It does a `fetch` to Malito's public endpoint (`POST https://malito.lulox.com.ar/b/s/cename`, list `cename`, CORS only for `cename.lulox.com.ar`), which sends a confirmation email (double opt-in) in the page language. Malito adds a honeypot and a limit of 5 per hour per IP. No secret lives in this repo.
 
+**Newsletter prompt:** 5 s after a visit a small modal (`src/NewsletterModal.tsx`) may appear, at most once every 24 h (`localStorage` key `cename-nl`), with one line, the same form, a “Don't show this again” check, and close with X, Esc or a tap outside. It stays away on `/crear`, the commission letter, the sign-in modal, or if a field is in use. Subscribing (modal or footer) hides it for good. If you are signed in with an email, the Worker asks Malito with `NEWSLETTER_SITE_SECRET` (`GET /api/newsletter/status`, the front never sends the email) and, if you are already on the list (pending, confirmed or unsubscribed), it does not show again.
+
 Artwork and photo come from Kathonejo's public pages ([linktr.ee/kathonejo](https://linktr.ee/kathonejo) and [kathonejo-obras.vercel.app](https://kathonejo-obras.vercel.app)) and are served from `public/katho/`. They belong to the artist and are used with her participation in the team.
 
 Visual language follows the pitch deck: Special Elite / Courier Prime / IBM Plex Mono, cream paper texture, pastel yellow, pink and sky blue blocks with ink borders. The commission is a letter; its follow-up is a typewriter ticket with a log; the certificate carries the artist's stamp.
