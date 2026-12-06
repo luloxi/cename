@@ -103,7 +103,7 @@ const es = {
   nlOk: "Listo. Te mandé un mail para confirmar. Si no lo ves, mirá en spam.",
   nlInvalid: "Ese mail no parece válido.", nlLimit: "Probaste muchas veces. Intentá de nuevo en una hora.",
   nlError: "No pudimos enviarlo. Probá de nuevo en un rato.",
-  nlPrompt: "¿Te lo mando por mail?", nlDismiss: "No mostrar más", nlClose: "Cerrar",
+  nlPrompt: "Recibí nuestras noticias", nlDismiss: "No mostrar más", nlClose: "Cerrar",
   boardTitle: "Los que más donaron", boardEmpty: "Todavía no hay donaciones para mostrar.", boardHint: "Montos en USDC de la red de prueba.",
   aboutLink: "Sobre CENAME", aboutTitle: "Sobre CENAME",
   aboutBody: [
@@ -396,7 +396,7 @@ const en: Dict = {
   nlOk: "Done. I sent you an email to confirm. If you don't see it, check spam.",
   nlInvalid: "That email doesn't look valid.", nlLimit: "You tried a lot of times. Try again in an hour.",
   nlError: "We couldn't send it. Try again in a bit.",
-  nlPrompt: "Want it in your inbox?", nlDismiss: "Don't show this again", nlClose: "Close",
+  nlPrompt: "Get our news", nlDismiss: "Don't show this again", nlClose: "Close",
   boardTitle: "Top donors", boardEmpty: "There are no donations to show yet.", boardHint: "Amounts are in testnet USDC.",
   aboutLink: "About", aboutTitle: "About CENAME",
   aboutBody: [
