@@ -1129,7 +1129,7 @@ function IdentityFields({ t, d, set, run, create, slugState, minimal }: any) {
     <label>{t.name}<input data-path="name" value={d.name} onChange={(e) => set({ name: e.target.value, ...(create && !slugState.touched ? { slug: toSlug(e.target.value) } : {}) })} maxLength={LIMITS.name} placeholder="Ana Pintora" /></label>
     {create && (
       <label>{t.handle}
-        <span className="handle"><span className="mono">cename.lulox.com.ar/@</span><input value={d.slug} onChange={(e) => { slugState.touch(); set({ slug: toSlug(e.target.value) }); }} maxLength={24} /></span>
+        <span className="handle"><span className="mono">{location.host}/@</span><input value={d.slug} onChange={(e) => { slugState.touch(); set({ slug: toSlug(e.target.value) }); }} maxLength={24} /></span>
         {d.slug && <span className={`hint ${slugState.free ? "ok" : "bad"}`}>{slugState.free === null ? "…" : slugState.free ? t.handleFree : t.handleTaken}</span>}
       </label>
     )}

@@ -4,13 +4,13 @@
   "account_id": "124b4210ff80c15610ed109083a5cf95",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
-  "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*", "/media/*", "/@*", "/%40*"] },
-  "routes": [{ "pattern": "cename.lulox.com.ar", "custom_domain": true }],
+  "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/", "/api/*", "/media/*", "/@*", "/%40*"] },
+  "routes": [{ "pattern": "cename.com.ar", "custom_domain": true }, { "pattern": "www.cename.com.ar", "custom_domain": true }, { "pattern": "cename.lulox.com.ar", "custom_domain": true }],
   "d1_databases": [{ "binding": "DB", "database_name": "cename", "database_id": "7548985a-1768-42b8-ad38-f4f0d3fd7786" }],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "cename-media" }],
   // Public values only. Secrets (wrangler secret put): FAUCET_SECRET, WALLET_KEY, VAPID_JWK, TRUSTLESS_WORK_API_KEY, TW_RESOLVER_SECRET.
   // Email alerts: add "send_email": [{ "name": "EMAIL" }] and EMAIL_FROM once lulox.com.ar is onboarded to Email Sending (see README).
-  "vars": { "GOOGLE_CLIENT_ID": "106402432160-c8pq4t1bf98ivi3kdr6rsn7v71iib5pr.apps.googleusercontent.com", "VAPID_PUBLIC": "BLa84-TLyMo7Trk9hlPiV6_btEnQ-aHFSZ2FTxlMl1uycmG3VNzqCS2WvMhcxnOgvFGqxrZLltVYCOvGLEoTubM", "ESCROW_PROVIDER": "trustless", "CERT_CONTRACT_ID": "CCOZP4KE4ZLWMWYMEORLKLO7WBQAYT3TEERQD564IXKJO4ZFZ23TQ4GC" },
+  "vars": { "PUBLIC_BASE_URL": "https://cename.com.ar", "GOOGLE_CLIENT_ID": "106402432160-c8pq4t1bf98ivi3kdr6rsn7v71iib5pr.apps.googleusercontent.com", "VAPID_PUBLIC": "BLa84-TLyMo7Trk9hlPiV6_btEnQ-aHFSZ2FTxlMl1uycmG3VNzqCS2WvMhcxnOgvFGqxrZLltVYCOvGLEoTubM", "ESCROW_PROVIDER": "trustless", "CERT_CONTRACT_ID": "CCOZP4KE4ZLWMWYMEORLKLO7WBQAYT3TEERQD564IXKJO4ZFZ23TQ4GC" },
   "observability": { "enabled": true },
   "env": {
     "staging": {

@@ -12,7 +12,7 @@ import { builtFor, handleTrustless, trustlessConfigured, trustlessEnabled, trust
 import { isTrustlessId } from "../src/escrow/mapping";
 import { askOwnListed } from "../src/newsletter";
 
-interface Env extends TrustlessEnv { ASSETS: Fetcher; FAUCET_SECRET: string; DB: D1Database; KV: D1KV; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; NEWSLETTER_SITE_SECRET?: string; }
+interface Env extends TrustlessEnv { ASSETS: Fetcher; FAUCET_SECRET: string; DB: D1Database; KV: D1KV; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; PUBLIC_BASE_URL?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; NEWSLETTER_SITE_SECRET?: string; }
 /** kind: "wallet" = the user signs (Freighter / test keys); "google" | "password" = an embedded wallet signs on the server. */
 type Session = { address?: string; email?: string; username?: string; name?: string; kind?: "wallet" | "google" | "password" };
 
@@ -20,6 +20,13 @@ const USDC = new Asset("USDC", USDC_ISSUER);
 const json = (d: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(d), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
 const COOKIE = "cename_sess";
+/** Canonical public URL (override with the PUBLIC_BASE_URL var). cename.lulox.com.ar keeps working during the move to cename.com.ar. */
+const DEFAULT_BASE_URL = "https://cename.com.ar";
+const KNOWN_HOSTS = new Set(["cename.com.ar", "www.cename.com.ar", "cename.lulox.com.ar"]);
+const baseUrl = (env: { PUBLIC_BASE_URL?: string }) => (env.PUBLIC_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, "");
+/** Link base for the host the user is actually on (only our own hosts), else the canonical one. */
+const linkBase = (env: { PUBLIC_BASE_URL?: string }, url?: URL) => (url && KNOWN_HOSTS.has(url.host) ? url.origin : baseUrl(env));
+
 const SESSION_TTL = 60 * 60 * 24 * 7;
 
 function verifySep53(address: string, message: string, sigB64: string) {
@@ -245,7 +252,7 @@ async function vapidAuth(env: Env, endpoint: string) {
   const jwk = JSON.parse(env.VAPID_JWK!);
   const key = await crypto.subtle.importKey("jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
   const enc = (o: unknown) => b64uEnc(new TextEncoder().encode(JSON.stringify(o)));
-  const unsigned = `${enc({ typ: "JWT", alg: "ES256" })}.${enc({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: "https://cename.lulox.com.ar" })}`;
+  const unsigned = `${enc({ typ: "JWT", alg: "ES256" })}.${enc({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: baseUrl(env) })}`;
   const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(unsigned));
   return `vapid t=${unsigned}.${b64uEnc(sig)}, k=${env.VAPID_PUBLIC}`;
 }
@@ -309,7 +316,7 @@ async function postAlert(env: Env, kind: string, id: number, c: { artist: string
   const sent = await deliverAlert(env, to, item, latest);
   return { ok: true, push: sent, to };
 }
-async function notifyCommission(req: Request, env: Env): Promise<Response> {
+async function notifyCommission(req: Request, env: Env, url?: URL): Promise<Response> {
   const b = (await req.json().catch(() => null)) as { id?: number } | null;
   const id = Number(b?.id);
   if (!Number.isInteger(id) || id <= 0) return json({ error: "bad_request" }, 400);
@@ -323,7 +330,7 @@ async function notifyCommission(req: Request, env: Env): Promise<Response> {
   let mailed = false;
   const n = await getNotif(env, slug);
   if (n.emailOn && n.email && env.EMAIL && env.EMAIL_FROM) {
-    const link = `https://cename.lulox.com.ar/@${slug}#/encargo/${id}`;
+    const link = `${linkBase(env, url)}/@${slug}#/encargo/${id}`;
     try {
       await env.EMAIL.send({ to: n.email, from: { email: env.EMAIL_FROM, name: "CENAME" }, subject: `Nuevo encargo #${id} en CENAME`,
         text: `Te hicieron un encargo: ${c.title}\n\nMiralo y aceptalo acá: ${link}\n\nPodés apagar estos avisos en Configuración.`,
@@ -775,7 +782,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     verifyMessage: (a, m, sig) => { try { return verifySep53(a, m, sig); } catch { return false; } },
     priceOk: (artist, total, bps) => priceMatches(env, artist, total, bps),
   });
-  if (p === "/api/notify/commission" && method === "POST") return notifyCommission(req, env);
+  if (p === "/api/notify/commission" && method === "POST") return notifyCommission(req, env, url);
   if (p === "/api/notify/event" && method === "POST") return notifyEvent(req, env);
   if (p === "/api/notify/settings") return notifySettings(req, env);
   if (p === "/api/notify/push" && method === "POST") return pushSubscribe(req, env);
@@ -991,10 +998,19 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const e = bindKV(env);
     const url = new URL(req.url);
+    // www goes to the apex, keeping path and query.
+    if (url.hostname === "www.cename.com.ar") { url.hostname = "cename.com.ar"; return Response.redirect(url.toString(), 301); }
     if (url.pathname.startsWith("/api/")) return api(req, e, url);
     if (url.pathname.startsWith("/media/")) return serveMedia(req, e, url.pathname);
     // Profile pages (/@slug) are SPA routes: serve the app shell, with OG tags for link previews.
     if (url.pathname.startsWith("/@") || url.pathname.startsWith("/%40")) return profileHtml(req, e, url);
-    return e.ASSETS.fetch(req);
+    const res = await e.ASSETS.fetch(req);
+    // The shell's absolute URLs (og:url, og:image) point at the canonical host; on another of our hosts they follow the request.
+    const base = baseUrl(env);
+    if (url.pathname === "/" && url.origin !== base && KNOWN_HOSTS.has(url.host) && (res.headers.get("content-type") || "").includes("text/html")) {
+      const h = new Headers(res.headers); h.delete("content-length"); h.delete("etag");
+      return new Response((await res.text()).split(base).join(url.origin), { status: res.status, headers: h });
+    }
+    return res;
   },
 };
