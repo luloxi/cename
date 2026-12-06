@@ -1,5 +1,7 @@
-import { validateTerms, type ArtistTerms } from "./terms";
-import { MAX_DONATION_USDC, MAX_PRICE_USDC } from "./config";
+import { validateTerms, type ArtistTerms } from "./terms.ts";
+import { MAX_DONATION_USDC, MAX_PRICE_USDC } from "./config.ts";
+import { KIND_IDS, MAX_KINDS } from "./kinds.ts";
+export { KINDS, KIND_IDS, MAX_KINDS, fold, kindsOf } from "./kinds.ts";
 // Artist profiles. Katho's default profile lives here; every profile (hers included, once edited) is stored in KV.
 export type CommissionType = {
   id: string; name: string; medium: string; blurb: string;
@@ -32,6 +34,8 @@ export type Artist = {
   kind?: "artist" | "collector";
   /** Commission terms the artist shows before a collector signs. Omitted = suggested defaults. */
   terms?: ArtistTerms;
+  /** Kinds of work the artist offers (ids from KINDS), shown as chips in the directory. Omitted = inferred from the offer types. */
+  kinds?: string[];
 };
 
 export const KATHO_SLUG = "kathonejo";
@@ -92,7 +96,7 @@ export const KATHO: Artist = {
   ],
 };
 
-export const RESERVED = new Set(["crear", "create", "api", "media", "katho", "admin", "cename", "login", "editar", "new"]);
+export const RESERVED = new Set(["crear", "create", "api", "media", "katho", "admin", "cename", "login", "editar", "new", "artistas", "artists"]);
 export const SLUG_RE = /^[a-z0-9_]{3,24}$/;
 
 const isUrl = (u: unknown) => typeof u === "string" && u.length <= 500 && /^(https:\/\/|http:\/\/|\/media\/|\/katho\/)/.test(u);
@@ -145,6 +149,10 @@ export function checkProfile(p: any, caps: { priceMax: number | null; donationMa
     if (r) return r;
   }
   if (p.kind !== undefined && p.kind !== "artist" && p.kind !== "collector") return P("kind", "format");
+  if (p.kinds !== undefined) {
+    if (!Array.isArray(p.kinds) || p.kinds.some((k: unknown) => typeof k !== "string" || !KIND_IDS.includes(k)) || new Set(p.kinds).size !== p.kinds.length) return P("kinds", "format");
+    if (p.kinds.length > MAX_KINDS) return P("kinds", "count", MAX_KINDS);
+  }
   if (!Array.isArray(p.types)) return P("types", "format");
   if (p.kind !== "collector" && p.types.length < 1) return P("types", "required");
   if (p.types.length > LIMITS.types) return P("types", "count", LIMITS.types);
@@ -181,7 +189,7 @@ export function validateProfile(p: any): string | null {
   const pr = checkProfile(p);
   if (!pr) return null;
   const root = pr.path.split(".")[0];
-  return ["slug", "name", "avatar", "portfolio", "links", "works", "types", "donation", "terms"].includes(root) ? root
+  return ["slug", "name", "avatar", "portfolio", "links", "works", "types", "donation", "terms", "kinds"].includes(root) ? root
     : root === "googleEmail" ? "email" : root === "profile" || root === "kind" ? "bad" : "text";
 }
 

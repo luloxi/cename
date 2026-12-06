@@ -4,7 +4,7 @@ import * as S from "./stellar";
 import * as API from "./api";
 import { escrow, EscrowError } from "./escrow";
 import { CONTRACT_ID, DEMO_VIDEO_POSTER, DEMO_VIDEO_URL, DEMO_VIDEO_YOUTUBE, accLink, txLink } from "./config";
-import { COPY_KEYS, KATHO, KATHO_SLUG, LIMITS, SLUG_RE, checkProfile, isPhysical, type Artist, type CommissionType, type CopyKey, type LinkItem } from "./artist";
+import { COPY_KEYS, KATHO, KATHO_SLUG, KINDS, KIND_IDS, LIMITS, MAX_KINDS, SLUG_RE, checkProfile, isPhysical, kindsOf, type Artist, type CommissionType, type CopyKey, type LinkItem } from "./artist";
 import { DICTS, err, setLangGlobal, type Lang, type T } from "./i18n";
 import { DNDA, TOKEN, type Page } from "./content";
 import { ShareButton } from "./Share";
@@ -15,6 +15,7 @@ import { NewsletterForm } from "./NewsletterForm";
 import { NewsletterPrompt } from "./NewsletterModal";
 import { cleanTerms, hashTerms, renderTerms } from "./terms";
 import { describeProblem } from "./profileProblem";
+import { coverOf, filterCards, kindLabel, kindsInUse, orderCards, priceFrom, type DirCard } from "./directory";
 
 // ---------- routing ----------
 type Sub = { page: "perfil" } | { page: "encargar"; type: string } | { page: "encargo"; id: number } | { page: "cert"; id: number } | { page: "artista" };
@@ -28,6 +29,7 @@ const parseSub = (): Sub => {
 };
 const pathSlug = () => { const m = decodeURIComponent(location.pathname).match(/^\/@([a-z0-9_]+)\/?$/); return m ? m[1] : null; };
 const isCreate = () => /^\/(crear|create)\/?$/.test(location.pathname);
+const isDirectory = () => /^\/(artistas|artists)\/?$/.test(location.pathname);
 const isTerms = () => /^\/(terminos|terms)\/?$/.test(location.pathname);
 const infoPage = (): "dnda" | "token" | "mine" | "settings" | "about" | null => { const p = location.pathname.replace(/\/$/, ""); return p === "/manual-dnda" ? "dnda" : p === "/tokenizacion" ? "token" : p === "/mis-encargos" ? "mine" : p === "/configuracion" || p === "/settings" ? "settings" : p === "/sobre" || p === "/about" || p === "/sobre-cename" ? "about" : null; };
 const scrollTop = () => window.scrollTo({ top: 0, left: 0, behavior: "instant" });
@@ -188,10 +190,11 @@ export default function App() {
   const create = isCreate();
   const terms = isTerms();
   const info = infoPage();
+  const dir = isDirectory();
   // "/" is the landing. Old links like "/#/encargo/12" keep working: they belonged to Katho's profile.
-  const landing = !create && !terms && !info && !pathSlug() && location.pathname.replace(/\/$/, "") === "";
+  const landing = !create && !terms && !info && !dir && !pathSlug() && location.pathname.replace(/\/$/, "") === "";
   if (landing && /^#\/./.test(location.hash)) { location.replace(`/@${KATHO_SLUG}${location.search}${location.hash}`); }
-  const slug = create || terms || info || landing ? null : pathSlug() || KATHO_SLUG;
+  const slug = create || terms || info || dir || landing ? null : pathSlug() || KATHO_SLUG;
 
   const [demo, setDemo] = useState<Demo | null>(() => JSON.parse(localStorage.getItem("cename.demo") || "null"));
   const [role, setRole] = useState<"collector" | "artist">(() => (localStorage.getItem("cename.role") as any) || "collector");
@@ -315,8 +318,10 @@ export default function App() {
     <div className="paper">
       <header className="top">
         <a className="logo" href="/"><CenameMark className="logo-mark" />CENAME</a>
+        <a className={`top-nav${dir ? " on" : ""}`} href="/artistas" aria-current={dir ? "page" : undefined}>{t.dirNav}</a>
         <Controls {...ctx} prefs={prefs} signOut={signOut} leaveDemo={() => { localStorage.removeItem("cename.demo"); setDemo(null); }} switchAccount={() => { signOut(); localStorage.removeItem("cename.demo"); setDemo(null); openLogin(true); }} />
       </header>
+      <a className={`top-sub${dir ? " on" : ""}`} href="/artistas">{t.dirNav}</a>
       {enterOpen && !meState.session && <LoginModal {...ctx} toast={toast} clearToast={() => setToast(null)} loginPassword={loginPassword} loginGoogle={loginGoogle} loginFreighter={loginFreighter} loginKit={loginKit} onClose={() => setEnterOpen(false)} />}
       {afterGoogle && meState.session && !meState.profile && <AfterLogin t={t} onCreate={() => { try { sessionStorage.removeItem(AFTER_GOOGLE_KEY); } catch {} setAfterGoogle(false); location.href = "/crear"; }} onExplore={() => { try { sessionStorage.removeItem(AFTER_GOOGLE_KEY); } catch {} setAfterGoogle(false); restoreReturn(); }} />}
       {toast && (
@@ -328,7 +333,7 @@ export default function App() {
       )}
       {busy && <div className="note busy" role="status"><span className="dots" />{busy}</div>}
       <main>
-        {landing ? <Landing {...ctx} /> : terms ? <Terms t={t} /> : info === "about" ? <About t={t} /> : info === "settings" ? <Settings {...ctx} /> : info === "dnda" ? <DndaManual t={t} /> : info === "token" ? <Tokenization t={t} /> : info === "mine" ? <Mine {...ctx} /> : create ? <Create {...ctx} /> : !P.artist ? (
+        {landing ? <Landing {...ctx} /> : dir ? <Directory {...ctx} /> : terms ? <Terms t={t} /> : info === "about" ? <About t={t} /> : info === "settings" ? <Settings {...ctx} /> : info === "dnda" ? <DndaManual t={t} /> : info === "token" ? <Tokenization t={t} /> : info === "mine" ? <Mine {...ctx} /> : create ? <Create {...ctx} /> : !P.artist ? (
           <section className="sheet"><p className="mono">{P.loading ? t.loading : t.notFoundProfile}</p>{!P.loading && <a href="/">{t.back}</a>}</section>
         ) : (<>
           {sub.page === "perfil" && <Profile {...ctx} />}
@@ -349,6 +354,7 @@ export default function App() {
             <a href="/tokenizacion">{t.footToken}</a>
           </nav>
           <nav className="foot-actions" aria-label={t.footAccount}>
+            <a href="/artistas">{t.dirNav}</a>
             <a href="/crear">{t.createProfile}</a>
             <a href="/mis-encargos">{t.myCommissions}</a>
           </nav>
@@ -1092,6 +1098,7 @@ const clean = (p: Artist): Artist => ({
   donation: { enabled: !!p.donation.enabled, suggestedUsdc: +p.donation.suggestedUsdc || 1 },
   googleEmail: (p.googleEmail || "").trim(),
   terms: cleanTerms(p.terms),
+  kinds: p.kinds?.length ? p.kinds.filter((k) => KIND_IDS.includes(k)).slice(0, MAX_KINDS) : undefined,
 });
 const withHttps = (u: string) => (/^(https?:\/\/|\/)/.test(u) ? u : `https://${u}`);
 const hostOf = (u: string) => { try { return new URL(withHttps(u)).hostname.replace(/^www\./, ""); } catch { return u; } };
@@ -1296,6 +1303,7 @@ function Editor({ t, P, signer, run, setToast, busy, me, signIn }: any) {
               }} /> {t.enableArtistMode}</label>
               <p className="small hint">{t.enableArtistHint}</p>
             </div>
+            {d.kind !== "collector" && <KindsFields t={t} lang={lang} d={d} set={set} />}
             {d.kind !== "collector" && <TypesFields t={t} d={d} set={set} run={run} />}
             {d.kind !== "collector" && <TermsFields t={t} lang={t === DICTS.en ? "en" : "es"} d={d} set={set} />}
             {d.kind !== "collector" && <CopyFields t={t} d={d} set={set} />}
@@ -1343,7 +1351,8 @@ function Create({ t, signer, wallet, demo, setupDemo, connect, run, setToast, bu
     try { r = await API.createProfile(c, signer); }
     catch (e: any) { if (e?.problem) { setToast({ msg: describeProblem(e.problem, c, t === DICTS.en ? "en" : "es"), err: true }); return; } throw e; }
     setToast({ msg: t.published });
-    location.href = `/@${r.slug}`;
+    // came from "Crear mi perfil de artista": go straight to the editor, where artist mode and the kinds of work live
+    location.href = `/@${r.slug}${new URLSearchParams(location.search).get("artista") === "1" ? "#/artista" : ""}`;
   });
   const can1 = d.name.trim() && free;
   return (
@@ -1621,6 +1630,7 @@ function Mine(ctx: any) {
       <section className="block">
         <h2 className="h">{t.discover}</h2>
         <div className="artist-cards">{(dir || []).filter((p) => !f?.slugs.includes(p.slug)).map((p) => <ArtistCard key={p.slug} p={p} {...ctx} />)}</div>
+        <p><a className="chip" href="/artistas">{t.landSeeAll}</a></p>
       </section>
     </>
   );
@@ -1639,6 +1649,112 @@ function ArtistCard(props: any) {
         <FollowButton {...props} slug={p.slug} />
       </div>
     </div>
+  );
+}
+
+// ---------- artists directory ----------
+/** One seed per visit (tab session): the order rotates between visits but doesn't reshuffle while browsing. */
+const visitSeed = () => { try { let v = sessionStorage.getItem("cename.dirSeed"); if (!v) { v = Math.random().toString(36).slice(2); sessionStorage.setItem("cename.dirSeed", v); } return v; } catch { return "0"; } };
+function useDirectory(): { cards: DirCard[] | null; failed: boolean } {
+  const [cards, setCards] = useState<DirCard[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { API.directory().then((c) => setCards(orderCards(c, visitSeed()))).catch(() => { setFailed(true); setCards([]); }); }, []);
+  return { cards, failed };
+}
+
+function DirCardView({ c, t, lang }: { c: DirCard; t: T; lang: Lang }) {
+  const cover = coverOf(c), from = priceFrom(c);
+  return (
+    <a className="dcard" href={`/@${c.slug}`}>
+      {cover ? <img className="dcard-cover" src={cover} alt="" loading="lazy" /> : <span className="dcard-cover none" aria-hidden>{c.name.charAt(0)}</span>}
+      <span className="dcard-body">
+        <span className="dcard-who">
+          {c.avatar ? <img className="avatar mini" src={c.avatar} alt="" loading="lazy" /> : <span className="avatar mini initial" aria-hidden>{c.name.charAt(0)}</span>}
+          <span><b>{c.name}</b><span className="small">{[c.tagline, c.place].filter(Boolean).join(" · ")}</span></span>
+        </span>
+        {c.kinds.length > 0 && <span className="dcard-kinds">{c.kinds.map((k) => <span key={k} className="tag">{kindLabel(k, lang)}</span>)}</span>}
+        {from !== null && <span className="dcard-from">{t.dirFrom(money(from))}</span>}
+      </span>
+    </a>
+  );
+}
+
+function Directory({ t, lang }: any) {
+  LOCALE = lang === "en" ? "en-US" : "es-AR";
+  const { cards, failed } = useDirectory();
+  const init = new URLSearchParams(location.search);
+  const [q, setQ] = useState(init.get("q") || "");
+  const [kind, setKind] = useState<string | null>(init.get("tipo"));
+  useEffect(() => { document.title = lang === "en" ? "Artists · CENAME" : "Artistas · CENAME"; }, [lang]);
+  // keep the search in the address, so a filtered list can be shared
+  useEffect(() => {
+    const u = new URL(location.href);
+    q.trim() ? u.searchParams.set("q", q.trim()) : u.searchParams.delete("q");
+    kind ? u.searchParams.set("tipo", kind) : u.searchParams.delete("tipo");
+    history.replaceState(null, "", u.pathname + u.search + u.hash);
+  }, [q, kind]);
+  const kinds = useMemo(() => kindsInUse(cards || []), [cards]);
+  const shown = useMemo(() => filterCards(cards || [], q, kind), [cards, q, kind]);
+  const clear = () => { setQ(""); setKind(null); };
+  return (
+    <>
+      <section className="sheet dir-head">
+        <p className="label">{t.dirKicker}</p>
+        <h1 className="h">{t.dirTitle}</h1>
+        <p className="dir-lede">{t.dirLede}</p>
+        <input className="dir-search" type="search" enterKeyHint="search" autoComplete="off" aria-label={t.dirSearchLabel} placeholder={t.dirSearch} value={q} onChange={(e) => setQ(e.target.value)} />
+        {kinds.length > 0 && (
+          <div className="dir-chips" role="group" aria-label={t.dirKindsLabel}>
+            <button type="button" className="chip" aria-pressed={!kind} onClick={() => setKind(null)}>{t.dirAll}</button>
+            {kinds.map((k) => <button key={k.id} type="button" className="chip" aria-pressed={kind === k.id} onClick={() => setKind(kind === k.id ? null : k.id)}>{kindLabel(k.id, lang)}</button>)}
+          </div>
+        )}
+      </section>
+      <section className="block dir-list">
+        {cards === null ? <p className="mono">{t.loading}</p>
+          : failed ? <p className="mono">{t.dirLoadFail}</p>
+          : !cards.length ? <div className="dir-empty"><h2 className="h">{t.dirEmptyH}</h2></div>
+          : (<>
+            <p className="small dir-count" role="status">{t.dirCount(shown.length)}</p>
+            {shown.length ? <div className="dir-grid">{shown.map((c) => <DirCardView key={c.slug} c={c} t={t} lang={lang} />)}</div>
+              : <div className="dir-empty"><p>{t.dirNoMatch}</p><button type="button" className="chip" onClick={clear}>{t.dirClear}</button></div>}
+          </>)}
+        <div className="dir-join">
+          <div><h2 className="h">{t.dirJoinH}</h2><p>{t.dirJoinP}</p></div>
+          <a className="btn ink" href="/crear?artista=1">{t.landCtaArtist}</a>
+        </div>
+      </section>
+    </>
+  );
+}
+
+/** Landing: a few artists, a different set on each visit. */
+function FeaturedArtists({ t, lang }: { t: T; lang: Lang }) {
+  const { cards } = useDirectory();
+  const some = (cards || []).slice(0, 2);
+  if (!some.length) return null;
+  return (
+    <section className="sheet featured">
+      <p className="label">{t.landFeatured}</p>
+      <div className="dir-grid strip">{some.map((c) => <DirCardView key={c.slug} c={c} t={t} lang={lang} />)}</div>
+      <a className="btn wide" href="/artistas">{t.landSeeAll}</a>
+    </section>
+  );
+}
+
+/** Kinds of work the artist offers: tap to choose, up to MAX_KINDS. Empty = inferred from the offers. */
+function KindsFields({ t, lang, d, set }: any) {
+  const on: string[] = d.kinds || [];
+  const toggle = (id: string) => set({ kinds: on.includes(id) ? on.filter((k) => k !== id) : on.length >= MAX_KINDS ? on : [...on, id] });
+  const shown = on.length ? on : kindsOf(d);
+  return (
+    <fieldset className="plain kinds-edit" data-path="kinds">
+      <legend>{t.kindsH}</legend>
+      <p className="small hint">{t.kindsHint}</p>
+      <div className="dir-chips">
+        {KINDS.map((k) => <button key={k.id} type="button" className={`chip${!on.length && shown.includes(k.id) ? " auto" : ""}`} aria-pressed={on.includes(k.id)} disabled={!on.includes(k.id) && on.length >= MAX_KINDS} title={on.length >= MAX_KINDS && !on.includes(k.id) ? t.kindsMax : undefined} onClick={() => toggle(k.id)}>{k[lang as "es" | "en"]}</button>)}
+      </div>
+    </fieldset>
   );
 }
 
@@ -1936,7 +2052,6 @@ function Landing(ctx: any) {
     addEventListener("resize", fit);
     return () => { ro.disconnect(); removeEventListener("resize", fit); };
   }, [t.landH1, t.landClaim]);
-  const katho = { slug: KATHO_SLUG, name: KATHO.name, avatar: KATHO.avatar, tagline: KATHO.tagline, place: KATHO.place, works: KATHO.works.slice(0, 3), types: KATHO.types };
   return (
     <>
       <section className="hero landing-hero" ref={heroRef}>
@@ -1944,8 +2059,8 @@ function Landing(ctx: any) {
         <h1>{t.landH1}</h1>
         <p className="claim">{t.landClaim}</p>
         <div className="cta-row">
-          <a className="btn ink" href={`/@${KATHO_SLUG}`}>{t.landCtaCommission}</a>
-          <a className="btn" href="/crear">{t.landCtaArtist}</a>
+          <a className="btn ink" href="/artistas">{t.landCtaCommission}</a>
+          <a className="btn" href="/crear?artista=1">{t.landCtaArtist}</a>
         </div>
       </section>
       <section className="sheet steps">
@@ -1954,20 +2069,12 @@ function Landing(ctx: any) {
           {t.landSteps.map(([h, p]: [string, string], i: number) => (<li key={i}><span className="step-n" aria-hidden>{i + 1}</span><div><h3>{h}{(i === 1 || i === 2) && <CenameMark className="seal-mark" />}</h3><p>{p}</p></div></li>))}
         </ol>
       </section>
-      <section className="sheet featured">
-        <p className="label">{t.landFeatured}</p>
-        <a className="feat" href={`/@${KATHO_SLUG}`}>
-          <img className="avatar" src={katho.avatar} alt="" width={84} height={84} />
-          <span><b>{katho.name}</b><span className="small">{[katho.tagline, katho.place].filter(Boolean).join(" · ")}</span></span>
-        </a>
-        <div className="feat-works">{katho.works.map((w) => <a key={w.src} href={`/@${KATHO_SLUG}`}><img src={w.src} alt={w.title} loading="lazy" /></a>)}</div>
-        <a className="btn wide" href={`/@${KATHO_SLUG}`}>{t.landSeeKatho}</a>
-      </section>
+      <FeaturedArtists t={t} lang={ctx.lang} />
       <section className="sheet cta-artist">
         <p className="label">{t.landArtistKicker}</p>
         <h2 className="h">{t.landArtistH}</h2>
         <p>{t.landArtistP}</p>
-        <div className="cta-row"><a className="btn ink" href="/crear">{t.landCtaArtist}</a><a className="btn" href="/mis-encargos">{t.myCommissions}</a></div>
+        <div className="cta-row"><a className="btn ink" href="/crear?artista=1">{t.landCtaArtist}</a><a className="btn" href="/mis-encargos">{t.myCommissions}</a></div>
       </section>
       <LandDemo t={t} />
     </>

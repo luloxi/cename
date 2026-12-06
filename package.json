@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc",
-    "test": "node --experimental-strip-types --test worker/d1kv.test.ts src/escrow/*.test.ts src/newsletter.test.ts",
+    "test": "node --experimental-strip-types --test worker/d1kv.test.ts src/escrow/*.test.ts src/newsletter.test.ts src/directory.test.ts",
     "test:contract": "cargo test",
     "build:contract": "stellar contract build",
     "deploy": "vite build && wrangler deploy"

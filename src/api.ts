@@ -105,7 +105,7 @@ export type JournalEntry = { at: number; kind: "note" | "sketch" | "progress" | 
 export const getJournal = (id: number) => call<{ entries: JournalEntry[] }>(`/api/journal/${id}`).then((r) => r.entries);
 export const postJournal = (id: number, e: Omit<JournalEntry, "at">) => call<{ entries: JournalEntry[] }>(`/api/journal/${id}`, put(e, "POST")).then((r) => r.entries);
 
-export type Card = { slug: string; name: string; avatar: string; tagline: string; place: string; works: { src: string; title: string }[]; types: { id: string; name: string; priceUsdc: number; color: string }[] };
+export type Card = import("./directory").DirCard;
 export type Follows = { slugs: string[]; session: boolean; profiles?: Card[] };
 export const getFollows = () => call<Follows>("/api/follows");
 export const follow = (slug: string) => call<Follows>(`/api/follows/${slug}`, { method: "POST" });

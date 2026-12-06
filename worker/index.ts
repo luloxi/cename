@@ -5,7 +5,7 @@
 // - Image uploads to R2, served from /media/*
 import { Account, Address, Asset, xdr, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, StrKey, TransactionBuilder, hash, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
 import { CONTRACT_ID, FAUCET_LOAD_USDC, FAUCET_MAX_BALANCE_USDC, HORIZON_URL, RPC_URL, USDC_ISSUER } from "../src/config";
-import { IMAGE_TYPES, KATHO, KATHO_SLUG, LIMITS, RESERVED, SLUG_RE, checkProfile, validateProfile, type Artist } from "../src/artist";
+import { IMAGE_TYPES, KATHO, KATHO_SLUG, LIMITS, RESERVED, SLUG_RE, checkProfile, kindsOf, validateProfile, type Artist } from "../src/artist";
 import { KATHO_EXAMPLES, type StoredReview } from "../src/reviews";
 import { bindKV, type D1KV } from "./d1kv";
 import { builtFor, handleTrustless, trustlessConfigured, trustlessEnabled, trustlessParties, type TrustlessEnv } from "./trustless";
@@ -483,13 +483,20 @@ async function follows(req: Request, env: Env, slug?: string): Promise<Response>
   const profiles = (await Promise.all(list.map((s) => getProfile(env, s)))).filter(Boolean) as Artist[];
   return json({ slugs: list, session: true, profiles: profiles.map(card) });
 }
-const card = (p: Artist) => ({ slug: p.slug, name: p.name, avatar: p.avatar, tagline: p.tagline, place: p.place, works: p.works.slice(0, 4), types: p.types.map((t) => ({ id: t.id, name: t.name, priceUsdc: t.priceUsdc, color: t.color })) });
+const card = (p: Artist) => ({ slug: p.slug, name: p.name, avatar: p.avatar, tagline: p.tagline, place: p.place, works: p.works.slice(0, 4), kinds: kindsOf(p), types: p.types.map((t) => ({ id: t.id, name: t.name, medium: t.medium, priceUsdc: t.priceUsdc, color: t.color, ...(t.img ? { img: t.img } : {}) })) });
+const DIRECTORY_MAX = 500;
 async function directory(env: Env): Promise<Response> {
-  const l = await env.KV.list({ prefix: "profile:", limit: 100 });
-  const ps = (await Promise.all(l.keys.map((k) => env.KV.get(k.name, "json")))).filter(Boolean) as Artist[];
+  const names: string[] = [];
+  let cursor: string | undefined;
+  do {
+    const l = await env.KV.list({ prefix: "profile:", limit: 100, ...(cursor ? { cursor } : {}) });
+    names.push(...l.keys.map((k) => k.name));
+    cursor = l.list_complete ? undefined : l.cursor;
+  } while (cursor && names.length < DIRECTORY_MAX);
+  const ps = (await Promise.all(names.map((k) => env.KV.get(k, "json")))).filter(Boolean) as Artist[];
   if (!ps.some((p) => p.slug === KATHO_SLUG)) ps.unshift(KATHO);
   // automated test artists (e2e "prueba…") stay reachable by URL but out of the directory
-  return json({ profiles: ps.filter((p) => !/^prueba/.test(p.slug) && p.kind !== "collector").map(card) });
+  return json({ profiles: ps.filter((p) => !/^(prueba|e2e)/i.test(p.slug) && p.kind !== "collector" && p.types?.length).map(card) }, 200, { "cache-control": "public, max-age=30" });
 }
 
 
@@ -618,6 +625,30 @@ async function profileHtml(req: Request, env: Env, url: URL): Promise<Response> 
   return new Response(out, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" } });
 }
 
+
+const DIR_TITLE = "Artistas · CENAME";
+const DIR_DESC = "Artistas visuales de CENAME. Buscá por nombre o por tipo de obra (retrato, ilustración, pintura, mural…) y encargá con pago por etapas.";
+/** The app shell with its own title, description and link-preview tags (the directory is an SPA route). */
+async function directoryHtml(req: Request, env: Env, url: URL): Promise<Response> {
+  const res = await env.ASSETS.fetch(new Request(new URL("/", url), req));
+  const origin = url.origin, page = `${origin}/artistas`, img = `${origin}/og-cename.jpg`;
+  const tags = `<link rel="canonical" href="${page}"/>
+<meta name="description" content="${esc(DIR_DESC)}"/>
+<meta property="og:type" content="website"/>
+<meta property="og:site_name" content="CENAME"/>
+<meta property="og:title" content="${esc(DIR_TITLE)}"/>
+<meta property="og:description" content="${esc(DIR_DESC)}"/>
+<meta property="og:url" content="${page}"/>
+<meta property="og:image" content="${esc(img)}"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:title" content="${esc(DIR_TITLE)}"/>
+<meta name="twitter:description" content="${esc(DIR_DESC)}"/>
+<meta name="twitter:image" content="${esc(img)}"/>
+`;
+  let out = (await res.text()).replace(/<title>[^<]*<\/title>/, `<title>${esc(DIR_TITLE)}</title>`);
+  out = out.replace(/<meta property="og:[^"]+" content="[^"]*"\s*\/?>/g, "").replace(/<meta name="(description|twitter:[^"]+)" content="[^"]*"\s*\/?>/g, "").replace(/<link rel="canonical"[^>]*>/g, "");
+  return new Response(out.replace("</head>", `${tags}</head>`), { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" } });
+}
 
 const DONATE_MEMO = "CENAME donacion";
 const HASH_RE = /^[a-f0-9]{64}$/i;
@@ -1004,6 +1035,7 @@ export default {
     if (url.pathname.startsWith("/media/")) return serveMedia(req, e, url.pathname);
     // Profile pages (/@slug) are SPA routes: serve the app shell, with OG tags for link previews.
     if (url.pathname.startsWith("/@") || url.pathname.startsWith("/%40")) return profileHtml(req, e, url);
+    if (/^\/(artistas|artists)\/?$/.test(url.pathname)) return directoryHtml(req, e, url);
     const res = await e.ASSETS.fetch(req);
     // The shell's absolute URLs (og:url, og:image) point at the canonical host; on another of our hosts they follow the request.
     const base = baseUrl(env);

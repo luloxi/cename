@@ -23,8 +23,8 @@ const LEAF: Record<Lang, Record<string, string>> = {
   },
 };
 const LISTS: Record<Lang, Record<string, string>> = {
-  es: { links: "redes", awards: "premios", works: "obras destacadas", types: "tipos de obra" },
-  en: { links: "links", awards: "awards", works: "featured works", types: "offer types" },
+  es: { links: "redes", awards: "premios", works: "obras destacadas", types: "tipos de obra", kinds: "tipos de obra elegidos" },
+  en: { links: "links", awards: "awards", works: "featured works", types: "offer types", kinds: "kinds of work" },
 };
 
 /** Where the problem sits, e.g. «Boceto mágico · Valor (US$)». */

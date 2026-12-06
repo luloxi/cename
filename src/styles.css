@@ -953,3 +953,45 @@ html.dark .nl-status.is-error { color:#ffab9e; }
 .nlm-dialog .nl-form { width:100%; }
 @media (min-width:720px) { .nlm-backdrop { align-items:center; padding:24px; } .nlm-dialog { margin-bottom:0; } }
 @media (prefers-reduced-motion: reduce) { .nlm-backdrop, .nlm-dialog { transition:none; animation:none; } }
+
+/* artists directory */
+.top-nav { margin:0 auto 0 20px; font:600 14px/1 var(--type); color:var(--ink); text-decoration:none; padding:10px 2px; border-bottom:1.5px solid transparent; cursor:pointer; }
+.top-nav:hover, .top-nav.on { border-bottom-color:var(--ink); }
+.top-sub { display:none; }
+@media (max-width:560px) { .top .top-nav { display:none; } .top-sub { display:block; margin:0; padding:8px 0; font:600 14px/1 var(--type); color:var(--ink); text-decoration:none; } .top-sub.on { text-decoration:underline; text-underline-offset:6px; } }
+.dir-head { display:grid; gap:12px; }
+.dir-head .h { margin:0; }
+.dir-lede { margin:0; color:var(--soft); }
+.dir-search { min-height:48px; border-radius:var(--r, 12px); }
+.dir-chips { display:flex; flex-wrap:wrap; gap:8px; }
+.dir-chips .chip { cursor:pointer; min-height:36px; }
+.dir-chips .chip[aria-pressed="true"] { background:var(--ink); color:var(--paper); }
+html.dark .dir-chips .chip[aria-pressed="true"] { background:#F3F3F0; color:#0B0B0B; border-color:#F3F3F0; }
+.dir-chips .chip.auto { border-style:dashed; }
+.dir-chips .chip:disabled { cursor:not-allowed; opacity:.45; }
+.kinds-edit .hint { margin:0 0 10px; }
+.dir-list { max-width:1080px; margin-left:auto; margin-right:auto; }
+.dir-count { margin:0 0 12px; color:var(--soft); }
+.dir-grid { display:grid; gap:14px; grid-template-columns:1fr; }
+@media (min-width:600px) { .dir-grid { grid-template-columns:repeat(2,1fr); } }
+@media (min-width:960px) { .dir-grid { grid-template-columns:repeat(3,1fr); } }
+.dcard { display:grid; grid-template-rows:auto 1fr; text-decoration:none; color:inherit; border:1px solid var(--hair); border-radius:var(--r, 12px); background:var(--card); overflow:hidden; cursor:pointer; transition:transform .15s; }
+.dcard:hover { transform:translateY(-2px); }
+.dcard-cover { width:100%; aspect-ratio:4/3; object-fit:cover; display:block; background:var(--paper); }
+.dcard-cover.none { display:grid; place-items:center; font:700 56px var(--head); color:var(--soft); }
+.dcard-body { display:grid; gap:10px; padding:14px; align-content:start; }
+.dcard-who { display:flex; gap:12px; align-items:center; }
+.dcard-who .avatar.mini { width:44px; height:44px; font-size:20px; flex:none; box-shadow:none; }
+.dcard-who > span { display:grid; min-width:0; }
+.dcard-who b { font:700 18px/1.15 var(--head); letter-spacing:-.02em; }
+.dcard-who .small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dcard-kinds { display:flex; flex-wrap:wrap; gap:6px; }
+.dcard-from { font:600 13px var(--type); color:var(--ink); }
+.dir-empty { display:grid; gap:12px; justify-items:start; padding:24px 0; }
+.dir-empty .h, .dir-empty p { margin:0; }
+.dir-join { margin-top:28px; padding:20px; border:1px dashed var(--hair); border-radius:var(--r, 12px); display:flex; flex-wrap:wrap; gap:14px; align-items:center; justify-content:space-between; }
+.dir-join .h, .dir-join p { margin:0; }
+.dir-join .btn { text-decoration:none; display:inline-flex; align-items:center; }
+.featured .dir-grid.strip { margin:6px 0 14px; grid-template-columns:1fr; }
+@media (min-width:520px) { .featured .dir-grid.strip { grid-template-columns:repeat(2,1fr); } }
+.featured a.btn, .dir-join a.btn { text-decoration:none; }

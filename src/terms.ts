@@ -1,7 +1,7 @@
 // Per-artist terms: suggested defaults (from /terminos), free text, or a simple contract builder.
 // Clauses the escrow contract imposes are fixed and always included; the builder only edits
 // off-chain choices the contract does not enforce (use, credit, shipping, suggested royalties…).
-import { ESCROW_PROVIDER } from "./config";
+import { ESCROW_PROVIDER } from "./config.ts";
 
 export type TermsMode = "default" | "custom" | "builder";
 export type TermsBuilder = {
