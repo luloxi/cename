@@ -43,6 +43,7 @@ test("slugify", () => {
 test("allowlist", () => {
   assert.equal(isBlogAdminEmail("Lucianoolivabianco@gmail.com"), true);
   assert.equal(isBlogAdminEmail("kathonejo@gmail.com"), true);
+  assert.equal(isBlogAdminEmail("CenameArgentina@gmail.com "), true);
   assert.equal(isBlogAdminEmail("otra@gmail.com"), false);
   assert.equal(isBlogAdminEmail(undefined), false);
 });

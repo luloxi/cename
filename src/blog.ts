@@ -1,5 +1,6 @@
 /** Blog helpers shared by the Worker and the app. */
-export const BLOG_ADMINS = ["lucianoolivabianco@gmail.com", "kathonejo@gmail.com"];
+/** Google accounts that can write blog drafts and publish. Any verified Google account can sign in; this list only opens the blog editor. */
+export const BLOG_ADMINS = ["lucianoolivabianco@gmail.com", "kathonejo@gmail.com", "cenameargentina@gmail.com"];
 export const isBlogAdminEmail = (email?: string | null) => !!email && BLOG_ADMINS.includes(email.trim().toLowerCase());
 
 export const POST_LIMITS = { title: 120, slug: 80, excerpt: 300, body: 60000, cover: 300 };

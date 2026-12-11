@@ -14,7 +14,7 @@ const rid = () => [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.to
 export const isBlogAdmin = (s: BlogSession) => !!s && s.kind === "google" && isBlogAdminEmail(s.email);
 
 const WRITES_PER_MIN = 20;
-/** Per-IP limit for write endpoints. The two admin accounts never reach it. Without a cookie there is nothing to count, so it is a plain 401. */
+/** Per-IP limit for write endpoints. The blog editor accounts never reach it. Without a cookie there is nothing to count, so it is a plain 401. */
 async function throttled(env: BlogEnv, ip: string): Promise<boolean> {
   const k = `rl:blog:${ip}`;
   const n = Number((await env.KV.get(k)) || 0);

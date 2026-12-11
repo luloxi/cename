@@ -22,6 +22,7 @@ function makeEnv(): BlogEnv & { kv: Map<string, string>; puts: string[] } {
 }
 const LUCI: BlogSession = { kind: "google", email: "lucianoolivabianco@gmail.com" };
 const KATHO: BlogSession = { kind: "google", email: "kathonejo@gmail.com" };
+const CENAME: BlogSession = { kind: "google", email: "cenameargentina@gmail.com" };
 const OTHER: BlogSession = { kind: "google", email: "otra@gmail.com" };
 const call = async (env: BlogEnv, s: BlogSession, method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
   const url = new URL("https://cename.com.ar" + path);
@@ -34,6 +35,7 @@ const f = (o: Partial<Record<string, string>> = {}) => ({ title: "Mi nota", slug
 test("only a verified Google session on the allowlist is an editor", () => {
   assert.equal(isBlogAdmin(LUCI), true);
   assert.equal(isBlogAdmin(KATHO), true);
+  assert.equal(isBlogAdmin(CENAME), true);
   assert.equal(isBlogAdmin(OTHER), false);
   assert.equal(isBlogAdmin(null), false);
   assert.equal(isBlogAdmin({ kind: "wallet", email: "lucianoolivabianco@gmail.com" }), false);
@@ -148,4 +150,16 @@ test("a published article gets its own title, description, image and canonical l
   assert.equal((html.match(/og:title/g) || []).length, 1);
   const editor = await (await blogHtml(env, new URL("https://cename.com.ar/blog/editor"), async () => shell)).text();
   assert.match(editor, /name="robots" content="noindex"/);
+});
+
+test("cenameargentina can write drafts and publish, like Katho", async () => {
+  const env = makeEnv();
+  const c = await call(env, CENAME, "POST", "/api/blog/admin", f({ slug: "nota-cename" }));
+  assert.equal(c.status, 200);
+  assert.equal((await call(env, CENAME, "PUT", `/api/blog/admin/${c.json.id}`, { ...f({ slug: "nota-cename", body: "borrador" }), rev: c.json.updated_at })).status, 200);
+  assert.equal((await call(env, CENAME, "GET", "/api/blog/admin")).status, 200);
+  assert.deepEqual((await call(env, null, "GET", "/api/blog/posts")).json.posts, []);
+  assert.equal((await call(env, CENAME, "POST", `/api/blog/admin/${c.json.id}/publish`, f({ slug: "nota-cename", body: "borrador" }))).status, 200);
+  assert.equal((await call(env, null, "GET", "/api/blog/posts/nota-cename")).status, 200);
+  assert.equal(isBlogAdmin({ kind: "password", email: "cenameargentina@gmail.com" }), false);
 });
