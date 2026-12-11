@@ -320,10 +320,16 @@ export default function App() {
     <div className="paper">
       <header className="top">
         <a className="logo" href="/"><CenameMark className="logo-mark" />CENAME</a>
-        <a className={`top-nav${dir ? " on" : ""}`} href="/artistas" aria-current={dir ? "page" : undefined}>{t.dirNav}</a>
+        <nav className="top-links" aria-label="CENAME">
+          <a className={`top-nav${dir ? " on" : ""}`} href="/artistas" aria-current={dir ? "page" : undefined}>{t.dirNav}</a>
+          <a className={`top-nav${blog ? " on" : ""}`} href="/blog" aria-current={blog ? "page" : undefined}>{t.blogNav}</a>
+        </nav>
         <Controls {...ctx} prefs={prefs} signOut={signOut} leaveDemo={() => { localStorage.removeItem("cename.demo"); setDemo(null); }} switchAccount={() => { signOut(); localStorage.removeItem("cename.demo"); setDemo(null); openLogin(true); }} />
       </header>
-      <a className={`top-sub${dir ? " on" : ""}`} href="/artistas">{t.dirNav}</a>
+      <nav className="top-sub" aria-label="CENAME">
+        <a className={dir ? "on" : ""} href="/artistas">{t.dirNav}</a>
+        <a className={blog ? "on" : ""} href="/blog">{t.blogNav}</a>
+      </nav>
       {enterOpen && !meState.session && <LoginModal {...ctx} toast={toast} clearToast={() => setToast(null)} loginPassword={loginPassword} loginGoogle={loginGoogle} loginFreighter={loginFreighter} loginKit={loginKit} onClose={() => setEnterOpen(false)} />}
       {afterGoogle && meState.session && !meState.profile && <AfterLogin t={t} onCreate={() => { try { sessionStorage.removeItem(AFTER_GOOGLE_KEY); } catch {} setAfterGoogle(false); location.href = "/crear"; }} onExplore={() => { try { sessionStorage.removeItem(AFTER_GOOGLE_KEY); } catch {} setAfterGoogle(false); restoreReturn(); }} />}
       {toast && (
