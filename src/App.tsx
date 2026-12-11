@@ -13,6 +13,7 @@ import { ArtistTermsBox, TermsFields } from "./TermsFields";
 import { CenameMark } from "./CenameMark";
 import { NewsletterForm } from "./NewsletterForm";
 import { NewsletterPrompt } from "./NewsletterModal";
+import { BlogRoute, isBlogPath } from "./Blog";
 import { cleanTerms, hashTerms, renderTerms } from "./terms";
 import { describeProblem } from "./profileProblem";
 import { coverOf, filterCards, kindLabel, kindsInUse, orderCards, priceFrom, type DirCard } from "./directory";
@@ -191,10 +192,11 @@ export default function App() {
   const terms = isTerms();
   const info = infoPage();
   const dir = isDirectory();
+  const blog = isBlogPath();
   // "/" is the landing. Old links like "/#/encargo/12" keep working: they belonged to Katho's profile.
-  const landing = !create && !terms && !info && !dir && !pathSlug() && location.pathname.replace(/\/$/, "") === "";
+  const landing = !create && !terms && !info && !dir && !blog && !pathSlug() && location.pathname.replace(/\/$/, "") === "";
   if (landing && /^#\/./.test(location.hash)) { location.replace(`/@${KATHO_SLUG}${location.search}${location.hash}`); }
-  const slug = create || terms || info || dir || landing ? null : pathSlug() || KATHO_SLUG;
+  const slug = create || terms || info || dir || blog || landing ? null : pathSlug() || KATHO_SLUG;
 
   const [demo, setDemo] = useState<Demo | null>(() => JSON.parse(localStorage.getItem("cename.demo") || "null"));
   const [role, setRole] = useState<"collector" | "artist">(() => (localStorage.getItem("cename.role") as any) || "collector");
@@ -333,7 +335,7 @@ export default function App() {
       )}
       {busy && <div className="note busy" role="status"><span className="dots" />{busy}</div>}
       <main>
-        {landing ? <Landing {...ctx} /> : dir ? <Directory {...ctx} /> : terms ? <Terms t={t} /> : info === "about" ? <About t={t} /> : info === "settings" ? <Settings {...ctx} /> : info === "dnda" ? <DndaManual t={t} /> : info === "token" ? <Tokenization t={t} /> : info === "mine" ? <Mine {...ctx} /> : create ? <Create {...ctx} /> : !P.artist ? (
+        {landing ? <Landing {...ctx} /> : blog ? <BlogRoute {...ctx} /> : dir ? <Directory {...ctx} /> : terms ? <Terms t={t} /> : info === "about" ? <About t={t} /> : info === "settings" ? <Settings {...ctx} /> : info === "dnda" ? <DndaManual t={t} /> : info === "token" ? <Tokenization t={t} /> : info === "mine" ? <Mine {...ctx} /> : create ? <Create {...ctx} /> : !P.artist ? (
           <section className="sheet"><p className="mono">{P.loading ? t.loading : t.notFoundProfile}</p>{!P.loading && <a href="/">{t.back}</a>}</section>
         ) : (<>
           {sub.page === "perfil" && <Profile {...ctx} />}
@@ -350,6 +352,7 @@ export default function App() {
           <nav className="foot-info" aria-label={t.footProject}>
             <a href="/sobre">{t.aboutLink}</a>
             <a href="https://github.com/luloxi/cename" target="_blank" rel="noreferrer">{t.code} ↗</a>
+            <a href="/blog">{t.blogNav}</a>
             <a href="/terminos">{t.termsLink}</a>
             <a href="/tokenizacion">{t.footToken}</a>
           </nav>

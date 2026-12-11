@@ -11,6 +11,7 @@ import { bindKV, type D1KV } from "./d1kv";
 import { builtFor, handleTrustless, trustlessConfigured, trustlessEnabled, trustlessParties, type TrustlessEnv } from "./trustless";
 import { isTrustlessId } from "../src/escrow/mapping";
 import { askOwnListed } from "../src/newsletter";
+import { blogApi, blogHtml, isBlogAdmin } from "./blog";
 
 interface Env extends TrustlessEnv { ASSETS: Fetcher; FAUCET_SECRET: string; DB: D1Database; KV: D1KV; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; PUBLIC_BASE_URL?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; NEWSLETTER_SITE_SECRET?: string; }
 /** kind: "wallet" = the user signs (Freighter / test keys); "google" | "password" = an embedded wallet signs on the server. */
@@ -797,6 +798,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (rm) return reviews(req, env, rm[1]);
   const tm = p.match(/^\/api\/commissions\/(\d+)\/terms$/);
   if (tm) return commissionTerms(req, env, Number(tm[1]));
+  if (p.startsWith("/api/blog/")) return (await blogApi(req, env, url, p.startsWith("/api/blog/admin") ? await getSession(req, env) : null)) ?? json({ error: "not_found" }, 404);
   if (p === "/api/faucet" && method === "POST") return faucet(req, env);
   if (p === "/api/follows") return follows(req, env);
   const fm = p.match(/^\/api\/follows\/([a-z0-9_]{3,24})$/);
@@ -874,7 +876,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     if (!slug && s.email && s.email === KATHO.googleEmail) slug = KATHO_SLUG;
     if (!slug && s.email) slug = await env.KV.get(`email:${s.email}`);
     const prof = slug ? await getProfile(env, slug) : null;
-    return json({ session: s, profile: prof && canEdit(s, prof) ? { slug: prof.slug, name: prof.name, avatar: prof.avatar } : null });
+    return json({ session: s, blogAdmin: isBlogAdmin(s), profile: prof && canEdit(s, prof) ? { slug: prof.slug, name: prof.name, avatar: prof.avatar } : null });
   }
 
   // ---- profiles ----
@@ -1036,6 +1038,7 @@ export default {
     // Profile pages (/@slug) are SPA routes: serve the app shell, with OG tags for link previews.
     if (url.pathname.startsWith("/@") || url.pathname.startsWith("/%40")) return profileHtml(req, e, url);
     if (/^\/(artistas|artists)\/?$/.test(url.pathname)) return directoryHtml(req, e, url);
+    if (url.pathname === "/blog" || url.pathname.startsWith("/blog/")) return blogHtml(e, url, async () => (await e.ASSETS.fetch(new Request(new URL("/", url), req))).text());
     const res = await e.ASSETS.fetch(req);
     // The shell's absolute URLs (og:url, og:image) point at the canonical host; on another of our hosts they follow the request.
     const base = baseUrl(env);

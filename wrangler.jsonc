@@ -4,7 +4,7 @@
   "account_id": "124b4210ff80c15610ed109083a5cf95",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
-  "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/", "/api/*", "/media/*", "/@*", "/%40*", "/artistas", "/artistas/", "/artists", "/artists/"] },
+  "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/", "/api/*", "/media/*", "/@*", "/%40*", "/artistas", "/artistas/", "/artists", "/artists/", "/blog", "/blog/*"] },
   "routes": [{ "pattern": "cename.com.ar", "custom_domain": true }, { "pattern": "www.cename.com.ar", "custom_domain": true }, { "pattern": "cename.lulox.com.ar", "custom_domain": true }],
   "d1_databases": [{ "binding": "DB", "database_name": "cename", "database_id": "7548985a-1768-42b8-ad38-f4f0d3fd7786" }],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "cename-media" }],

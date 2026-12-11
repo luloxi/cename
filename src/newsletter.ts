@@ -45,7 +45,7 @@ export function shouldOffer(opts: { now: number; hide?: boolean; seen?: number; 
 /** Create-profile or the commission letter: the visitor is already in a form. */
 export function pathBlocksPrompt(pathname: string, hash = ""): boolean {
   const p = pathname.replace(/\/+$/, "") || "/";
-  if (p === "/crear" || p === "/create") return true;
+  if (p === "/crear" || p === "/create" || p === "/blog/editor") return true;
   return /^#\/encargar\//.test(hash);
 }
 

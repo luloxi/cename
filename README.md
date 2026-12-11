@@ -187,6 +187,8 @@ Visual language follows the pitch deck: Special Elite / Courier Prime / IBM Plex
 
 ### Worker: `worker/index.ts` (Cloudflare Workers)
 
+**Blog** (`/blog`, `/blog/<slug>`, editor at `/blog/editor`): posts live in the D1 table `posts` (`worker/schema.sql`, additive). Public endpoints (`GET /api/blog/posts`, `/api/blog/posts/:slug`) only read `status = 'published'`. The editor API (`/api/blog/admin/*`) answers only to a verified Google session of `lucianoolivabianco@gmail.com` or `kathonejo@gmail.com` (`src/blog.ts`), is rate limited per IP for everyone else, and keeps the working copy in `posts.draft` so editing a live article changes nothing until "Publicar". Cover and inline images are shrunk in the browser and stored in R2 under `blog/`. Article pages get their own title, description, canonical and OG tags from the Worker. UTM parameters in a link are ignored.
+
 Serves the static app and the API: auth (`/api/auth/*`, `/api/me`), profiles (`GET /api/profiles/:slug`, `POST /api/profiles`, `PUT /api/profiles/:slug`, `GET /api/profiles/check/:slug`, `GET /api/profiles/by-address/:G`), image upload to R2 (`POST /api/upload`, images up to 3 MB, served from `/media/*`) and `POST /api/faucet`, a **testnet-only** USDC faucet that sends 200 testnet USDC to an account that already trusts USDC. The faucet key is a Cloudflare secret (`FAUCET_SECRET`), never in the repo. A `staging` environment (`wrangler deploy --env staging`, `cename-staging.*.workers.dev`) is used to test every change before it goes live.
 
 ## Escrow providers: Trustless Work (live on testnet)

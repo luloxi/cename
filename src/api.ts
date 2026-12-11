@@ -1,8 +1,9 @@
 import { IMAGE_TYPES, LIMITS, type Artist, type Problem } from "./artist";
 import type { Signer } from "./stellar";
 import { err } from "./i18n";
+import type { AdminCard, AdminPost, Post, PostCard, PostFields } from "./blog";
 
-export type Me = { session: { address?: string; email?: string; username?: string; name?: string; kind?: "wallet" | "google" | "password" } | null; profile: { slug: string; name: string; avatar: string } | null };
+export type Me = { session: { address?: string; email?: string; username?: string; name?: string; kind?: "wallet" | "google" | "password" } | null; profile: { slug: string; name: string; avatar: string } | null; blogAdmin?: boolean };
 export type ProfileView = Artist & { canEdit: boolean; hasGoogle: boolean };
 
 /** An API failure: `message` is readable, `code` is the server's key, `problem` names the field when a profile was rejected. */
@@ -139,3 +140,35 @@ export type Donor = { rank: number; amount: number; name?: string; slug?: string
 export const donations = (slug: string) => call<{ donors: Donor[] }>(`/api/donations/${slug}`);
 export const recordDonation = (hash: string) => call<{ ok: boolean }>("/api/donations", put({ hash }, "POST")).catch(() => null);
 
+
+// ---------- blog ----------
+export const blogPosts = () => call<{ posts: PostCard[] }>("/api/blog/posts").then((r) => r.posts);
+export const blogPost = (slug: string) => call<Post>(`/api/blog/posts/${encodeURIComponent(slug)}`);
+export const blogAdminList = () => call<{ posts: AdminCard[] }>("/api/blog/admin").then((r) => r.posts);
+export const blogAdminGet = (id: string) => call<AdminPost>(`/api/blog/admin/${id}`);
+export const blogAdminCreate = (f: PostFields) => call<AdminPost>("/api/blog/admin", put(f, "POST"));
+export const blogAdminSave = (id: string, f: PostFields, rev: number) => call<AdminPost>(`/api/blog/admin/${id}`, put({ ...f, rev }));
+export const blogAdminPublish = (id: string, f: PostFields, rev: number) => call<AdminPost>(`/api/blog/admin/${id}/publish`, put({ ...f, rev }, "POST"));
+export const blogAdminUnpublish = (id: string, rev: number) => call<AdminPost>(`/api/blog/admin/${id}/unpublish`, put({ rev }, "POST"));
+
+/** Shrinks an image in the browser (max side, JPEG or WebP, under ~350 KB) and uploads it to R2 under blog/. Returns the /media URL. */
+export async function uploadBlogImage(file: File, opts: { max: number; type: "image/jpeg" | "image/webp" }): Promise<string> {
+  const bmp = await createImageBitmap(file).catch(() => null);
+  if (!bmp) throw new ApiError(err("bad_type"), "bad_type");
+  const k = Math.min(1, opts.max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(bmp, 0, 0, c.width, c.height);
+  let blob: Blob | null = null;
+  for (const q of [0.82, 0.7, 0.58, 0.46]) {
+    blob = await new Promise<Blob | null>((res) => c.toBlob(res, opts.type, q));
+    if (blob && blob.size <= 350 * 1024) break;
+  }
+  if (!blob || !IMAGE_TYPES.test(blob.type)) throw new ApiError(err("upload"), "upload");
+  const r = await fetch("/api/blog/admin/upload", { method: "POST", credentials: "same-origin", headers: { "content-type": blob.type }, body: blob }).catch(() => null);
+  const j: any = r ? await r.json().catch(() => ({})) : {};
+  if (!r?.ok || !j.url) throw new ApiError(err(r ? String(j.error || "upload") : "network"), String(j.error || "upload"));
+  return j.url as string;
+}
