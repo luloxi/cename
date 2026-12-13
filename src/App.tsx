@@ -3,7 +3,7 @@ import { Keypair } from "@stellar/stellar-sdk";
 import * as S from "./stellar";
 import * as API from "./api";
 import { escrow, EscrowError } from "./escrow";
-import { CONTRACT_ID, DEMO_VIDEO_POSTER, DEMO_VIDEO_URL, DEMO_VIDEO_YOUTUBE, accLink, txLink } from "./config";
+import { CONTRACT_ID, DEMO_VIDEO_POSTER, DEMO_VIDEO_URL, DEMO_VIDEO_YOUTUBE, CAL_URL, accLink, txLink } from "./config";
 import { COPY_KEYS, KATHO, KATHO_SLUG, KINDS, KIND_IDS, LIMITS, MAX_KINDS, SLUG_RE, checkProfile, isPhysical, kindsOf, type Artist, type CommissionType, type CopyKey, type LinkItem } from "./artist";
 import { DICTS, err, setLangGlobal, type Lang, type T } from "./i18n";
 import { DNDA, TOKEN, type Page } from "./content";
@@ -354,6 +354,10 @@ export default function App() {
       <NewsletterPrompt t={t} lang={prefs.lang} signedIn={Boolean(meState.session)} loginOpen={enterOpen || afterGoogle} />
       <footer className="foot">
         <NewsletterForm t={t} lang={prefs.lang} />
+        <p className="foot-contact">
+          <span>{t.contactLabel}</span>
+          <a href={CAL_URL} target="_blank" rel="noopener noreferrer" data-testid="footer-call">{t.nlCall} ↗</a>
+        </p>
         <div className="foot-line">
           <nav className="foot-info" aria-label={t.footProject}>
             <a href="/sobre">{t.aboutLink}</a>

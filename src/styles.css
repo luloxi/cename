@@ -1073,3 +1073,9 @@ html.dark .ed-status.error, html.dark .ed-status.stale { color:#F2B8B5; }
 .ed-body { min-height:min(60vh,520px); resize:vertical; font:16px/1.6 ui-monospace,"SFMono-Regular",Menlo,monospace; }
 .ed-preview { max-width:none; padding:6px 0; }
 .paper:has(.ed) { overflow-x:clip; }
+
+/* Video call next to the newsletter, and the footer contact line. */
+.nl-call { align-self:center; display:inline-flex; align-items:center; min-height:40px; margin-top:6px; padding:6px 4px; font-weight:600; color:var(--ink); text-underline-offset:4px; cursor:pointer; }
+.foot-contact { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; margin:0 0 14px; }
+.foot-contact span { color:var(--soft); }
+.foot-contact a { font-weight:600; color:var(--ink); text-underline-offset:4px; }

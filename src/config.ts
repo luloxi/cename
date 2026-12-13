@@ -54,4 +54,6 @@ export const DEMO_VIDEO_URL = "/media/demo/cename-demo.mp4";
 export const DEMO_VIDEO_POSTER = "/media/demo/cename-demo.jpg";
 /** Optional “watch on YouTube” link under the player. Empty string hides it. */
 export const DEMO_VIDEO_YOUTUBE = "https://youtu.be/qWXaRewjv10";
+/** Public booking link for the video-call CTAs (footer, newsletter modal). */
+export const CAL_URL = "https://cal.com/lulox/30min";
 

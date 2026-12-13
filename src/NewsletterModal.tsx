@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { NewsletterForm } from "./NewsletterForm";
+import { CAL_URL } from "./config";
 import type { Lang, T } from "./i18n";
 import {
   NEWSLETTER_DELAY_MS,
@@ -136,6 +137,7 @@ export function NewsletterPrompt({ t, lang, signedIn, loginOpen }: { t: T; lang:
         <Envelope />
         <p id={titleId} className="nlm-title">{t.nlPrompt}</p>
         <NewsletterForm t={t} lang={lang} compact onSubscribed={() => { saveMemory({ hide: true }); setOpen(false); }} />
+        <a className="nl-call" href={CAL_URL} target="_blank" rel="noopener noreferrer" data-testid="newsletter-modal-call">{t.nlCall} ↗</a>
         <label className="nlm-check">
           <input type="checkbox" checked={dismiss} onChange={(e) => setDismiss(e.target.checked)} data-testid="newsletter-modal-dismiss" />
           {t.nlDismiss}
