@@ -25,6 +25,7 @@
   "exclude": [
     "worker/d1kv.test.ts",
     "src/**/*.test.ts",
-    "worker/blog.test.ts"
+    "worker/blog.test.ts",
+    "worker/gaian.test.ts"
   ]
 }

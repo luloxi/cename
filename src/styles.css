@@ -1079,3 +1079,15 @@ html.dark .ed-status.error, html.dark .ed-status.stale { color:#F2B8B5; }
 .foot-contact { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; margin:0 0 14px; }
 .foot-contact span { color:var(--soft); }
 .foot-contact a { font-weight:600; color:var(--ink); text-underline-offset:4px; }
+.cashout { margin:14px 0 6px; padding:12px 14px; border:2px solid var(--ink); }
+.cashout h3 { margin:0 0 8px; }
+.cashout-form { display:grid; gap:6px; margin-top:8px; }
+.cashout-form label { font:600 13px var(--mono); color:var(--soft); }
+.cashout-form textarea, .cashout-form input { width:100%; box-sizing:border-box; font:16px var(--type); padding:8px; border:2px solid var(--ink); background:var(--paper); color:var(--ink); }
+.cashout-form textarea:disabled, .cashout-form input:disabled { opacity:.6; }
+.cashout-form .btn { justify-self:start; margin-top:4px; }
+.cashout-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.cashout-msg.err { color:#a23a3a; }
+.cashout-badge { margin:10px 0 0; opacity:.7; font-family:var(--mono); }
+.cashout-form .cashout-actions { margin-top:4px; }
+.cashout-test { font-size:14px; }

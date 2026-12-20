@@ -12,8 +12,9 @@ import { builtFor, handleTrustless, trustlessConfigured, trustlessEnabled, trust
 import { isTrustlessId } from "../src/escrow/mapping";
 import { askOwnListed } from "../src/newsletter";
 import { blogApi, blogHtml, isBlogAdmin } from "./blog";
+import { gaianApi, isGaianOrderXdr } from "./gaian";
 
-interface Env extends TrustlessEnv { ASSETS: Fetcher; FAUCET_SECRET: string; DB: D1Database; KV: D1KV; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; PUBLIC_BASE_URL?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; NEWSLETTER_SITE_SECRET?: string; }
+interface Env extends TrustlessEnv { ASSETS: Fetcher; FAUCET_SECRET: string; DB: D1Database; KV: D1KV; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; PUBLIC_BASE_URL?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; NEWSLETTER_SITE_SECRET?: string; GAIAN_KEY?: string; GAIAN_SECRET?: string; GAIAN_BASE_URL?: string; }
 /** kind: "wallet" = the user signs (Freighter / test keys); "google" | "password" = an embedded wallet signs on the server. */
 type Session = { address?: string; email?: string; username?: string; name?: string; kind?: "wallet" | "google" | "password" };
 
@@ -153,7 +154,8 @@ async function walletSign(req: Request, env: Env): Promise<Response> {
   if (src !== w.address) return json({ error: "not_your_tx" }, 403);
   const ops = "innerTransaction" in tx ? tx.innerTransaction.operations : tx.operations;
   if (ops.some((o: any) => o.source && o.source !== w.address)) return json({ error: "not_your_tx" }, 403);
-  if ((await builtFor(env, String(b?.xdr))) !== w.address) {
+  // A Gaian cash-out order built for this wallet is signed as is (payment with MEMO_TEXT). Anything else keeps the old checks.
+  if ((await builtFor(env, String(b?.xdr))) !== w.address && !(await isGaianOrderXdr(env, w.address, String(b?.xdr)))) {
     const bad = await checkCreate(env, ops);
     if (bad) return json({ error: bad }, 400);
   }
@@ -798,6 +800,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (rm) return reviews(req, env, rm[1]);
   const tm = p.match(/^\/api\/commissions\/(\d+)\/terms$/);
   if (tm) return commissionTerms(req, env, Number(tm[1]));
+  if (p.startsWith("/api/gaian/")) return gaianApi(req, env, url, await getSession(req, env));
   if (p.startsWith("/api/blog/")) return (await blogApi(req, env, url, p.startsWith("/api/blog/admin") ? await getSession(req, env) : null)) ?? json({ error: "not_found" }, 404);
   if (p === "/api/faucet" && method === "POST") return faucet(req, env);
   if (p === "/api/follows") return follows(req, env);

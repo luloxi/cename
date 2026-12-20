@@ -14,6 +14,7 @@ import { CenameMark } from "./CenameMark";
 import { NewsletterForm } from "./NewsletterForm";
 import { NewsletterPrompt } from "./NewsletterModal";
 import { BlogRoute, isBlogPath } from "./Blog";
+import { CashOut } from "./CashOut";
 import { cleanTerms, hashTerms, renderTerms } from "./terms";
 import { describeProblem } from "./profileProblem";
 import { coverOf, filterCards, kindLabel, kindsInUse, orderCards, priceFrom, type DirCard } from "./directory";
@@ -1942,6 +1943,7 @@ function Settings(ctx: any) {
         </dl>
       )}
       {!signer && <dl className="kv"><div><dt>{t.setNetwork}</dt><dd>Stellar Testnet</dd></div><div><dt>{t.setContract}</dt><dd className="mono wrap">{CONTRACT_ID} <a href={accLink(CONTRACT_ID)} target="_blank" rel="noreferrer">{t.setExplorer}</a></dd></div></dl>}
+      <CashOut {...ctx} />
       <h3>{t.setMoneyH}</h3>
       <p>{t.setMoney}</p>
       <div id="dinero" className="ramps">
