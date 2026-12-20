@@ -3,8 +3,8 @@
 
 export const TW_ID_BASE = 100_000;
 export const STROOPS_PER_UNIT = 10_000_000n;
-/** CENAME's share, set as the escrow platformFee. Trustless Work adds its 0.3% protocol fee: 1% in total. */
-export const PLATFORM_FEE_PCT = 0.7;
+/** CENAME's share, set as the escrow platformFee. Trustless Work adds its 0.3% protocol fee: 4.3% in total. */
+export const PLATFORM_FEE_PCT = 4;
 export const PROTOCOL_FEE_PCT = 0.3;
 
 export const MILESTONE = { budget: 0, sketches: 1, jpg: 2, finals: 3 } as const;

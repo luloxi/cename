@@ -217,10 +217,10 @@ sequenceDiagram
 
 What does not map one to one (kept short):
 
-- **Fees.** 1% on every release (0.3% Trustless Work + 0.7% CENAME). The legacy contract charges nothing.
+- **Fees.** 4.3% on every release (0.3% Trustless Work + 4% CENAME). The legacy contract charges nothing.
 - **Certificate.** Payment and certificate are two transactions, not atomic. If the mint is interrupted, the money is already with the artist; the Worker finishes the mint the next time the commission is opened.
 - **Deadline and extensions.** Trustless Work escrows have no deadline. CENAME keeps the deadline and official extensions off-chain in the Worker, signed by both parties (SEP-53 message or session).
-- **Refund after the deadline.** There is no refund call. The collector disputes each unpaid milestone (one transaction each) and the resolver sends it back, minus the 1% fees.
+- **Refund after the deadline.** There is no refund call. The collector disputes each unpaid milestone (one transaction each) and the resolver sends it back, minus the 4.3% fees.
 - **Roles.** Trustless Work v1 has a single approver: the collector. CENAME's operator is the release signer and the platform address; a CENAME-held key is the dispute resolver.
 
 Contract v4 (certificates for external escrows): [`CCOZP4KE…`](https://stellar.expert/explorer/testnet/contract/CCOZP4KE4ZLWMWYMEORLKLO7WBQAYT3TEERQD564IXKJO4ZFZ23TQ4GC), admin set in [`c025eed8…`](https://stellar.expert/explorer/testnet/tx/c025eed8ceb1cedb6acadddf81cd6960b662dc46cf225b7a2a837b65ba7cb9f2).

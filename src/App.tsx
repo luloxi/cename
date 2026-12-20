@@ -33,7 +33,7 @@ const pathSlug = () => { const m = decodeURIComponent(location.pathname).match(/
 const isCreate = () => /^\/(crear|create)\/?$/.test(location.pathname);
 const isDirectory = () => /^\/(artistas|artists)\/?$/.test(location.pathname);
 const isTerms = () => /^\/(terminos|terms)\/?$/.test(location.pathname);
-const infoPage = (): "dnda" | "token" | "mine" | "settings" | "about" | null => { const p = location.pathname.replace(/\/$/, ""); return p === "/manual-dnda" ? "dnda" : p === "/tokenizacion" ? "token" : p === "/mis-encargos" ? "mine" : p === "/configuracion" || p === "/settings" ? "settings" : p === "/sobre" || p === "/about" || p === "/sobre-cename" ? "about" : null; };
+const infoPage = (): "dnda" | "token" | "mine" | "settings" | "about" | "disputes" | null => { const p = location.pathname.replace(/\/$/, ""); return p === "/disputas" || p === "/disputes" ? "disputes" : p === "/manual-dnda" ? "dnda" : p === "/tokenizacion" ? "token" : p === "/mis-encargos" ? "mine" : p === "/configuracion" || p === "/settings" ? "settings" : p === "/sobre" || p === "/about" || p === "/sobre-cename" ? "about" : null; };
 const scrollTop = () => window.scrollTo({ top: 0, left: 0, behavior: "instant" });
 const go = (h: string) => { location.hash = h; scrollTop(); };
 
@@ -342,7 +342,7 @@ export default function App() {
       )}
       {busy && <div className="note busy" role="status"><span className="dots" />{busy}</div>}
       <main>
-        {landing ? <Landing {...ctx} /> : blog ? <BlogRoute {...ctx} /> : dir ? <Directory {...ctx} /> : terms ? <Terms t={t} /> : info === "about" ? <About t={t} /> : info === "settings" ? <Settings {...ctx} /> : info === "dnda" ? <DndaManual t={t} /> : info === "token" ? <Tokenization t={t} /> : info === "mine" ? <Mine {...ctx} /> : create ? <Create {...ctx} /> : !P.artist ? (
+        {landing ? <Landing {...ctx} /> : blog ? <BlogRoute {...ctx} /> : dir ? <Directory {...ctx} /> : terms ? <Terms t={t} /> : info === "about" ? <About t={t} /> : info === "disputes" ? <Disputes t={t} /> : info === "settings" ? <Settings {...ctx} /> : info === "dnda" ? <DndaManual t={t} /> : info === "token" ? <Tokenization t={t} /> : info === "mine" ? <Mine {...ctx} /> : create ? <Create {...ctx} /> : !P.artist ? (
           <section className="sheet"><p className="mono">{P.loading ? t.loading : t.notFoundProfile}</p>{!P.loading && <a href="/">{t.back}</a>}</section>
         ) : (<>
           {sub.page === "perfil" && <Profile {...ctx} />}
@@ -365,6 +365,7 @@ export default function App() {
             <a href="https://github.com/luloxi/cename" target="_blank" rel="noreferrer">{t.code} ↗</a>
             <a href="/blog">{t.blogNav}</a>
             <a href="/terminos">{t.termsLink}</a>
+            <a href="/disputas">{t.disputesLink}</a>
             <a href="/tokenizacion">{t.footToken}</a>
           </nav>
           <nav className="foot-actions" aria-label={t.footAccount}>
@@ -862,6 +863,7 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, co
             <div><dt><Tip t={t} id="roy-tip" label={t.royaltiesFor(artistName)} text={t.royaltyTip} link={["/terminos#regalias", t.royaltyMore]} /></dt><dd>{t.inResales(ty.royaltyPct)}</dd></div>
           </dl>
           <p className="small">{t.refundNote}</p>
+          <p className="small fee-note" data-testid="fee-note">{t.feeLabel}: {t.feeValue} · <a href="/disputas" target="_blank" rel="noreferrer">{t.disputesLink}</a></p>
         </div>
         <ArtistTermsBox t={t} name={artistName} text={termsForLetter(renderTerms(a.terms, t === DICTS.en ? "en" : "es"), shipping, t.shipCoordNote)} />
         {signer ? (
@@ -986,6 +988,7 @@ function Ticket({ id, t, signer, run, setToast, tick, busy, demo, nameOf, resolv
           {c.refunded > 0n && <div><dt>{t.refunded}</dt><dd>{usd(c.refunded)}</dd></div>}
           <div><dt>{t.deadline}</dt><dd>{st === 5 || st === 6 ? t.fulfilled : st === 7 || expired ? t.expiredLc : t.expiresIn(fmtLeft(t, left))}</dd></div>
           <div><dt>{t.royalties}</dt><dd>{c.royalty_bps / 100}%</dd></div>
+          {c.escrow && <div><dt>{t.feeLabel}</dt><dd data-testid="fee-ticket">{t.feeValue}</dd></div>}
           {c.escrow && <div><dt>{t.escrowAt}</dt><dd><a href={accLink(c.escrow)} target="_blank" rel="noreferrer">Trustless Work</a></dd></div>}
           {snap?.shipping === "coordinate" && <div className="full"><dt>{t.shipH}</dt><dd>{t.shipCoordNote}</dd></div>}
           {snap?.shipping === "none" && isPhysical({ title: c.title }) && <div><dt>{t.shipH}</dt><dd>{t.shipNo}</dd></div>}
@@ -1035,6 +1038,7 @@ function Ticket({ id, t, signer, run, setToast, tick, busy, demo, nameOf, resolv
           {st === 6 && <button className="btn ink wide" onClick={() => go(`#/certificado/${c.cert_id}`)}>{t.seeCert}</button>}
           {st === 7 && <p>{t.closedRefund(usd(c.refunded))}</p>}
         </div>
+        <p className="small"><a href="/disputas">{t.disputesLink}</a></p>
         {st <= 5 && <Extension c={c} t={t} signer={signer} isArtist={isArtist} isCollector={isCollector} busy={busy} step={step} />}
         {c.extensions > 0 && <p className="small mono">{t.extCount(c.extensions)}</p>}
         <Journal id={id} t={t} isArtist={isArtist} run={run} tick={tick} signer={signer} artistAddr={c.artist} />
@@ -1536,6 +1540,20 @@ function About({ t }: any) {
           </section>
         </div>
       </article>
+    </>
+  );
+}
+
+function Disputes({ t }: any) {
+  useEffect(() => { document.title = t.disputesTitle + " · CENAME"; }, [t]);
+  return (
+    <>
+      <a className="back" href="/">{t.back}</a>
+      <section className="sheet longpage disputes">
+        <h1 className="h"><CenameMark className="seal-mark" />{t.disputesTitle}</h1>
+        <p>{t.disputesLede}</p>
+        {t.disputesBody.map(([h, p]: [string, string]) => (<div key={h} className="term"><h2>{h}</h2><p>{p}</p></div>))}
+      </section>
     </>
   );
 }

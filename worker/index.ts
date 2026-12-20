@@ -8,6 +8,7 @@ import { CONTRACT_ID, FAUCET_LOAD_USDC, FAUCET_MAX_BALANCE_USDC, HORIZON_URL, RP
 import { IMAGE_TYPES, KATHO, KATHO_SLUG, LIMITS, RESERVED, SLUG_RE, checkProfile, kindsOf, validateProfile, type Artist } from "../src/artist";
 import { KATHO_EXAMPLES, type StoredReview } from "../src/reviews";
 import { bindKV, type D1KV } from "./d1kv";
+import { paymasterApi } from "./paymaster";
 import { builtFor, handleTrustless, trustlessConfigured, trustlessEnabled, trustlessParties, type TrustlessEnv } from "./trustless";
 import { isTrustlessId } from "../src/escrow/mapping";
 import { askOwnListed } from "../src/newsletter";
@@ -800,6 +801,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (rm) return reviews(req, env, rm[1]);
   const tm = p.match(/^\/api\/commissions\/(\d+)\/terms$/);
   if (tm) return commissionTerms(req, env, Number(tm[1]));
+  if (p === "/api/paymaster") return paymasterApi(req, env, await getSession(req, env));
   if (p.startsWith("/api/gaian/")) return gaianApi(req, env, url, await getSession(req, env));
   if (p.startsWith("/api/blog/")) return (await blogApi(req, env, url, p.startsWith("/api/blog/admin") ? await getSession(req, env) : null)) ?? json({ error: "not_found" }, 404);
   if (p === "/api/faucet" && method === "POST") return faucet(req, env);

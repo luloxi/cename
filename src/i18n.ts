@@ -13,6 +13,15 @@ const es = {
   msProgress: (p: number) => `${p}% liberado`,
   termsLink: "términos y condiciones", bySigning: "Al firmar aceptás los", termsTitle: "Términos y condiciones",
   termsUpdated: "Versión de prueba · noviembre de 2026.",
+  disputesLink: "Proceso de disputas", disputesTitle: "Proceso de disputas",
+  disputesLede: "Si algo sale mal con un encargo, así lo resolvemos.",
+  disputesBody: [
+    ["Quién decide", "El equipo de CENAME, como árbitro neutral. No representa ni al cliente ni al artista."],
+    ["Plazos", "La disputa se abre hasta 7 días después de la entrega o del vencimiento del plazo. Cada parte tiene 3 días para responder y mandar su versión. CENAME resuelve dentro de los 5 días siguientes."],
+    ["Qué revisamos", "El brief acordado, las entregas, los mensajes entre las partes y el historial del encargo."],
+    ["Resultados posibles", "El pago guardado se libera al artista, se devuelve al cliente o se reparte con un acuerdo parcial, según lo que muestre la evidencia."],
+  ] as [string, string][],
+  feeLabel: "Comisión", feeValue: "4% de CENAME, 4,3% en total",
   termsBody: [
     ["Red de prueba", "CENAME funciona en la red de prueba (testnet) de Stellar. Los USDC que se usan no tienen valor real y nadie paga ni cobra plata de verdad."],
     ["Cómo se paga un encargo", "Quien encarga deposita el 100% en el contrato y se libera en 4 tramos de 25%: al aceptar el presupuesto, al aprobar los bocetos, al entregar el JPG y al aprobar los finales."],
@@ -144,8 +153,8 @@ const es = {
     { id: "obra", name: "Obra original", medium: "tu técnica", blurb: "Una pieza única pensada para quien la encarga.", priceUsdc: 10, deliveryDays: 21, royaltyPct: 10, color: "rosa", physical: true },
   ],
   royaltyTip: "Si alguien revende el certificado digital, el artista recibe un porcentaje sugerido. No aplica a la venta de la obra física.", royaltyMore: "Más en los términos",
-  landTitle: "CENAME · encargale una obra a un artista", landKicker: "CENAME · encargos de arte",
-  landH1: "Encargale una obra a un artista.", landClaim: "Pagás por etapas, lo que todavía no se liberó es reembolsable y la obra nace con su certificado de origen.",
+  landTitle: "CENAME · cobrá encargos del exterior en pesos", landKicker: "CENAME · encargos de arte",
+  landH1: "Cobrá encargos del exterior en pesos.", landClaim: "Recibís en pesos argentinos (ARS) con una comisión del 4%, en vez de perder entre 10 y 11% en plataformas internacionales. Pagás por etapas, lo que todavía no se liberó es reembolsable y cada obra suma su certificado de origen.",
   landCtaCommission: "Encargar una obra", landCtaArtist: "Crear mi perfil de artista", landStepsKicker: "cómo funciona, en 3 pasos",
   landSteps: [
     ["Elegís y contás", "Entrás al perfil de un artista, elegís el tipo de obra y le contás con tus palabras qué imaginás."],
@@ -286,8 +295,8 @@ const en: Dict = {
   copyH: "Your words", copyHint: "Write them in your own voice. Leave a field empty to use the first-person example text.",
   copyLabels: { commissionTitle: "Commissions section title", commissionSub: "Commission button subtitle", commissionLede: "Commissions intro", aboutTitle: "Bio title", featuredTitle: "Works title", featuredLede: "Note about your originals", donateTitle: "Donation title", donateText: "Donation text" },
   royaltyTip: "If someone resells the digital certificate, the artist gets a suggested percentage. It doesn't apply to selling the physical piece.", royaltyMore: "More in the terms",
-  landTitle: "CENAME · commission a piece from an artist", landKicker: "CENAME · art commissions",
-  landH1: "Commission a piece from an artist.", landClaim: "You pay in stages, whatever hasn't been released yet is refundable, and the piece is born with its certificate of origin.",
+  landTitle: "CENAME · get paid for commissions from abroad in pesos", landKicker: "CENAME · art commissions",
+  landH1: "Get paid for commissions from abroad in pesos.", landClaim: "You receive Argentine pesos (ARS) with a 4% fee, instead of losing 10 to 11% on international platforms. Payment is released in stages, whatever hasn't been released yet is refundable, and every piece also gets its certificate of origin.",
   landCtaCommission: "Commission a piece", landCtaArtist: "Create my artist profile", landStepsKicker: "how it works, in 3 steps",
   landSteps: [
     ["Pick and tell", "Open an artist's profile, pick the kind of piece and tell them in your own words what you imagine."],
@@ -384,6 +393,15 @@ const en: Dict = {
   msProgress: (p) => `${p}% released`,
   termsLink: "terms and conditions", bySigning: "By signing you accept the", termsTitle: "Terms and conditions",
   termsUpdated: "Test version · November 2026.",
+  disputesLink: "Dispute process", disputesTitle: "Dispute process",
+  disputesLede: "If something goes wrong with a commission, this is how we resolve it.",
+  disputesBody: [
+    ["Who decides", "The CENAME team, as a neutral arbiter. It represents neither the client nor the artist."],
+    ["Timelines", "A dispute can be opened up to 7 days after delivery or after the deadline passes. Each side has 3 days to reply and send their side. CENAME resolves it within the following 5 days."],
+    ["What we review", "The agreed brief, the deliveries, the messages between both sides and the commission history."],
+    ["Possible outcomes", "The held payment is released to the artist, returned to the client, or split as a partial agreement, depending on what the evidence shows."],
+  ] as [string, string][],
+  feeLabel: "Fee", feeValue: "4% CENAME, 4.3% in total",
   termsBody: [
     ["Test network", "CENAME runs on the Stellar test network (testnet). The USDC used has no real value and nobody pays or gets paid real money."],
     ["How a commission is paid", "The collector deposits 100% in the contract and it is released in 4 parts of 25%: when the budget is accepted, when the sketches are approved, when the JPG is delivered and when the finals are approved."],

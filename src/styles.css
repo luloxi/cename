@@ -1091,3 +1091,6 @@ html.dark .ed-status.error, html.dark .ed-status.stale { color:#F2B8B5; }
 .cashout-badge { margin:10px 0 0; opacity:.7; font-family:var(--mono); }
 .cashout-form .cashout-actions { margin-top:4px; }
 .cashout-test { font-size:14px; }
+
+.disputes .term h2 { margin:18px 0 4px; }
+.fee-note { margin-top:4px !important; }

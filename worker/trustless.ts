@@ -4,6 +4,7 @@
 import type { D1KV } from "./d1kv";
 import { Address, Contract, Keypair, Networks, StrKey, TransactionBuilder, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
 import { RPC_URL, USDC_ISSUER, USDC_SAC } from "../src/config";
+import { feeBump, sponsorKey, submitBump } from "./paymaster";
 import { EscrowError, HTTP_STATUS } from "../src/escrow/errors";
 import {
   MILESTONE, MILESTONE_LABELS, MS_STATUS, PLATFORM_FEE_PCT, ROLE_OF, STATUS, TW_ID_BASE, USER_OPS, allowedOp, deriveStatus,
@@ -297,13 +298,39 @@ class TrustlessService {
     return null;
   }
 
+  /**
+   * Paymaster: wraps the user's signed transaction in a fee bump paid by CENAME and submits it through RPC.
+   * Falls back to the Trustless Work helper (the user pays the fee) if sponsoring is off or fails before sending.
+   */
+  private async submitSponsored(signedXdr: string, deploy: boolean): Promise<{ contractId?: string }> {
+    const sponsor = sponsorKey(this.env);
+    if (sponsor) {
+      let fb;
+      try {
+        const inner = TransactionBuilder.fromXDR(signedXdr, Networks.TESTNET);
+        if (!("innerTransaction" in inner) && inner.signatures.length) fb = feeBump(sponsor, inner as any);
+      } catch { fb = undefined; }
+      if (fb) {
+        const r = await submitBump(fb);
+        if (r.status === "SUCCESS") {
+          if (!deploy) return {};
+          const got = await new rpc.Server(RPC_URL).getTransaction(r.hash);
+          const v = got.status === "SUCCESS" && got.returnValue ? scValToNative(got.returnValue) : null;
+          return { contractId: typeof v === "string" ? v : undefined };
+        }
+        if (r.status !== "ERROR") throw new EscrowError("provider_rejected", r.status);
+      }
+    }
+    return this.tw.submit(signedXdr);
+  }
+
   /** Submits a transaction we built, then runs whatever the operator owes. */
   async submit(b: Body) {
     const signedXdr = field.text(b, "xdr", 20_000);
     const hash = txHash(signedXdr);
     const p = (await this.env.KV.get(`tw:tx:${hash}`, "json")) as Pending | null;
     if (!p) throw new EscrowError("bad_request", "unknown transaction");
-    const res = await this.tw.submit(signedXdr);
+    const res = await this.submitSponsored(signedXdr, p.label === "deploy");
     const rec = await loadRecord(this.env, p.id);
     if (p.label === "deploy") {
       if (!res.contractId) throw new EscrowError("provider_rejected", "no contract id");

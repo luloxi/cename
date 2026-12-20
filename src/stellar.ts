@@ -103,12 +103,18 @@ export async function invokeOn(contractId: string, signer: Signer, method: strin
   try { prepared = await server.prepareTransaction(built); }
   catch (e: any) { throw new Error(friendly(String(e?.message ?? e))); }
   const signed = TransactionBuilder.fromXDR(await signer.sign(prepared.toXDR()), NETWORK_PASSPHRASE);
-  const sent = await server.sendTransaction(signed);
-  if (sent.status === "ERROR") throw new Error(err("rejected"));
+  const sponsored = await submitSponsored(signed.toXDR());
+  let sentHash: string;
+  if (sponsored) sentHash = sponsored.hash;
+  else {
+    const sent = await server.sendTransaction(signed);
+    if (sent.status === "ERROR") throw new Error(err("rejected"));
+    sentHash = sent.hash;
+  }
   for (let i = 0; i < 40; i++) {
     await new Promise((r) => setTimeout(r, 1500));
-    const r = await server.getTransaction(sent.hash);
-    if (r.status === "SUCCESS") return { hash: sent.hash, value: r.returnValue ? scValToNative(r.returnValue) : null };
+    const r = await server.getTransaction(sentHash);
+    if (r.status === "SUCCESS") return { hash: sentHash, value: r.returnValue ? scValToNative(r.returnValue) : null };
     if (r.status === "FAILED") throw new Error(err("failed"));
   }
   throw new Error(err("slow"));
@@ -141,6 +147,8 @@ export async function ensureTrustline(s: Signer) {
   const tx = new TransactionBuilder(acc, { fee: "1000", networkPassphrase: NETWORK_PASSPHRASE })
     .addOperation(Operation.changeTrust({ asset: USDC })).setTimeout(120).build();
   const signed = TransactionBuilder.fromXDR(await s.sign(tx.toXDR()), NETWORK_PASSPHRASE);
+  const sp = await submitSponsored((signed as any).toXDR());
+  if (sp) return sp.hash;
   const r = await horizon.submitTransaction(signed as any);
   return r.hash;
 }
@@ -166,6 +174,20 @@ function friendly(msg: string): string {
   return err("generic");
 }
 
+
+/**
+ * Paymaster: CENAME wraps the signed transaction in a fee bump and pays the network fee, so the user needs no XLM for fees.
+ * Returns the fee-bump hash (what explorers show) and the inner hash. Null when the paymaster declines or fails, so the caller submits directly.
+ */
+export async function submitSponsored(signedXdr: string): Promise<{ hash: string; innerHash: string } | null> {
+  try {
+    const r = await fetch("/api/paymaster", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ xdr: signedXdr }) });
+    const j: any = await r.json().catch(() => ({}));
+    if (r.ok && typeof j.hash === "string") return { hash: j.hash, innerHash: String(j.innerHash || "") };
+  } catch { /* fall back to submitting directly */ }
+  return null;
+}
+
 // Direct USDC payment (donation) to the artist, signed by the visitor.
 export async function donate(s: Signer, to: string, amount: number): Promise<string> {
   const acc = await horizon.loadAccount(s.address);
@@ -173,7 +195,7 @@ export async function donate(s: Signer, to: string, amount: number): Promise<str
     .addOperation(Operation.payment({ destination: to, asset: USDC, amount: amount.toFixed(7) }))
     .addMemo(Memo.text("CENAME donacion")).setTimeout(120).build();
   const signed = TransactionBuilder.fromXDR(await s.sign(tx.toXDR()), NETWORK_PASSPHRASE);
-  try { const r = await horizon.submitTransaction(signed as any); return r.hash; }
+  try { const sp = await submitSponsored((signed as any).toXDR()); if (sp) return sp.hash; const r = await horizon.submitTransaction(signed as any); return r.hash; }
   catch (e: any) {
     const codes = JSON.stringify(e?.response?.data?.extras?.result_codes || "");
     if (/underfunded/.test(codes)) throw new Error(err("balance"));

@@ -75,7 +75,11 @@ export function CashOut({ t, lang, signer, me, setEnterOpen }: any) {
       const o = await api<{ orderId: string; encodedTransaction: string }>("/api/gaian/order", { quoteId: quote.quoteId });
       const signed = parseTx(await signer.sign(o.encodedTransaction));
       let h: string;
-      try { h = (await S.horizon.submitTransaction(signed as any)).hash; }
+      try {
+        const sp = await S.submitSponsored((signed as any).toXDR());
+        // Gaian verifies the payment by its own hash, which is the inner hash when CENAME paid the fee.
+        h = sp ? sp.innerHash : (await S.horizon.submitTransaction(signed as any)).hash;
+      }
       catch (e: any) {
         const codes = JSON.stringify(e?.response?.data?.extras?.result_codes || e?.message || "");
         throw Object.assign(new Error("submit"), { code: /underfunded|balance/.test(codes) ? "balance" : /too_late/.test(codes) ? "quote_expired" : "submit_failed" });

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  MS_STATUS, STATUS, allowedOp, decodeEvidence, deriveStatus, encodeEvidence, isTrustlessId, operatorSteps,
+  MS_STATUS, PLATFORM_FEE_PCT, PROTOCOL_FEE_PCT, STATUS, allowedOp, decodeEvidence, deriveStatus, encodeEvidence, isTrustlessId, operatorSteps,
   refundAmount, refundableIndexes, splitQuarters, toStroops, toView, type TwMilestone, type TwRecord,
 } from "./mapping.ts";
 
@@ -79,9 +79,14 @@ test("allowed actions mirror the contract state machine", () => {
   assert.equal(allowedOp("dispute", STATUS.refunded, settled), false);
 });
 
-test("refunds return the milestone minus the 1% in fees", () => {
-  assert.equal(refundAmount(1.25), 1.2375);
-  assert.equal(refundAmount(5), 4.95);
+test("CENAME charges 4%, 4.3% with the 0.3% protocol fee", () => {
+  assert.equal(PLATFORM_FEE_PCT, 4);
+  assert.equal(PLATFORM_FEE_PCT + PROTOCOL_FEE_PCT, 4.3);
+});
+
+test("refunds return the milestone minus the 4.3% in fees", () => {
+  assert.equal(refundAmount(1.25), 1.19625);
+  assert.equal(refundAmount(5), 4.785);
 });
 
 test("evidence round-trips and ignores foreign text", () => {
