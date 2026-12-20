@@ -2103,6 +2103,11 @@ function Landing(ctx: any) {
         </ol>
       </section>
       <FeaturedArtists t={t} lang={ctx.lang} />
+      <section className="sheet cta-artist land-ars" data-testid="land-ars">
+        <p className="label">{t.landArsKicker}</p>
+        <h2 className="h">{t.landArsH}</h2>
+        <p>{t.landArsP}</p>
+      </section>
       <section className="sheet cta-artist">
         <p className="label">{t.landArtistKicker}</p>
         <h2 className="h">{t.landArtistH}</h2>

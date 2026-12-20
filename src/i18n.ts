@@ -153,8 +153,9 @@ const es = {
     { id: "obra", name: "Obra original", medium: "tu técnica", blurb: "Una pieza única pensada para quien la encarga.", priceUsdc: 10, deliveryDays: 21, royaltyPct: 10, color: "rosa", physical: true },
   ],
   royaltyTip: "Si alguien revende el certificado digital, el artista recibe un porcentaje sugerido. No aplica a la venta de la obra física.", royaltyMore: "Más en los términos",
-  landTitle: "CENAME · cobrá encargos del exterior en pesos", landKicker: "CENAME · encargos de arte",
-  landH1: "Cobrá encargos del exterior en pesos.", landClaim: "Recibís en pesos argentinos (ARS) con una comisión del 4%, en vez de perder entre 10 y 11% en plataformas internacionales. Pagás por etapas, lo que todavía no se liberó es reembolsable y cada obra suma su certificado de origen.",
+  landTitle: "CENAME · encargale una obra a un artista", landKicker: "CENAME · encargos de arte",
+  landH1: "Encargale una obra a un artista.", landClaim: "Pagás por etapas, lo que todavía no se liberó es reembolsable y la obra nace con su certificado de origen.",
+  landArsKicker: "para artistas", landArsH: "Cobrá encargos del exterior en pesos.", landArsP: "Recibís en pesos argentinos (ARS) con una comisión del 4%, en vez de perder entre 10 y 11% en plataformas internacionales.",
   landCtaCommission: "Encargar una obra", landCtaArtist: "Crear mi perfil de artista", landStepsKicker: "cómo funciona, en 3 pasos",
   landSteps: [
     ["Elegís y contás", "Entrás al perfil de un artista, elegís el tipo de obra y le contás con tus palabras qué imaginás."],
@@ -295,8 +296,9 @@ const en: Dict = {
   copyH: "Your words", copyHint: "Write them in your own voice. Leave a field empty to use the first-person example text.",
   copyLabels: { commissionTitle: "Commissions section title", commissionSub: "Commission button subtitle", commissionLede: "Commissions intro", aboutTitle: "Bio title", featuredTitle: "Works title", featuredLede: "Note about your originals", donateTitle: "Donation title", donateText: "Donation text" },
   royaltyTip: "If someone resells the digital certificate, the artist gets a suggested percentage. It doesn't apply to selling the physical piece.", royaltyMore: "More in the terms",
-  landTitle: "CENAME · get paid for commissions from abroad in pesos", landKicker: "CENAME · art commissions",
-  landH1: "Get paid for commissions from abroad in pesos.", landClaim: "You receive Argentine pesos (ARS) with a 4% fee, instead of losing 10 to 11% on international platforms. Payment is released in stages, whatever hasn't been released yet is refundable, and every piece also gets its certificate of origin.",
+  landTitle: "CENAME · commission a piece from an artist", landKicker: "CENAME · art commissions",
+  landH1: "Commission a piece from an artist.", landClaim: "You pay in stages, whatever hasn't been released yet is refundable, and the piece is born with its certificate of origin.",
+  landArsKicker: "for artists", landArsH: "Get paid for commissions from abroad in pesos.", landArsP: "You receive Argentine pesos (ARS) with a 4% fee, instead of losing 10 to 11% on international platforms.",
   landCtaCommission: "Commission a piece", landCtaArtist: "Create my artist profile", landStepsKicker: "how it works, in 3 steps",
   landSteps: [
     ["Pick and tell", "Open an artist's profile, pick the kind of piece and tell them in your own words what you imagine."],
