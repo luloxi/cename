@@ -206,6 +206,7 @@ export async function donate(s: Signer, to: string, amount: number): Promise<str
 
 /** Any Stellar wallet (xBull, Albedo, Lobstr, Hana, Rabet…) through Stellar Wallets Kit. Loaded only when the user picks it. */
 export async function kitSigner(): Promise<Signer> {
+  (globalThis as any).__cenameKit = "wallets";
   const { StellarWalletsKit } = await import("@creit.tech/stellar-wallets-kit/sdk");
   const { defaultModules } = await import("@creit.tech/stellar-wallets-kit/modules/utils");
   StellarWalletsKit.init({ modules: defaultModules(), network: NETWORK_PASSPHRASE as any });
