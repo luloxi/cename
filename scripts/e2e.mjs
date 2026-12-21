@@ -1,5 +1,5 @@
 // End-to-end UI test on testnet with demo accounts.
-// Usage: BASE=https://cename.lulox.com.ar W=390 [REFUND=1] node scripts/e2e.mjs
+// Usage: BASE=https://cename.com.ar W=390 [REFUND=1] node scripts/e2e.mjs
 import { chromium } from "playwright";
 const BASE = process.env.BASE || "http://localhost:8788";
 const W = Number(process.env.W || 390);

@@ -1,4 +1,4 @@
-/** Public Malito list for this site. CORS is only allowed for cename.lulox.com.ar. */
+/** Public Malito list for this site. CORS must allow cename.com.ar. */
 export const NEWSLETTER_URL = "https://malito.lulox.com.ar/b/s/cename";
 
 export function emailLooksValid(email: string): boolean {

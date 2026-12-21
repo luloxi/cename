@@ -1,9 +1,9 @@
 // Full live rehearsal on production, clicking the UI like a person. No ?demo=1 (real 5-day deadline).
-// Usage: BASE=https://cename.lulox.com.ar node scripts/ensayo-prod.mjs
+// Usage: BASE=https://cename.com.ar node scripts/ensayo-prod.mjs
 import { chromium } from "playwright";
 import fs from "fs";
 
-const BASE = process.env.BASE || "https://cename.lulox.com.ar";
+const BASE = process.env.BASE || "https://cename.com.ar";
 if (/staging|localhost|8788/.test(BASE)) throw new Error("This rehearsal must run on production, got " + BASE);
 const OUT = "/workspace/cename-shots/v4/ensayo";
 const NOTES = "/workspace/cename-notes";

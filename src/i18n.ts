@@ -118,7 +118,7 @@ const es = {
   aboutBody: [
     "CENAME es el link de los artistas visuales, con encargos que se pagan solos en Stellar. Cada artista arma su perfil con las redes, las obras, los tipos de encargo que toma y, si quiere, un botón de donación.",
     "El coleccionista encarga una obra y el USDC queda en custodia. El pago se libera en cuatro etapas del 25%: presupuesto, bocetos, JPG y finales. Si el plazo vence antes de los finales, el coleccionista recupera lo que no se llegó a liberar. Cuando se aprueban los finales, la obra nace con su certificado de origen, a nombre del coleccionista, con el hash de la obra, el artista, la fecha, el monto y una nota de regalías pensada para la reventa del certificado digital.",
-    "Lo hicimos para la hackathon Sin Coordenadas / FLAT 2026 × Stellar, en la categoría Arte. El nombre juega con “mecenas”: quien encarga, cena arte, y ayuda a que el artista también coma.",
+    "El nombre juega con “mecenas”: quien encarga, cena arte, y ayuda a que el artista también coma.",
     "Hoy CENAME funciona en la red de prueba de Stellar. No se mueve dinero real.",
   ],
   aboutCode: "El código es abierto.", aboutCodeLink: "Ver el código en GitHub",
@@ -497,7 +497,7 @@ const en: Dict = {
   aboutBody: [
     "CENAME is the link for visual artists, with commissions that pay themselves on Stellar. Every artist builds a profile with their networks, their work, the kinds of commission they take and, if they want, a donation button.",
     "A collector commissions a piece and the USDC is held in escrow. Payment is released in four stages of 25%: budget, sketches, JPG and finals. If the deadline passes before the finals, the collector recovers whatever was not released. When the finals are approved, the piece is born with its certificate of origin, in the collector's name, with the work hash, the artist, the date, the amount and a royalty note meant for a resale of the digital certificate.",
-    "We made it for the Sin Coordenadas / FLAT 2026 × Stellar hackathon, in the Art track. The name plays on “mecenas” (patron): whoever commissions gets to dine on art, and helps the artist eat too.",
+    "The name plays on “mecenas” (patron): whoever commissions gets to dine on art, and helps the artist eat too.",
     "CENAME runs on the Stellar test network today. No real money is used.",
   ],
   aboutCode: "The code is open.", aboutCodeLink: "See the code on GitHub",

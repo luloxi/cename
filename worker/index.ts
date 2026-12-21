@@ -23,9 +23,9 @@ const USDC = new Asset("USDC", USDC_ISSUER);
 const json = (d: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(d), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
 const COOKIE = "cename_sess";
-/** Canonical public URL (override with the PUBLIC_BASE_URL var). cename.lulox.com.ar keeps working during the move to cename.com.ar. */
+/** Canonical public URL (override with the PUBLIC_BASE_URL var). */
 const DEFAULT_BASE_URL = "https://cename.com.ar";
-const KNOWN_HOSTS = new Set(["cename.com.ar", "www.cename.com.ar", "cename.lulox.com.ar"]);
+const KNOWN_HOSTS = new Set(["cename.com.ar", "www.cename.com.ar"]);
 const baseUrl = (env: { PUBLIC_BASE_URL?: string }) => (env.PUBLIC_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, "");
 /** Link base for the host the user is actually on (only our own hosts), else the canonical one. */
 const linkBase = (env: { PUBLIC_BASE_URL?: string }, url?: URL) => (url && KNOWN_HOSTS.has(url.host) ? url.origin : baseUrl(env));
