@@ -1877,7 +1877,7 @@ function LoginModal({ t, busy, onClose, loginPassword, loginGoogle, loginFreight
         </form>
         {!walletOpen ? <button className="btn wide ghost-btn" disabled={!!busy} onClick={() => setWalletOpen(true)}>{t.useWallet}</button> : (
           <div className="wallet-opts">
-            <button className="btn wide" disabled={!!busy} onClick={loginFreighter}>Freighter</button>
+            <button className="btn wide" disabled={!!busy} onClick={loginFreighter}>Varial</button>
             <button className="btn wide" disabled={!!busy} onClick={loginKit}>{t.otherWalletShort}</button>
             {signer?.kind === "local" && <button className="btn wide" disabled={!!busy} onClick={signIn}>{t.signIn}</button>}
           </div>
