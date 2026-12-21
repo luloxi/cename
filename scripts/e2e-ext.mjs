@@ -1,7 +1,3 @@
-// Studio journal + official extension on testnet (Katho's profile, ?demo=1 → 2-minute deadline).
-// The artist writes a note and uploads a sketch, asks for +1 day; the collector accepts it on-chain;
-// after the original 2 minutes pass, the refund is still NOT offered (it respects the extended deadline).
-// Usage: BASE=… W=390 node scripts/e2e-ext.mjs
 import { chromium } from "playwright";
 const BASE = process.env.BASE, W = Number(process.env.W || 390), OUT = process.env.OUT || "/workspace/cename-shots/v4/prorroga";
 const browser = await chromium.launch();
@@ -13,7 +9,7 @@ const deck = async (n, sel) => { await closeNote(); await page.evaluate((q) => {
 const waitIdle = async () => { await page.waitForSelector(".note.busy", { state: "detached", timeout: 180000 }).catch(() => {}); await page.waitForTimeout(700); if (await page.locator(".note.err").count()) throw new Error("UI error: " + (await page.locator(".note.err").innerText())); };
 const hashes = []; const grab = async (k) => { const h = await page.locator(".note a").first().getAttribute("href").catch(() => null); if (h) hashes.push([k, h]); };
 const click = async (n, k) => { await page.getByRole("button", { name: n }).click(); await waitIdle(); if (k) await grab(k); };
-const role = async (r) => { // hidden path: ?cuenta=artista|coleccionista (no visible role switch)
+const role = async (r) => {
   const src = String(r instanceof RegExp ? r.source : r);
   const asArtist = !/Coleccionista|Collector/.test(src);
   const u = new URL(page.url());
@@ -29,7 +25,7 @@ await page.goto(BASE + "/@kathonejo?demo=1"); await page.waitForTimeout(1200);
 await page.locator(".cp-login").click();
 const _u = new URL(page.url()); _u.searchParams.set("invitado", "1"); await page.goto(_u.toString());
 await page.waitForSelector(".note.busy, .pm-avatar", { timeout: 15000 }); await waitIdle(); await grab("faucet");
-{ // cheapest type the artist currently publishes, after a faucet top-up so the guest can afford it
+{
   const { Keypair } = await import("@stellar/stellar-sdk");
   const address = Keypair.fromSecret(await page.evaluate(() => JSON.parse(localStorage.getItem("cename.demo") || "{}").collector)).publicKey();
   await page.evaluate(async (a) => fetch("/api/faucet", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: a }) }), address);
@@ -66,7 +62,6 @@ await click("Aceptar la prórroga", "accept_extension");
 const plazo = await page.locator(".typed-list div", { hasText: "plazo" }).innerText();
 if (!/1 día|23 h/.test(plazo)) throw new Error("deadline not extended: " + plazo);
 await shot("ticket-prorroga-aceptada"); await deck("bitacora", ".journal");
-// wait until the ORIGINAL 2-minute deadline has passed: the refund must not be offered
 await page.waitForTimeout(Math.max(0, created + 140000 - Date.now()));
 await page.reload(); await page.waitForTimeout(3000);
 if (await page.getByRole("button", { name: "Recuperar mi dinero" }).count()) throw new Error("refund offered despite the extension");

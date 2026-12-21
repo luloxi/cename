@@ -19,10 +19,8 @@ function load(): Promise<Providers> {
   return providers;
 }
 
-/** The provider new commissions use, chosen by the Worker's ESCROW_PROVIDER. Falls back to the own contract. */
 const activeEscrow = async () => (await load()).active;
 
-/** Existing commissions keep the provider they were created with, even after the flag is turned off. */
 async function forId(id: number): Promise<EscrowProvider> {
   if (!isTrustlessId(id)) return ownProvider;
   const { trustless } = await load();
@@ -31,7 +29,6 @@ async function forId(id: number): Promise<EscrowProvider> {
 }
 
 export const escrow = {
-  /** Newest commission ids across both providers, newest provider first. */
   recentIds: async (limit: number) => {
     const down = (top: number, floor: number) => Array.from({ length: Math.max(0, Math.min(top - floor, limit)) }, (_, i) => top - i);
     const { trustless } = await load();

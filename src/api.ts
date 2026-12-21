@@ -6,7 +6,6 @@ import type { AdminCard, AdminPost, Post, PostCard, PostFields } from "./blog";
 export type Me = { session: { address?: string; email?: string; username?: string; name?: string; kind?: "wallet" | "google" | "password" } | null; profile: { slug: string; name: string; avatar: string } | null; blogAdmin?: boolean };
 export type ProfileView = Artist & { canEdit: boolean; hasGoogle: boolean };
 
-/** An API failure: `message` is readable, `code` is the server's key, `problem` names the field when a profile was rejected. */
 export class ApiError extends Error {
   constructor(message: string, readonly code: string, readonly problem?: Problem) { super(message); }
 }
@@ -34,7 +33,6 @@ export async function loginWallet(s: Signer) {
 export const loginGoogle = (credential: string) => call("/api/auth/google", put({ credential }, "POST"));
 export const getProfile = (slug: string) => call<ProfileView>(`/api/profiles/${slug}`);
 export const checkSlug = (slug: string) => call<{ available: boolean }>(`/api/profiles/check/${slug}`);
-/** Profile writes carry a wallet signature over the exact body. Embedded (Google / password) accounts are signed by the Worker. */
 async function signed(p: Artist, signer: Signer | null, method: string): Promise<RequestInit> {
   const body = JSON.stringify(p);
   const headers: Record<string, string> = { "content-type": "application/json" };
@@ -47,7 +45,6 @@ async function signed(p: Artist, signer: Signer | null, method: string): Promise
 export const createProfile = async (p: Artist, s: Signer | null) => call<{ slug: string }>("/api/profiles", await signed(p, s, "POST"));
 export const saveProfile = async (p: Artist, s: Signer | null) => call(`/api/profiles/${p.slug}`, await signed(p, s, "PUT"));
 export const loginPassword = (username: string, password: string, mode: "signin" | "signup") => call<{ address: string }>("/api/auth/password", put({ username, password, mode }, "POST"));
-/** The embedded wallet: transactions are signed by the Worker for the signed-in Google / password account (testnet only). */
 export function embeddedSigner(address: string): Signer {
   return {
     address, kind: "embedded",
@@ -72,7 +69,6 @@ export const byAddress = (a: string) => {
   return nameCache.get(a)!;
 };
 
-/** Resize in the browser (max 1400px, webp) and upload to R2. `onProgress` gets 0..1 while the bytes go up. */
 export async function upload(file: File, onProgress?: (done: number) => void): Promise<string> {
   const bmp = await createImageBitmap(file).catch(() => null);
   let blob: Blob = file;
@@ -120,7 +116,7 @@ export async function putReview(slug: string, body: { commissionId: number; star
   if (signer && signer.kind !== "embedded") {
     const d = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body.text)))].map((x) => x.toString(16).padStart(2, "0")).join("");
     payload.address = signer.address;
-    try { payload.signature = await signer.signMessage(`CENAME review\n${slug}\n${body.commissionId}\n${body.stars}\n${d}`); } catch { /* session may still be enough */ }
+    try { payload.signature = await signer.signMessage(`CENAME review\n${slug}\n${body.commissionId}\n${body.stars}\n${d}`); } catch { }
   }
   return call(`/api/reviews/${slug}`, put(payload));
 }
@@ -140,8 +136,6 @@ export type Donor = { rank: number; amount: number; name?: string; slug?: string
 export const donations = (slug: string) => call<{ donors: Donor[] }>(`/api/donations/${slug}`);
 export const recordDonation = (hash: string) => call<{ ok: boolean }>("/api/donations", put({ hash }, "POST")).catch(() => null);
 
-
-// ---------- blog ----------
 export const blogPosts = () => call<{ posts: PostCard[] }>("/api/blog/posts").then((r) => r.posts);
 export const blogPost = (slug: string) => call<Post>(`/api/blog/posts/${encodeURIComponent(slug)}`);
 export const blogAdminList = () => call<{ posts: AdminCard[] }>("/api/blog/admin").then((r) => r.posts);
@@ -151,7 +145,6 @@ export const blogAdminSave = (id: string, f: PostFields, rev: number) => call<Ad
 export const blogAdminPublish = (id: string, f: PostFields, rev: number) => call<AdminPost>(`/api/blog/admin/${id}/publish`, put({ ...f, rev }, "POST"));
 export const blogAdminUnpublish = (id: string, rev: number) => call<AdminPost>(`/api/blog/admin/${id}/unpublish`, put({ rev }, "POST"));
 
-/** Shrinks an image in the browser (max side, JPEG or WebP, under ~350 KB) and uploads it to R2 under blog/. Returns the /media URL. */
 export async function uploadBlogImage(file: File, opts: { max: number; type: "image/jpeg" | "image/webp" }): Promise<string> {
   const bmp = await createImageBitmap(file).catch(() => null);
   if (!bmp) throw new ApiError(err("bad_type"), "bad_type");

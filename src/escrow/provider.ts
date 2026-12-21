@@ -3,10 +3,8 @@ import type { Certificate, Commission, Signer } from "../stellar";
 export type TxResult<T = null> = { hash: string; value: T };
 export type CreateParams = { artist: string; title: string; brief: string; total: bigint; deadlineSecs: number; royaltyBps: number };
 
-/** One way to hold and release a commission's money. The app talks only to this interface. */
 export interface EscrowProvider {
   readonly name: "own" | "trustless";
-  /** Contract that holds the certificates this provider issues (shown as "verify on-chain"). */
   readonly certContract: string;
   count(): Promise<number>;
   get(id: number): Promise<Commission>;

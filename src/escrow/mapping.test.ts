@@ -71,7 +71,7 @@ test("allowed actions mirror the contract state machine", () => {
   assert.equal(allowedOp("approveSketches", STATUS.created, created), false);
   assert.equal(allowedOp("jpg", STATUS.sketchesOk, created), true);
   assert.equal(allowedOp("dispute", STATUS.finals, created), false);
-  const partly = ms({ 0: { flags: { released: true } }, 1: { flags: { resolved: true } } }); // Trustless Work clears `disputed` on resolve
+  const partly = ms({ 0: { flags: { released: true } }, 1: { flags: { resolved: true } } });
   assert.deepEqual(refundableIndexes(partly), [2, 3]);
   assert.equal(allowedOp("dispute", STATUS.refunded, partly), true);
   const settled = ms({ 0: { flags: { released: true } }, 1: { flags: { released: true } }, 2: { flags: { resolved: true } }, 3: { flags: { resolved: true } } });

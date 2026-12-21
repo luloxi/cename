@@ -51,7 +51,6 @@ test("month appears once per group, in Argentina time", () => {
   const ms = (s: string) => Date.parse(s);
   const posts = [{ published_at: ms("2026-12-11T12:00:00Z") }, { published_at: ms("2026-12-01T05:00:00Z") }, { published_at: ms("2026-12-01T01:00:00Z") }, { published_at: ms("2026-11-20T12:00:00Z") }];
   const g = groupByMonth(posts, (d) => `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}`);
-  // 2026-12-01T01:00Z is still 30 November in Buenos Aires
   assert.deepEqual(g.map((x) => [x.key, x.items.length]), [["2026-12", 2], ["2026-11", 2]]);
   assert.equal(argDate(ms("2026-12-01T01:00:00Z")).getUTCDate(), 30);
 });

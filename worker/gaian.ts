@@ -1,6 +1,3 @@
-// Gaian v2 (sandbox): cash out testnet USDC to Argentine pesos (ARS) by paying an Argentine QR.
-// Signed gateway: every request carries X-Gaian-Key / X-Gaian-Signature / X-Gaian-Timestamp / X-Request-ID.
-// The secret never leaves the Worker.
 import { StrKey, TransactionBuilder, Networks } from "@stellar/stellar-sdk";
 
 export interface GaianEnv {
@@ -14,7 +11,6 @@ type Session = { address?: string; email?: string; kind?: string } | null;
 const DEFAULT_BASE = "https://sandbox.gaian.network";
 const STELLAR_CHAIN_ID = 148;
 const USDC_TESTNET = "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
-/** AR limits in the Gaian docs are in USD (0.70 to 500), so only a sane ARS range is checked here and Gaian enforces the rest. */
 const MIN_ARS = 1;
 const MAX_ARS = 5_000_000;
 const PER_MIN = 120;
@@ -22,9 +18,6 @@ const PRIVILEGED = new Set(["lucianoolivabianco@gmail.com"]);
 
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
-// ---------- signing ----------
-
-/** Top-level keys sorted alphabetically, compact. Nested values keep their own order. "" when there is no body. */
 export function canonicalBody(payload: unknown): string {
   if (payload === undefined || payload === null) return "";
   if (typeof payload !== "object" || Array.isArray(payload)) return JSON.stringify(payload);
@@ -83,8 +76,6 @@ async function gaian(env: GaianEnv, method: string, path: string, payload?: unkn
   return j?.data !== undefined ? j.data : j;
 }
 
-// ---------- validation ----------
-
 export function parsePrepare(b: any): { qrString: string; amountArs: number; fromAddress: string } | string {
   if (!b || typeof b !== "object") return "bad_request";
   const qr = typeof b.qrString === "string" ? b.qrString.trim() : "";
@@ -97,8 +88,6 @@ export function parsePrepare(b: any): { qrString: string; amountArs: number; fro
 }
 
 const ID_RE = /^[A-Za-z0-9_-]{3,80}$/;
-
-// ---------- helpers ----------
 
 export const gaianConfigured = (env: GaianEnv) => !!(env.GAIAN_KEY && env.GAIAN_SECRET);
 
@@ -114,7 +103,6 @@ async function throttled(env: GaianEnv, req: Request, s: Session): Promise<boole
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Sandbox-only test identity, derived from the wallet so each wallet gets its own. No real person's data. */
 export function sandboxKyc(address: string) {
   const tag = address.slice(1, 13).toLowerCase();
   return {
@@ -130,7 +118,6 @@ const is409 = (e: unknown) => e instanceof GaianError && e.status === 409;
 
 async function gaianUser(env: GaianEnv, address: string): Promise<string> {
   const k = "gaian:user:" + address;
-  // The Gaian user that owns this wallet is the source of truth (a wallet links to one user only).
   const byWallet = async () => {
     try { const u = await gaian(env, "GET", "/api/v2/users/wallet/" + encodeURIComponent(address), undefined, "", true); return String(u?.userId || u?.id || ""); }
     catch (e) { if (e instanceof GaianError && e.status === 404) return ""; throw e; }
@@ -152,7 +139,6 @@ async function gaianUser(env: GaianEnv, address: string): Promise<string> {
   return id;
 }
 
-/** Makes sure the sandbox user can transact in AR. Submits test KYC once, then polls market access for a few seconds. */
 async function ensureArApproved(env: GaianEnv, userId: string, address: string): Promise<boolean> {
   const path = "/api/v2/users/" + encodeURIComponent(userId) + "/markets";
   let st = marketStatus(await gaian(env, "GET", path), "AR");
@@ -186,9 +172,6 @@ function fail(e: unknown): Response {
 
 const num = (v: unknown) => (v === undefined || v === null ? null : Number(v));
 
-// ---------- XDR checks ----------
-
-/** True when the XDR is exactly an order this wallet placed through Gaian (stored server-side). */
 export async function isGaianOrderXdr(env: GaianEnv, address: string, xdrStr: string): Promise<boolean> {
   const ids = ((await env.KV.get("gaian:orders:" + address, "json")) as string[] | null) || [];
   for (const id of ids) {
@@ -198,7 +181,6 @@ export async function isGaianOrderXdr(env: GaianEnv, address: string, xdrStr: st
   return false;
 }
 
-/** The unsigned tx must be sourced by the payer and only move funds from the payer through payments or path payments. */
 export function checkOrderXdr(xdrStr: string, from: string): { ok: true } | { ok: false; why: string } {
   let tx: any;
   try { tx = TransactionBuilder.fromXDR(xdrStr, Networks.TESTNET); } catch { return { ok: false, why: "bad_xdr" }; }
@@ -212,8 +194,6 @@ export function checkOrderXdr(xdrStr: string, from: string): { ok: true } | { ok
   if (tx.signatures?.length) return { ok: false, why: "already_signed" };
   return { ok: true };
 }
-
-// ---------- router ----------
 
 export async function gaianApi(req: Request, env: GaianEnv, url: URL, session: Session): Promise<Response> {
   const p = url.pathname, method = req.method;

@@ -35,7 +35,7 @@ fn four_milestones() {
     assert!(c.try_approve(&id).is_err());
     c.deliver_finals(&id, &s("https://final"), &s("h3"));
     let cert = c.approve(&id);
-    assert_eq!(t.balance(&artist), 101); // the last milestone carries the rounding remainder
+    assert_eq!(t.balance(&artist), 101);
     assert_eq!(t.balance(&c.address), 0);
     assert_eq!(c.owner_of(&cert), collector);
     assert_eq!(c.certificate(&cert).work_url, s("https://final"));
@@ -98,13 +98,12 @@ fn extension_moves_the_refund_deadline() {
     let k = c.get(&id);
     assert_eq!((k.deadline, k.ext_deadline, k.extensions), (d0 + 600, 0, 1));
     env.ledger().with_mut(|l| l.timestamp += 61);
-    assert!(c.try_refund(&id).is_err()); // the old deadline passed, but the extension holds
-    c.submit_sketches(&id, &s("u"), &s("h")); // the artist can keep working
+    assert!(c.try_refund(&id).is_err());
+    c.submit_sketches(&id, &s("u"), &s("h"));
     env.ledger().with_mut(|l| l.timestamp += 600);
     assert_eq!(c.refund(&id), 75);
     assert_eq!(t.balance(&artist), 25);
 }
-
 
 #[test]
 fn trustless_mint_once_by_admin() {

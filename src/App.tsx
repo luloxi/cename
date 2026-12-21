@@ -19,7 +19,6 @@ import { cleanTerms, hashTerms, renderTerms } from "./terms";
 import { describeProblem } from "./profileProblem";
 import { coverOf, filterCards, kindLabel, kindsInUse, orderCards, priceFrom, type DirCard } from "./directory";
 
-// ---------- routing ----------
 type Sub = { page: "perfil" } | { page: "encargar"; type: string } | { page: "encargo"; id: number } | { page: "cert"; id: number } | { page: "artista" };
 const parseSub = (): Sub => {
   const h = location.hash; let m;
@@ -64,12 +63,10 @@ const restoreReturn = () => {
   stick();
 };
 
-// Hidden demo mode for the video: ?demo=1 makes every deadline 2 minutes so the refund can be shown live.
 const DEMO = new URLSearchParams(location.search).get("demo") === "1";
 
 const short = (a: string) => (a ? `${a.slice(0, 4)}…${a.slice(-4)}` : "");
 const emailLocal = (e?: string) => { const s = (e || "").trim(); const i = s.indexOf("@"); return i > 0 ? s.slice(0, i) : ""; };
-/** Visible name: profile, username, Google name, email local part; abbreviated wallet only as last resort. */
 function selfName(me: { profile?: { name?: string } | null; session?: { name?: string; username?: string; email?: string } | null }, signer?: { address?: string } | null, fallback = "") {
   return (me.profile?.name || me.session?.name || me.session?.username || emailLocal(me.session?.email) || fallback || (signer?.address ? short(signer.address) : "")).trim();
 }
@@ -132,13 +129,11 @@ const getLogs = (id: number): Log[] => JSON.parse(localStorage.getItem(logsKey(i
 const addLog = (id: number, step: string, hash: string) => localStorage.setItem(logsKey(id), JSON.stringify([...getLogs(id), { step, hash, at: Date.now() }]));
 const LOCAL_ARTIST = "cename.artist.local.v3";
 
-// ---------- prefs (theme + language), same pattern as lulox.com.ar ----------
 function usePrefs() {
   const [lang, setLangS] = useState<Lang>(() => (localStorage.getItem("cename.lang") as Lang) || "es");
   const [theme, setThemeS] = useState<"light" | "dark">(() => (localStorage.getItem("cename.theme") as any) || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
   setLangGlobal(lang);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
-  // the switch wins over the OS: class, color-scheme (only light|dark, so mobile browsers don't auto-darken), meta color-scheme, and the PWA bar
   useEffect(() => {
     const h = document.documentElement;
     h.classList.toggle("dark", theme === "dark");
@@ -178,8 +173,6 @@ export default function App() {
   useEffect(() => {
     const f = () => {
       setSub(parseSub());
-      // App routes (#/encargar, #/encargo, #/certificado, #/artista, #/) open at the top.
-      // Intentional anchors (#encargar, #contacto, #resenas, #dinero, #regalias) keep their own scroll.
       if (location.hash.startsWith("#/")) {
         scrollTop();
         requestAnimationFrame(scrollTop);
@@ -194,7 +187,6 @@ export default function App() {
   const info = infoPage();
   const dir = isDirectory();
   const blog = isBlogPath();
-  // "/" is the landing. Old links like "/#/encargo/12" keep working: they belonged to Katho's profile.
   const landing = !create && !terms && !info && !dir && !blog && !pathSlug() && location.pathname.replace(/\/$/, "") === "";
   if (landing && /^#\/./.test(location.hash)) { location.replace(`/@${KATHO_SLUG}${location.search}${location.hash}`); }
   const slug = create || terms || info || dir || blog || landing ? null : pathSlug() || KATHO_SLUG;
@@ -222,7 +214,6 @@ export default function App() {
       goY(); requestAnimationFrame(goY); setTimeout(goY, 50);
     } catch {}
   }, []);
-  // Google / password accounts: the embedded wallet (signed by the Worker) becomes the signer.
   useEffect(() => {
     const s = meState.session;
     if (s && (s.kind === "google" || s.kind === "password") && s.address) { if (wallet?.address !== s.address) setWallet(API.embeddedSigner(s.address)); }
@@ -246,9 +237,6 @@ export default function App() {
     finally { setBusy(""); }
   }, []);
   const pickRole = (r: "collector" | "artist") => { setRole(r); localStorage.setItem("cename.role", r); };
-  // Hidden paths for the walkthrough and scripts (then dropped from the URL):
-  //   ?invitado=1  — set up testnet guest wallets with funds (no visible "try without an account")
-  //   ?cuenta=artista|coleccionista — switch role
   useEffect(() => {
     const u = new URL(location.href);
     const guest = u.searchParams.get("invitado") === "1" || u.searchParams.get("guest") === "1";
@@ -281,7 +269,6 @@ export default function App() {
     setToast({ msg: t.sentUsdc, hash: await S.requestUsdc(signer.address) });
   });
   const signIn = () => run(t.signingIn, async () => { if (signer) await API.loginWallet(signer); setEnterOpen(false); });
-  // Guest wallets can sign quietly, so the bell works for ?invitado=1 / ?cuenta=artista.
   useEffect(() => {
     if (!demo || !signer || meState.session?.address === signer.address) return;
     let cancel = false;
@@ -289,7 +276,6 @@ export default function App() {
     return () => { cancel = true; };
   }, [demo, signer?.address, role]);
   const signOut = () => run("…", async () => { await API.logout(); setWallet(null); localStorage.removeItem("cename.wallet"); setMe({ session: null, profile: null }); });
-  // first sign-in with an embedded wallet: create the account on testnet, open the dollar line and load FAUCET_LOAD_USDC of test money
   const readyEmbedded = async (address: string) => {
     const sg = API.embeddedSigner(address);
     setWallet(sg); localStorage.removeItem("cename.wallet"); setEnterOpen(false);
@@ -379,7 +365,6 @@ export default function App() {
   );
 }
 
-// ---------- header controls (copied from lulox.com.ar: language flags, theme swatches, avatar) ----------
 const FlagAR = () => (<svg viewBox="0 0 16 16" aria-hidden><rect width="16" height="16" fill="#74ACDF" /><rect y="5.2" width="16" height="5.6" fill="#fff" /><circle cx="8" cy="8" r="1.55" fill="#F6B40E" /><circle cx="8" cy="8" r=".85" fill="#DB7A00" /></svg>);
 const FlagUS = () => (<svg viewBox="0 0 16 16" aria-hidden><rect width="16" height="16" fill="#fff" />{[0, 2.46, 4.92, 7.38, 9.85, 12.31, 14.77].map((y) => <rect key={y} y={y} width="16" height="1.23" fill="#B22234" />)}<rect width="7.2" height="7.6" fill="#3C3B6E" /><g fill="#fff">{[[1.4, 1.4], [3.6, 1.4], [5.8, 1.4], [2.5, 2.8], [4.7, 2.8], [1.4, 4.2], [3.6, 4.2], [5.8, 4.2], [2.5, 5.6], [4.7, 5.6]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r=".45" />)}</g></svg>);
 
@@ -489,9 +474,7 @@ function Controls({ t, prefs, me, signer, signOut, busy, setEnterOpen, demo, wal
   );
 }
 
-
 let LOCALE = "es-AR";
-/** The artist's own text for a profile slot, or the first-person default in the UI language. */
 const copyOf = (a: Artist, t: T) => (k: CopyKey) => a.copy?.[k]?.trim() || t.pcopy[k];
 const fmt = (n: number) => n.toLocaleString(LOCALE, { maximumFractionDigits: 2 });
 const money = (n: number) => (LOCALE === "en-US" ? `$${fmt(n)}` : `US$ ${fmt(n)}`);
@@ -504,7 +487,6 @@ function Profile(ctx: any) {
   LOCALE = lang === "en" ? "en-US" : "es-AR";
   const base: Artist = P.artist;
   const collector = base.kind === "collector";
-  // A collector's page also shows the finished works they commissioned (the certificate holder), read from the contract.
   const [owned, setOwned] = useState<Artist["works"]>([]);
   useEffect(() => {
     if (!collector || !base.address) { setOwned([]); return; }
@@ -621,7 +603,6 @@ function Profile(ctx: any) {
 
       {!collector && a.donation.enabled && <Donate {...ctx} />}
 
-
       {signer && <Letters mine={mine} tick={tick} nameOf={nameOf} t={t} artistName={artistName} />}
 
       {zoom !== null && (
@@ -641,14 +622,12 @@ function Profile(ctx: any) {
   );
 }
 
-// best resolution we have for Katho's works (originals live in /katho/full)
 const FULL = new Set(["conejitos-piedra-espada", "conejo-mago", "conejos-dorados", "conejos-rojos", "dos-monedas", "la-boca-de-noche", "manos-conejo", "manos-sol", "proof-of-work", "rosa", "trebol-conejos"]);
 function fullSrc(src: string) {
   const m = /^\/katho\/([a-z0-9-]+)\.webp$/.exec(src);
   return m && FULL.has(m[1]) ? `/katho/full/${m[1]}.webp` : src;
 }
 
-// zoomable image: pinch and double tap on phones; wheel and click on computers; drag to pan when zoomed
 function ZoomImg({ src, alt }: { src: string; alt: string }) {
   const stage = useRef<HTMLDivElement>(null);
   const img = useRef<HTMLImageElement>(null);
@@ -665,7 +644,6 @@ function ZoomImg({ src, alt }: { src: string; alt: string }) {
     return { s, x: Math.min(mx, Math.max(-mx, x)), y: Math.min(my, Math.max(-my, y)) };
   };
   const set = (n: { s: number; x: number; y: number }) => { v.current = clamp(n.s, n.x, n.y); force((k) => k + 1); };
-  // zoom to scale s2 keeping the point (cx, cy) (screen coords) still
   const zoomAt = (s2: number, cx: number, cy: number) => {
     const st = stage.current!.getBoundingClientRect();
     const px = cx - (st.left + st.width / 2), py = cy - (st.top + st.height / 2);
@@ -812,7 +790,6 @@ function Letters({ mine, tick, nameOf, t, artistName }: any) {
 
 function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, connect, artistName, setEnterOpen, me }: any) {
   const a: Artist = P.artist;
-  // price, delivery and royalties come from the published profile (server), never from local edits
   const ty: CommissionType | undefined = (P.published?.types || a.types).find((x: CommissionType) => x.id === typeId);
   const [text, setText] = useState("");
   const [shipping, setShipping] = useState<Shipping>("none");
@@ -832,7 +809,7 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, co
       const termsText = termsForLetter(renderTerms(a.terms, lang), shipping, t.shipCoordNote);
       const hash = await hashTerms(termsText);
       await API.saveCommissionTerms(Number(r.value), { hash, text: termsText, slug: a.slug, shipping }, signer);
-      API.notifyCommission(Number(r.value)); // email / push to the artist (fire and forget)
+      API.notifyCommission(Number(r.value));
       setToast({ msg: t.letterSent(artistName), hash: r.hash });
       go(`#/encargo/${r.value}`);
     });
@@ -895,14 +872,12 @@ function WorkPreview({ url, alt, label }: { url: string; alt: string; label?: st
   );
 }
 
-// The four 25% milestones of the v2 contract, in order, with the status at which each one is paid.
 const MILESTONES = [{ k: "budget", paidAt: 1 }, { k: "sketches", paidAt: 3 }, { k: "jpg", paidAt: 4 }, { k: "finals", paidAt: 6 }] as const;
 
 function DeliverForm({ t, busy, label, intro, onSend, run, dnda }: any) {
   const [url, setUrl] = useState("");
   const [hash, setHash] = useState("");
   const [reg, setReg] = useState("");
-  // the file's fingerprint goes on-chain; images are also stored in R2 so the collector can see them
   const onFile = async (e: any) => {
     const f: File | undefined = e.target.files?.[0]; if (!f) return;
     setHash("sha256:" + (await S.sha256(await f.arrayBuffer())));
@@ -935,14 +910,14 @@ function Ticket({ id, t, signer, run, setToast, tick, busy, demo, nameOf, resolv
   if (c === null) return <section className="sheet"><p>{t.notFoundCommission(pad(id))}</p><a href="#/">{t.back}</a></section>;
   const me = signer?.address;
   const isArtist = me === c.artist, isCollector = me === c.collector;
-  const left = (Number(c.deadline) + 10) * 1000 - now; // ledger time trails the browser clock
+  const left = (Number(c.deadline) + 10) * 1000 - now;
   const expired = left <= 0;
   const inEscrow = c.total - c.released - c.refunded;
   const quarter = c.total / 4n;
   const logs = getLogs(id);
   const aName = nameOf(c.artist);
   const st = c.status;
-  const open = st <= 4; // refundable after the deadline
+  const open = st <= 4;
   const step = (label: string, fn: () => Promise<{ hash: string }>, ok: string, ev?: API.InboxKind) => run(label, async () => {
     const r = await fn(); addLog(id, ok, r.hash); setToast({ msg: ok, hash: r.hash });
     if (!ev) return;
@@ -952,7 +927,6 @@ function Ticket({ id, t, signer, run, setToast, tick, busy, demo, nameOf, resolv
       await API.notifyEvent(id, ev);
     } catch {}
   });
-  // whose turn is it
   const next = st === 7 || st === 6 ? null : open && expired ? "collector" : st === 2 || st === 5 ? "collector" : "artist";
   const nudge = demo && next && ((next === "artist" && !isArtist && demo.artist === c.artist) || (next === "collector" && !isCollector && demo.collector === c.collector));
   const created = new Date(Number(c.created_at) * 1000);
@@ -1059,7 +1033,6 @@ function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: 
   useEffect(() => { escrow.certificate(id).then((x) => { setC(x); resolve(x.artist); }).catch(() => setC(null)); }, [id, tick]);
   const [verifyOn, setVerifyOn] = useState(CONTRACT_ID);
   useEffect(() => { escrow.certContract(id).then(setVerifyOn).catch(() => {}); }, [id]);
-  // the DNDA number the artist left when delivering the finals (journal) pre-fills the on-chain link
   useEffect(() => { if (c && !c.registry) API.getJournal(c.commission_id).then((es) => { const r = es.filter((e) => e.kind === "registry").pop(); if (r) setReg((v) => v || r.text); }).catch(() => {}); }, [c?.commission_id]);
   if (c === undefined) return <section className="sheet"><p className="mono">{t.loading}</p></section>;
   if (c === null) return <section className="sheet"><p>{t.notFoundCert(pad(id))}</p><a href="#/">{t.back}</a></section>;
@@ -1099,7 +1072,6 @@ function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: 
   );
 }
 
-// ---------- profile editing (shared by "modo artista" and "crear perfil") ----------
 const blankLink = (): LinkItem => ({ label: "", url: "", handle: "" });
 const clean = (p: Artist): Artist => ({
   ...p,
@@ -1259,9 +1231,7 @@ function Editor({ t, P, signer, run, setToast, busy, me, signIn }: any) {
   const json = (a: Artist) => JSON.stringify(clean(a));
   const dirty = useMemo(() => json(d) !== json(P.artist), [d, P.artist]);
   const dirtyRef = useRef(false); dirtyRef.current = dirty;
-  // The form follows the published profile, except while there are unsaved edits (never overwrite what she typed).
   useEffect(() => { if (!dirtyRef.current) setD(P.artist); }, [slug, pub.canEdit, JSON.stringify(P.artist.types)]);
-  // Unsaved edits survive a failed save, a reload or a closed tab: kept in this browser until saved.
   useEffect(() => {
     if (!pub.canEdit) return;
     try {
@@ -1277,7 +1247,6 @@ function Editor({ t, P, signer, run, setToast, busy, me, signIn }: any) {
     try { dirty ? localStorage.setItem(draftKey, JSON.stringify(d)) : localStorage.removeItem(draftKey); } catch {}
   }, [d, dirty, pub.canEdit]);
   const discardDraft = () => { localStorage.removeItem(draftKey); setD(P.artist); setRestored(false); setProblem(""); };
-  // Say which field to fix, and take her there.
   const fail = (pr: { path: string }, text: string) => {
     setProblem(text);
     const el = formRef.current?.querySelector<HTMLElement>(`[data-path="${pr.path}"]`);
@@ -1369,7 +1338,6 @@ function Create({ t, signer, wallet, demo, setupDemo, connect, run, setToast, bu
     try { r = await API.createProfile(c, signer); }
     catch (e: any) { if (e?.problem) { setToast({ msg: describeProblem(e.problem, c, t === DICTS.en ? "en" : "es"), err: true }); return; } throw e; }
     setToast({ msg: t.published });
-    // came from "Crear mi perfil de artista": go straight to the editor, where artist mode and the kinds of work live
     location.href = `/@${r.slug}${new URLSearchParams(location.search).get("artista") === "1" ? "#/artista" : ""}`;
   });
   const can1 = d.name.trim() && free;
@@ -1406,7 +1374,6 @@ function Create({ t, signer, wallet, demo, setupDemo, connect, run, setToast, bu
   );
 }
 
-// Google sign-in (Google Identity Services ID token). Only shown when the Worker has GOOGLE_CLIENT_ID.
 function GoogleButton({ t, run, onCredential, quiet }: any) {
   const [cid, setCid] = useState<string | null | undefined>(undefined);
   const ref = useRef<HTMLDivElement>(null);
@@ -1425,7 +1392,6 @@ function GoogleButton({ t, run, onCredential, quiet }: any) {
   return cid ? <div className="gbtn" ref={ref} aria-label={t.googleSignIn} /> : quiet ? null : <p className="small">{t.googleOff}</p>;
 }
 
-// Official extension: the artist asks (new date + reason, on-chain), the collector accepts or rejects.
 function Extension({ c, t, isArtist, isCollector, busy, step, signer }: any) {
   const [days, setDays] = useState("3");
   const [reason, setReason] = useState("");
@@ -1457,7 +1423,6 @@ function Extension({ c, t, isArtist, isCollector, busy, step, signer }: any) {
   );
 }
 
-// The studio journal: sketches (R2), notes and free progress marks by the artist. Dated, visible to the collector; they release no money.
 function Journal({ id, t, isArtist, run, tick, signer, artistAddr }: any) {
   const [items, setItems] = useState<API.JournalEntry[] | null>(null);
   const [kind, setKind] = useState<"note" | "sketch" | "progress">("note");
@@ -1505,7 +1470,6 @@ function Journal({ id, t, isArtist, run, tick, signer, artistAddr }: any) {
     </div>
   );
 }
-
 
 function About({ t }: any) {
   useEffect(() => { document.title = `${t.aboutTitle} · CENAME`; }, [t]);
@@ -1573,7 +1537,6 @@ function Terms({ t }: any) {
   );
 }
 
-// ---------- collector network ----------
 let followCache: API.Follows | null = null;
 const followSubs = new Set<(f: API.Follows) => void>();
 const setFollows = (f: API.Follows) => { followCache = f; followSubs.forEach((x) => x(f)); };
@@ -1684,8 +1647,6 @@ function ArtistCard(props: any) {
   );
 }
 
-// ---------- artists directory ----------
-/** One seed per visit (tab session): the order rotates between visits but doesn't reshuffle while browsing. */
 const visitSeed = () => { try { let v = sessionStorage.getItem("cename.dirSeed"); if (!v) { v = Math.random().toString(36).slice(2); sessionStorage.setItem("cename.dirSeed", v); } return v; } catch { return "0"; } };
 function useDirectory(): { cards: DirCard[] | null; failed: boolean } {
   const [cards, setCards] = useState<DirCard[] | null>(null);
@@ -1718,7 +1679,6 @@ function Directory({ t, lang }: any) {
   const [q, setQ] = useState(init.get("q") || "");
   const [kind, setKind] = useState<string | null>(init.get("tipo"));
   useEffect(() => { document.title = lang === "en" ? "Artists · CENAME" : "Artistas · CENAME"; }, [lang]);
-  // keep the search in the address, so a filtered list can be shared
   useEffect(() => {
     const u = new URL(location.href);
     q.trim() ? u.searchParams.set("q", q.trim()) : u.searchParams.delete("q");
@@ -1760,7 +1720,6 @@ function Directory({ t, lang }: any) {
   );
 }
 
-/** Landing: a few artists, a different set on each visit. */
 function FeaturedArtists({ t, lang }: { t: T; lang: Lang }) {
   const { cards } = useDirectory();
   const some = (cards || []).slice(0, 2);
@@ -1774,7 +1733,6 @@ function FeaturedArtists({ t, lang }: { t: T; lang: Lang }) {
   );
 }
 
-/** Kinds of work the artist offers: tap to choose, up to MAX_KINDS. Empty = inferred from the offers. */
 function KindsFields({ t, lang, d, set }: any) {
   const on: string[] = d.kinds || [];
   const toggle = (id: string) => set({ kinds: on.includes(id) ? on.filter((k) => k !== id) : on.length >= MAX_KINDS ? on : [...on, id] });
@@ -1848,8 +1806,6 @@ function Tokenization({ t }: any) {
   );
 }
 
-
-// "certificado de origen ⓘ" with a tooltip that works on hover (desktop) and on tap (mobile)
 function CertTip({ t }: any) { return <Tip t={t} id="cert-tip" label={t.certWord} text={t.certTip} link={["/tokenizacion", t.tokenLink]} />; }
 function Tip({ id, label, text, link }: { t: T; id: string; label: string; text: string; link?: [string, string] }) {
   const [open, setOpen] = useState(false);
@@ -1868,8 +1824,6 @@ function Tip({ id, label, text, link }: { t: T; id: string; label: string; text:
     </span>
   );
 }
-
-// ---------- login modal: Google · username + password · wallet (and the test accounts) ----------
 
 function AfterLogin({ t, onCreate, onExplore }: { t: any; onCreate: () => void; onExplore: () => void }) {
   useEffect(() => {
@@ -1937,7 +1891,6 @@ function LoginModal({ t, busy, onClose, loginPassword, loginGoogle, loginFreight
   );
 }
 
-// ---------- settings: everything crypto lives here ----------
 function Settings(ctx: any) {
   const { t, me, signer, demo, signOut, tick, prepare, busy } = ctx;
   const s = me.session;
@@ -2030,7 +1983,6 @@ function Notifications({ t, me, run, setToast, busy }: any) {
   );
 }
 
-// ---------- landing: what CENAME is, in plain words ----------
 function fitLandingHero(root: HTMLElement) {
   const h1 = root.querySelector("h1") as HTMLElement | null;
   const claim = root.querySelector(".claim") as HTMLElement | null;
@@ -2119,7 +2071,6 @@ function Landing(ctx: any) {
   );
 }
 
-/** Poster + controls at the end of the home page. The mp4 src is attached only after a pointer/play gesture so the first paint never fetches the file. */
 function LandDemo({ t }: { t: T }) {
   const ref = useRef<HTMLVideoElement>(null);
   if (!DEMO_VIDEO_URL) return null;

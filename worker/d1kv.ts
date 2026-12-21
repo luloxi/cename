@@ -1,4 +1,3 @@
-/** D1-backed stand-in for the Workers KVNamespace subset CENAME actually uses. */
 export type KVGetType = "text" | "json";
 export type KVPutOptions = { expirationTtl?: number; metadata?: unknown };
 export type KVListOptions = { prefix?: string; cursor?: string; limit?: number };
@@ -7,7 +6,6 @@ export type KVListResult = { keys: KVListKey[]; list_complete: boolean; cursor?:
 
 type D1Row = { key?: string; value?: string; expires_at?: number | null; metadata?: string | null };
 
-/** The D1 methods this adapter calls. */
 export type D1Like = {
   prepare(query: string): {
     bind(...values: unknown[]): {

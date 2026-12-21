@@ -4,7 +4,6 @@ import type { EscrowProvider } from "./provider";
 
 const done = async (p: Promise<{ hash: string }>) => ({ hash: (await p).hash, value: null });
 
-/** The CENAME Soroban contract: escrow, milestones and certificate in one contract. */
 export const ownProvider: EscrowProvider = {
   name: "own",
   certContract: CONTRACT_ID,

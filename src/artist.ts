@@ -2,26 +2,22 @@ import { validateTerms, type ArtistTerms } from "./terms.ts";
 import { MAX_DONATION_USDC, MAX_PRICE_USDC } from "./config.ts";
 import { KIND_IDS, MAX_KINDS } from "./kinds.ts";
 export { KINDS, KIND_IDS, MAX_KINDS, fold, kindsOf } from "./kinds.ts";
-// Artist profiles. Katho's default profile lives here; every profile (hers included, once edited) is stored in KV.
 export type CommissionType = {
   id: string; name: string; medium: string; blurb: string;
-  priceUsdc: number; /** v1 only; v2 pays in 4 x 25% */ advancePct?: number; deliveryDays: number; royaltyPct: number; color: "sol" | "rosa" | "cielo";
-  /** false = digital delivery only. Omitted: inferred from the medium (not "digital"). */
+  priceUsdc: number; advancePct?: number; deliveryDays: number; royaltyPct: number; color: "sol" | "rosa" | "cielo";
   physical?: boolean;
-  /** Optional header image for the offer card (/media/…, /katho/… or https). */
   img?: string;
 };
 export type Artwork = { src: string; title: string; detail?: string; certified?: boolean };
 export type Donation = { enabled: boolean; suggestedUsdc: number };
 export type LinkItem = { label: string; url: string; handle: string };
-/** Profile texts the artist writes in her own voice. Empty = first-person defaults from the UI language. */
 export const COPY_KEYS = ["commissionTitle", "commissionSub", "commissionLede", "aboutTitle", "featuredTitle", "featuredLede", "donateTitle", "donateText"] as const;
 export type CopyKey = (typeof COPY_KEYS)[number];
 export type ProfileCopy = Partial<Record<CopyKey, string>>;
 export type Artist = {
   slug: string; name: string; tagline: string; bio: string; place: string;
-  address: string; // testnet payout address (G…), also the wallet that owns the profile
-  googleEmail?: string; // optional Google account that may also edit the profile
+  address: string;
+  googleEmail?: string;
   avatar: string;
   portfolio: { label: string; url: string; note: string } | null;
   links: LinkItem[];
@@ -30,11 +26,8 @@ export type Artist = {
   types: CommissionType[];
   donation: Donation;
   copy?: ProfileCopy;
-  /** "collector": a collector's own page (bio, links, works they own), no commission section. Default "artist". */
   kind?: "artist" | "collector";
-  /** Commission terms the artist shows before a collector signs. Omitted = suggested defaults. */
   terms?: ArtistTerms;
-  /** Kinds of work the artist offers (ids from KINDS), shown as chips in the directory. Omitted = inferred from the offer types. */
   kinds?: string[];
 };
 
@@ -58,7 +51,6 @@ export const KATHO: Artist = {
     { label: "Obras disponibles 2026", handle: "originales y copias", url: "https://kathonejo-obras.vercel.app" },
   ],
   donation: { enabled: true, suggestedUsdc: 3 },
-  // Katho's own voice, built from her bio and her pages (no new facts)
   copy: {
     commissionTitle: "Encargame una obra",
     commissionSub: "contame tu idea y la pinto para vos",
@@ -102,25 +94,21 @@ export const SLUG_RE = /^[a-z0-9_]{3,24}$/;
 const isUrl = (u: unknown) => typeof u === "string" && u.length <= 500 && /^(https:\/\/|http:\/\/|\/media\/|\/katho\/)/.test(u);
 const str = (v: unknown, max: number) => typeof v === "string" && v.length <= max;
 
-/** Limits shared by the editor (maxLength, hints, client check) and the Worker. One source of truth. */
 export const LIMITS = {
   name: 60, tagline: 120, place: 80, bio: 1200, url: 500, award: 120, awards: 8,
   linkLabel: 40, linkHandle: 60, links: 12, workTitle: 80, workDetail: 120, works: 16,
   portfolioNote: 120, types: 6, typeName: 60, typeMedium: 60, typeBlurb: 200,
-  /** Price ceilings: testnet only (what one faucet load can pay); null = none, as on mainnet. See config.ts. */
   priceMax: MAX_PRICE_USDC as number | null, daysMax: 365, royaltyMax: 50, donationMax: MAX_DONATION_USDC as number | null,
   copyShort: 120, copyLong: 400, email: 120, imageBytes: 3 * 1024 * 1024,
 } as const;
 export const IMAGE_TYPES = /^image\/(webp|png|jpeg|gif)$/;
 
-/** Which field is wrong and why, so the editor can say it in words and focus the field. `path` is e.g. "types.2.priceUsdc". */
 export type Problem = { path: string; rule: "required" | "max" | "range" | "url" | "format" | "count"; limit?: number };
 const P = (path: string, rule: Problem["rule"], limit?: number): Problem => ({ path, rule, ...(limit === undefined ? {} : { limit }) });
 const len = (v: unknown, max: number, path: string, required = false): Problem | null =>
   typeof v !== "string" ? P(path, "format") : required && !v.trim() ? P(path, "required") : v.length > max ? P(path, "max", max) : null;
 const first = (...ps: (Problem | null)[]) => ps.find(Boolean) || null;
 
-/** Shared validation (the editor runs it before sending; the Worker runs it before saving). Returns the first problem or null. */
 export function checkProfile(p: any, caps: { priceMax: number | null; donationMax: number | null } = LIMITS): Problem | null {
   if (!p || typeof p !== "object") return P("profile", "format");
   if (!SLUG_RE.test(p.slug || "")) return P("slug", "format");
@@ -184,7 +172,6 @@ export function checkProfile(p: any, caps: { priceMax: number | null; donationMa
   return null;
 }
 
-/** Coarse error key, kept for the Worker's `invalid_<key>` responses. */
 export function validateProfile(p: any): string | null {
   const pr = checkProfile(p);
   if (!pr) return null;
@@ -193,6 +180,5 @@ export function validateProfile(p: any): string | null {
     : root === "googleEmail" ? "email" : root === "profile" || root === "kind" ? "bad" : "text";
 }
 
-/** A physical original (paper, canvas, etc.), as opposed to a digital file. */
 export const isPhysical = (t: { id?: string; medium?: string; title?: string; physical?: boolean }) =>
   t.physical !== undefined ? !!t.physical : !/digital/i.test(`${t.id || ""} ${t.medium || ""} ${t.title || ""}`);

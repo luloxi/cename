@@ -1,5 +1,3 @@
-// The theme switch beats prefers-color-scheme: load with the system in dark (and light), pick the other theme,
-// check it looks that way, reload, check it stays. Screenshots at 390.
 import { chromium } from "playwright";
 const BASE = process.env.BASE || "http://localhost:8788";
 const OUT = process.env.OUT || "/workspace/cename-shots/v4";

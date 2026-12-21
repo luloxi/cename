@@ -1,5 +1,3 @@
-// Screenshots and checks for the share / reviews / terms lote.
-// Usage: BASE=https://cename-staging…workers.dev node scripts/shots-lote.mjs
 import { chromium } from "playwright";
 import fs from "fs";
 
@@ -86,7 +84,6 @@ if (!process.env.SKIP_UI) {
   }
 }
 
-// Terms generator + review form: a short-lived test artist (not Katho)
 {
   const W = 390, theme = "light";
   const ctx = await browser.newContext({ viewport: { width: W, height: 844 }, colorScheme: theme });
@@ -115,12 +112,10 @@ if (!process.env.SKIP_UI) {
   await page.waitForSelector(".term-builder");
   await page.waitForTimeout(400);
   await page.locator(".terms-fields").screenshot({ path: `${OUT}/terms-generator-390-light.png` });
-  // 1280 too
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.waitForTimeout(400);
   await page.locator(".terms-fields").screenshot({ path: `${OUT}/terms-generator-1280-light.png` });
 
-  // Complete one commission so we can shoot the review form
   await page.setViewportSize({ width: 390, height: 844 });
   const prof = await page.evaluate(async (s) => (await fetch(`/api/profiles/${s}`)).json(), slug);
   const typeId = prof.types?.[0]?.id;

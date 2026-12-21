@@ -1,6 +1,3 @@
-// v4 end-to-end on testnet: a NEW artist creates a profile with a test wallet (local signer, signed login),
-// receives a commission from the test collector, accepts, delivers and gets paid when the collector approves.
-// Usage: BASE=https://cename-staging…workers.dev W=390 THEME=light|dark LANG_=es|en node scripts/e2e-v4.mjs
 import { chromium } from "playwright";
 import fs from "fs";
 const BASE = process.env.BASE || "http://localhost:8788";
@@ -14,7 +11,6 @@ await ctx.addInitScript(([th, l]) => { if (!localStorage.getItem("cename.lang"))
 const page = await ctx.newPage();
 const errs = []; page.on("pageerror", (e) => errs.push(String(e)));
 
-// test artwork made on the fly (pastel shapes), so the upload path to R2 is exercised
 const art = async (file, bg, fg) => {
   const p = await browser.newPage({ viewport: { width: 600, height: 600 } });
   await p.setContent(`<body style="margin:0;background:${bg}"><div style="position:absolute;left:120px;top:110px;width:360px;height:360px;border-radius:50%;background:${fg}"></div><div style="position:absolute;left:0;right:0;top:400px;height:70px;background:#2B2B2B;transform:rotate(-8deg)"></div></body>`);
@@ -33,7 +29,7 @@ const waitIdle = async () => {
 const hashes = [];
 const grab = async () => { const h = await page.locator(".note a").first().getAttribute("href").catch(() => null); if (h) hashes.push(h); };
 const btn = (re) => page.getByRole("button", { name: re });
-const role = async (r) => { // hidden path: ?cuenta=artista|coleccionista (no visible role switch)
+const role = async (r) => {
   const src = String(r instanceof RegExp ? r.source : r);
   const asArtist = !/Coleccionista|Collector/.test(src);
   const u = new URL(page.url());
@@ -42,7 +38,6 @@ const role = async (r) => { // hidden path: ?cuenta=artista|coleccionista (no vi
   await page.waitForTimeout(800);
 };
 
-// 1) create the profile
 await page.goto(BASE + "/crear?invitado=1"); await page.waitForTimeout(1200);
 await deck("crear-0");
 await page.waitForSelector(".note.busy, .pm-avatar, .btn", { timeout: 20000 }); await waitIdle(); await grab();
@@ -74,7 +69,6 @@ await shot("01-perfil"); await deck("perfil");
 const prof = await page.evaluate(async (s) => (await fetch(`/api/profiles/${s}`)).json(), slug);
 const artistAddr = prof.address, W1 = BASE + prof.works[0].src, W2 = BASE + prof.works[1].src, AV = BASE + prof.avatar;
 
-// 2) the collector commissions the new artist
 await role(/Coleccionista|Collector/);
 await page.locator(".type").first().click();
 await page.locator(".typed textarea").fill(LANG === "en" ? "A tiny moon for my studio, in pastel pink." : "Una lunita para mi taller, en rosa pastel.");
@@ -84,26 +78,24 @@ await page.waitForURL(/#\/encargo\/\d+/, { timeout: 180000 }); await waitIdle();
 const cid = Number(page.url().match(/encargo\/(\d+)/)[1]);
 const link = (u) => page.getByLabel(/Link a la obra|Link to the piece/).fill(u);
 await role(/^(Artista|Artist)$/);
-await btn(/Aceptar el presupuesto|Accept the budget/).click(); await waitIdle(); await grab();          // hito 1: 25%
+await btn(/Aceptar el presupuesto|Accept the budget/).click(); await waitIdle(); await grab();
 await link(AV); await btn(/Enviar los bocetos|Send the sketches/).click(); await waitIdle(); await grab();
 await role(/Coleccionista|Collector/);
-await btn(/Aprobar los bocetos|Approve the sketches/).click(); await waitIdle(); await grab();          // hito 2: 50%
+await btn(/Aprobar los bocetos|Approve the sketches/).click(); await waitIdle(); await grab();
 await role(/^(Artista|Artist)$/);
-await link(W1); await btn(/Entregar el JPG|Deliver the JPG/).click(); await waitIdle(); await grab(); // hito 3: 75%
+await link(W1); await btn(/Entregar el JPG|Deliver the JPG/).click(); await waitIdle(); await grab();
 await deck("ticket-hitos", ".milestones");
 await link(W2); await btn(/Entregar los finales|Deliver the finals/).click(); await waitIdle(); await grab();
 await role(/Coleccionista|Collector/);
 await deck("ticket", ".ticket-sheet");
-await btn(/Aprobar los finales|Approve the finals/).click(); await waitIdle(); await grab();             // hito 4: 100% + cert
+await btn(/Aprobar los finales|Approve the finals/).click(); await waitIdle(); await grab();
 await page.evaluate(() => document.querySelector(".milestones")?.scrollIntoView()); await deck("ticket-completo", ".milestones");
 await shot("02-aprobado");
 await btn(/Ver el certificado|See the certificate/).click(); await page.waitForSelector(".cert"); await page.waitForTimeout(800);
 await deck("certificado", ".cert");
 const certUrl = page.url();
-// artist got paid: read balance of the artist from Horizon
 const bal = await page.evaluate(async (a) => { const r = await (await fetch(`https://horizon-testnet.stellar.org/accounts/${a}`)).json(); return r.balances.find((b) => b.asset_code === "USDC")?.balance; }, artistAddr);
 await page.goto(`${BASE}/@${slug}`); await page.waitForTimeout(1500); await shot("03-perfil-con-encargos");
-// collector network: follow the artist as the collector, then "Mis encargos" shows the commission and the artist
 await role(/Coleccionista|Collector/);
 await page.locator(".hero .follow").click(); await waitIdle();
 await page.waitForSelector(".hero .follow.on", { timeout: 15000 });
@@ -113,7 +105,6 @@ if (!mineTxt.includes(LANG === "en" ? "Lu Test Painter" : "Lu Pintora de Prueba"
 if (!(await page.locator(`.envelopes a[href*="#/encargo/${cid}"]`).count())) throw new Error("commission missing in Mis encargos");
 await shot("04-mis-encargos"); await deck("mis-encargos");
 await page.goto(`${BASE}/@${slug}`); await page.waitForTimeout(1200);
-// header: avatar menu (signed in as the artist)
 await page.locator(".pm-avatar").click(); await page.waitForSelector(".pm-menu"); await deck("menu");
 const bad = await page.evaluate(() => [...document.querySelectorAll("button:not(:disabled),a,summary,[role=tab],.work,.type,label.file")].filter((e) => getComputedStyle(e).cursor !== "pointer").map((e) => e.outerHTML.slice(0, 80)));
 const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);

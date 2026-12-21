@@ -126,7 +126,6 @@ const es = {
   aboutUs: "CENAME lo hicimos los dos: Katho desde su práctica de artista, Lulox desde el producto y el código.",
   aboutSite: "Sitio", footToken: "tokenización", footProject: "Sobre el proyecto", footAccount: "Tu cuenta", artistMode: "modo artista", enableArtistMode: "Modo artista", enableArtistHint: "Mostrá tus obras y los encargos que tomás. Podés activarlo después.",
   areYouArtist: "¿Sos artista?", createYours: "Creá tu perfil →",
-  // editor / create
   studio: "tu taller", studioTitle: "Tu taller, tus reglas", studioText: "Definí qué obras ofrecés, cuánto valen, en cuántos días entregás y qué porcentaje te queda en cada reventa. Quien te encarga solo elige y te cuenta su idea.",
   localChanges: "Estás viendo cambios guardados en este navegador.", discard: "Descartarlos",
   name: "Nombre", technique: "Técnica", oneLine: "En una frase", valueUsdc: "Valor (US$)", advancePct: "Anticipo %", deliveryDays: "Entrega (días)", royaltiesPct: "Regalías %",
@@ -191,7 +190,6 @@ const es = {
   } as Record<string, string>,
   copyH: "Tus textos", copyHint: "Escribilos con tu voz. Si dejás un campo vacío, usamos el texto en primera persona que ves de ejemplo.",
   copyLabels: { commissionTitle: "Título de la sección de encargos", commissionSub: "Bajada del botón de encargo", commissionLede: "Intro de los encargos", aboutTitle: "Título de tu bio", featuredTitle: "Título de tus obras", featuredLede: "Texto sobre tus originales", donateTitle: "Título de la donación", donateText: "Texto de la donación" } as Record<string, string>,
-  // login modal + settings + notifications (v4.2)
   loginTitle: "Entrar a CENAME", loginLede: "Elegí cómo entrar. Con Google o con usuario y contraseña tu cuenta de pagos se crea sola.",
   withGoogle: "Seguir con Google", googleSoon: "Google estará disponible pronto. Mientras tanto, usá usuario y contraseña.",
   withPassword: "Usuario y contraseña", username: "Usuario", password: "Contraseña", passHint: "Mínimo 8 caracteres. Usuario: letras, números, punto o guión bajo.",

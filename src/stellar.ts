@@ -48,7 +48,6 @@ export async function freighterSigner(): Promise<Signer> {
   };
 }
 
-// ---------- values ----------
 const addr = (a: string) => new Address(a).toScVal();
 export const u32 = (n: number) => nativeToScVal(n, { type: "u32" });
 const u64 = (n: number | bigint) => nativeToScVal(BigInt(n), { type: "u64" });
@@ -58,7 +57,6 @@ export const str = (s: string) => nativeToScVal(s, { type: "string" });
 export const toUnits = (usdc: string | number) => BigInt(Math.round(Number(usdc) * 1e7));
 export const fromUnits = (u: bigint | number) => Number(u) / 1e7;
 
-// ---------- reads ----------
 const read = (method: string, ...args: xdr.ScVal[]) => readOn(CONTRACT_ID, method, ...args);
 export async function readOn(contractId: string, method: string, ...args: xdr.ScVal[]): Promise<any> {
   const tx = new TransactionBuilder(new Account(READER, "0"), { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
@@ -73,7 +71,6 @@ export type Commission = {
   total: bigint; released: bigint; refunded: bigint; royalty_bps: number;
   created_at: bigint; deadline: bigint; status: number; sketch_url: string; sketch_hash: string; jpg_url: string; jpg_hash: string; work_url: string; work_hash: string; cert_id: number;
   ext_deadline: bigint; ext_reason: string; extensions: number;
-  /** Set when the money is held by an external escrow contract (Trustless Work). */
   escrow?: string;
 };
 export type Certificate = {
@@ -93,7 +90,6 @@ export async function usdcBalance(a: string): Promise<number | null> {
   } catch { return -1; }
 }
 
-// ---------- writes ----------
 export const invoke = (signer: Signer, method: string, ...args: xdr.ScVal[]) => invokeOn(CONTRACT_ID, signer, method, ...args);
 export async function invokeOn(contractId: string, signer: Signer, method: string, ...args: xdr.ScVal[]): Promise<{ hash: string; value: any }> {
   const source = await server.getAccount(signer.address);
@@ -120,7 +116,6 @@ export async function invokeOn(contractId: string, signer: Signer, method: strin
   throw new Error(err("slow"));
 }
 
-// Status (contract v2): 0 created · 1 budget ok (25%) · 2 sketches sent · 3 sketches ok (50%) · 4 JPG (75%) · 5 finals sent · 6 completed (100% + cert) · 7 refunded
 export const createCommission = (s: Signer, p: { artist: string; title: string; brief: string; total: bigint; deadlineSecs: number; royaltyBps: number }) =>
   invoke(s, "create", addr(s.address), addr(p.artist), addr(USDC_SAC), str(p.title), str(p.brief), i128(p.total), u64(p.deadlineSecs), u32(p.royaltyBps));
 export const accept = (s: Signer, id: number) => invoke(s, "accept", u32(id));
@@ -135,7 +130,6 @@ export const acceptExtension = (s: Signer, id: number) => invoke(s, "accept_exte
 export const rejectExtension = (s: Signer, id: number) => invoke(s, "reject_extension", u32(id));
 export const setRegistry = (s: Signer, certId: number, reg: string) => invoke(s, "set_registry", u32(certId), str(reg));
 
-// ---------- account setup (testnet) ----------
 export async function fundWithFriendbot(a: string) {
   const r = await fetch(`https://friendbot.stellar.org/?addr=${a}`);
   if (!r.ok && r.status !== 400) throw new Error(err("friendbot"));
@@ -174,21 +168,15 @@ function friendly(msg: string): string {
   return err("generic");
 }
 
-
-/**
- * Paymaster: CENAME wraps the signed transaction in a fee bump and pays the network fee, so the user needs no XLM for fees.
- * Returns the fee-bump hash (what explorers show) and the inner hash. Null when the paymaster declines or fails, so the caller submits directly.
- */
 export async function submitSponsored(signedXdr: string): Promise<{ hash: string; innerHash: string } | null> {
   try {
     const r = await fetch("/api/paymaster", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ xdr: signedXdr }) });
     const j: any = await r.json().catch(() => ({}));
     if (r.ok && typeof j.hash === "string") return { hash: j.hash, innerHash: String(j.innerHash || "") };
-  } catch { /* fall back to submitting directly */ }
+  } catch { }
   return null;
 }
 
-// Direct USDC payment (donation) to the artist, signed by the visitor.
 export async function donate(s: Signer, to: string, amount: number): Promise<string> {
   const acc = await horizon.loadAccount(s.address);
   const tx = new TransactionBuilder(acc, { fee: "1000", networkPassphrase: NETWORK_PASSPHRASE })
@@ -204,7 +192,6 @@ export async function donate(s: Signer, to: string, amount: number): Promise<str
   }
 }
 
-/** Any Stellar wallet (xBull, Albedo, Lobstr, Hana, Rabet…) through Stellar Wallets Kit. Loaded only when the user picks it. */
 export async function kitSigner(): Promise<Signer> {
   (globalThis as any).__cenameKit = "wallets";
   const { StellarWalletsKit } = await import("@creit.tech/stellar-wallets-kit/sdk");

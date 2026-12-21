@@ -19,7 +19,6 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
   return j as T;
 }
 
-/** Sign what the Worker built and hand it back; the Worker submits it and runs the operator's steps. */
 async function signAndSubmit(s: Signer, xdr: string): Promise<Submitted> {
   return call<Submitted>("/submit", { xdr: await s.sign(xdr) });
 }
@@ -45,7 +44,6 @@ const certIndex = (id: number) => {
   return id - TW_ID_BASE;
 };
 
-/** Trustless Work multi-release escrow for the money; the CENAME contract for the certificate. */
 export function trustlessProvider(certContract: string): EscrowProvider {
   return {
     name: "trustless",

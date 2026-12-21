@@ -4,7 +4,6 @@ import { D1KV, type D1Like } from "./d1kv.ts";
 
 type Row = { key: string; value: string; expires_at: number | null; metadata: string | null };
 
-/** Minimal D1 stand-in that understands the four statements the adapter issues. */
 class MemoryD1 implements D1Like {
   store = new Map<string, Row>();
   prepare(sql: string) {

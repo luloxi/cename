@@ -1,10 +1,6 @@
-// Paymaster: CENAME pays the Stellar testnet network fee of a user's signed transaction with a fee-bump transaction.
-// The sponsor is the Worker account already used by the faucet (FAUCET_SECRET). Only CENAME transactions are sponsored,
-// so this cannot be used as an open fee relay.
 import { Address, FeeBumpTransaction, Keypair, Networks, Transaction, TransactionBuilder, rpc} from "@stellar/stellar-sdk";
 import { CONTRACT_ID, CONTRACT_V1, CONTRACT_V2, RPC_URL, USDC_ISSUER } from "../src/config.ts";
 import { isBlogAdminEmail } from "../src/blog.ts";
-/** Same key and lookup as builtFor in trustless.ts (transactions the Worker built for Trustless Work escrows). */
 async function builtFor(env: PaymasterEnv, xdrStr: string): Promise<string | null> {
   let h: string;
   try { h = Buffer.from((TransactionBuilder.fromXDR(xdrStr, Networks.TESTNET) as Transaction).hash()).toString("hex"); } catch { return null; }
@@ -19,9 +15,7 @@ export interface PaymasterEnv {
 }
 type Session = { address?: string; email?: string; kind?: string } | null;
 
-/** Highest inner fee we sponsor: 1 XLM. CENAME transactions cost far less. */
 export const MAX_INNER_FEE = 10_000_000;
-/** Fee-bump fee per operation, in stroops. */
 const BUMP_BASE_FEE = "1000";
 const PER_HOUR = 60;
 const MAX_XDR = 30_000;
@@ -30,7 +24,6 @@ const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { sta
 
 const CLASSIC_OPS = new Set(["payment", "pathPaymentStrictReceive", "pathPaymentStrictSend", "changeTrust"]);
 
-/** Contract id and function of an invokeHostFunction operation, as plain values (stellar-sdk 17 exposes them as objects). */
 function invoked(o: any): { contract: string; fn: string } | null {
   const val = (x: any) => (typeof x === "function" ? x() : x);
   const f: any = o.func ? val(o.func.invokeContract ?? null) : null;
@@ -44,11 +37,6 @@ function invoked(o: any): { contract: string; fn: string } | null {
 
 export type Check = { ok: true; tx: Transaction } | { ok: false; why: string };
 
-/**
- * Structural checks that need no storage: a signed testnet transaction (not a fee bump), a sane fee, and only
- * operations CENAME uses. Contract calls are allowed only on CENAME contracts here; Trustless Work escrow calls
- * are allowed by the caller when the Worker built that exact transaction.
- */
 export function checkSponsorable(xdrStr: string, allowedContracts: Set<string>): Check {
   let tx: Transaction | FeeBumpTransaction;
   try { tx = TransactionBuilder.fromXDR(xdrStr, Networks.TESTNET); } catch { return { ok: false, why: "bad_xdr" }; }
@@ -93,7 +81,6 @@ export function sponsorKey(env: PaymasterEnv): Keypair | null {
   try { return env.FAUCET_SECRET ? Keypair.fromSecret(env.FAUCET_SECRET) : null; } catch { return null; }
 }
 
-/** Wraps a signed inner transaction in a fee bump signed by the sponsor. */
 export function feeBump(sponsor: Keypair, inner: Transaction): FeeBumpTransaction {
   const fb = TransactionBuilder.buildFeeBumpTransaction(sponsor, BUMP_BASE_FEE, inner, Networks.TESTNET);
   fb.sign(sponsor);
@@ -102,7 +89,6 @@ export function feeBump(sponsor: Keypair, inner: Transaction): FeeBumpTransactio
 
 const server = () => new rpc.Server(RPC_URL);
 
-/** Submits a fee bump through RPC and waits for it. Returns the outer hash (the one explorers show for fee bumps). */
 export async function submitBump(fb: FeeBumpTransaction): Promise<{ hash: string; status: string }> {
   const s = server();
   const sent = await s.sendTransaction(fb);
@@ -115,12 +101,10 @@ export async function submitBump(fb: FeeBumpTransaction): Promise<{ hash: string
   return { hash: sent.hash, status: "PENDING" };
 }
 
-/** Full validation, including storage-backed allowances (Trustless Work transactions built by this Worker, Gaian orders). */
 export async function validateForSponsor(env: PaymasterEnv, xdrStr: string): Promise<Check> {
   const contracts = new Set([CONTRACT_ID, CONTRACT_V1, CONTRACT_V2, env.CERT_CONTRACT_ID].filter(Boolean) as string[]);
   const c = checkSponsorable(xdrStr, contracts);
   if (c.ok || c.why !== "contract") return c;
-  // A Trustless Work transaction the Worker built and handed to the user: its hash is remembered server-side.
   if (await builtFor(env, xdrStr).catch(() => null)) return checkSponsorable(xdrStr, new Set([...contracts, ...twContracts(xdrStr)]));
   return c;
 }

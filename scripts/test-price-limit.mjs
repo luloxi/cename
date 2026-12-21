@@ -1,5 +1,3 @@
-// Unit test: the price ceiling exists on testnet only. Mainnet: no ceiling on commission prices or donations.
-// Usage: node scripts/test-price-limit.mjs   (bundles src/ with Vite, no extra dependencies)
 import { build } from "vite";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -18,13 +16,11 @@ const withDonation = (n) => ({ ...KATHO, donation: { enabled: true, suggestedUsd
 const TESTNET = { priceMax: priceCeiling("testnet", FAUCET_LOAD_USDC), donationMax: priceCeiling("testnet", 50) };
 const MAINNET = { priceMax: priceCeiling("mainnet", FAUCET_LOAD_USDC), donationMax: priceCeiling("mainnet", 50) };
 
-// config: the ceiling follows the network
 assert.equal(NETWORK, "testnet", "builds default to testnet");
 assert.equal(MAX_PRICE_USDC, FAUCET_LOAD_USDC, "testnet ceiling = one faucet load");
 assert.equal(priceCeiling("testnet", 200), 200);
 assert.equal(priceCeiling("mainnet", 200), null);
 
-// testnet: ceiling applies, and the message names it
 assert.equal(checkProfile(withPrice(TESTNET.priceMax), TESTNET), null);
 const over = checkProfile(withPrice(TESTNET.priceMax + 1), TESTNET);
 assert.deepEqual(over, { path: "types.0.priceUsdc", rule: "range", limit: TESTNET.priceMax });
@@ -33,7 +29,6 @@ assert.match(describeProblem(over, KATHO, "en"), new RegExp(`up to \\$${TESTNET.
 assert.deepEqual(checkProfile(withDonation(51), TESTNET), { path: "donation.suggestedUsdc", rule: "range", limit: 50 });
 assert.equal(checkProfile(withPrice(TESTNET.priceMax + 1)) !== null, NETWORK === "testnet", "default caps follow NETWORK");
 
-// mainnet: no ceiling at all, but a price still has to be a positive number
 for (const n of [201, 10_000, 1_000_000_000]) assert.equal(checkProfile(withPrice(n), MAINNET), null, `mainnet accepts ${n}`);
 assert.equal(checkProfile(withDonation(1_000_000), MAINNET), null);
 for (const n of [0, -5, NaN]) {

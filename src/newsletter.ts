@@ -1,4 +1,3 @@
-/** Public Malito list for this site. CORS must allow cename.com.ar. */
 export const NEWSLETTER_URL = "https://malito.lulox.com.ar/b/s/cename";
 
 export function emailLooksValid(email: string): boolean {
@@ -7,7 +6,6 @@ export function emailLooksValid(email: string): boolean {
 
 export type NewsletterCopy = { ok: string; invalid: string; limit: string; error: string };
 
-/** Maps the JSON from Malito (or a failed parse) to the message shown under the form. */
 export function messageFor(result: { ok?: boolean; error?: string } | null, copy: NewsletterCopy): { ok: boolean; text: string } {
   if (result?.ok) return { ok: true, text: copy.ok };
   if (result?.error === "invalid") return { ok: false, text: copy.invalid };
@@ -42,7 +40,6 @@ export function shouldOffer(opts: { now: number; hide?: boolean; seen?: number; 
   return true;
 }
 
-/** Create-profile or the commission letter: the visitor is already in a form. */
 export function pathBlocksPrompt(pathname: string, hash = ""): boolean {
   const p = pathname.replace(/\/+$/, "") || "/";
   if (p === "/crear" || p === "/create" || p === "/blog/editor") return true;
@@ -67,7 +64,6 @@ export function saveMemory(patch: NewsletterMemory) {
   try {
     localStorage.setItem(NEWSLETTER_STORAGE_KEY, JSON.stringify({ ...loadMemory(), ...patch }));
   } catch {
-    /* private mode */
   }
 }
 

@@ -1,4 +1,3 @@
-// Turns a validation Problem (src/artist.ts checkProfile) into a sentence that names the field, in ES or EN.
 import type { Artist, Problem } from "./artist";
 
 type Lang = "es" | "en";
@@ -27,7 +26,6 @@ const LISTS: Record<Lang, Record<string, string>> = {
   en: { links: "links", awards: "awards", works: "featured works", types: "offer types", kinds: "kinds of work" },
 };
 
-/** Where the problem sits, e.g. «Boceto mágico · Valor (US$)». */
 export function problemField(pr: Problem, d: Artist, lang: Lang): string {
   const L = LEAF[lang], parts = pr.path.split(".");
   const [root, idx, leaf] = parts;

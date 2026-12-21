@@ -1,4 +1,3 @@
-// Server-side price check: an embedded account cannot sign a commission whose price/royalty isn't one of the artist's published types.
 import { Account, Address, Contract, Networks, TransactionBuilder, nativeToScVal } from "@stellar/stellar-sdk";
 const BASE = process.env.BASE || "http://localhost:8788";
 const CONTRACT = "CBPHVBAW4A5AA2XFEBQNJSDUX4CRBY4T5DM3V6LB2CXJVV34JSMUEGPP", USDC_SAC = process.env.USDC_SAC;

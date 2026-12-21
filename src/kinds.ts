@@ -1,5 +1,3 @@
-// Kinds of work for the artists directory (shared by the editor, the Worker and the directory).
-/** `re` runs on the accent-free lowercase offer name + technique to infer kinds when the artist picked none. */
 export const KINDS = [
   { id: "retrato", es: "Retrato", en: "Portrait", re: /retrat|portrait/ },
   { id: "ilustracion", es: "Ilustración", en: "Illustration", re: /ilustr|illustr|dibujo|boceto|sketch|tinta|drawing/ },
@@ -16,9 +14,7 @@ export const KINDS = [
 ] as const;
 export const KIND_IDS: readonly string[] = KINDS.map((k) => k.id);
 export const MAX_KINDS = 5;
-/** Lowercase, no accents. */
 export const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-/** The artist's chosen kinds, or the ones their offer types suggest. */
 export function kindsOf(p: { kinds?: string[]; types?: { name?: string; medium?: string }[] }): string[] {
   const own = (p.kinds || []).filter((k) => KIND_IDS.includes(k));
   if (own.length) return own.slice(0, MAX_KINDS);

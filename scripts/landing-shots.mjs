@@ -1,4 +1,3 @@
-// Landing (/) at 390 and 1280, light/dark, ES/EN + every internal link answers and renders.
 import { chromium } from "playwright";
 const BASE = process.env.BASE || "http://localhost:8788";
 const OUT = process.env.OUT || "/workspace/cename-shots/v4";

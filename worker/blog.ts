@@ -1,4 +1,3 @@
-// Blog: public reads, an editor API restricted to two Google accounts, and the HTML shell with link-preview tags.
 import { POST_LIMITS, isBlogAdminEmail, validPostSlug, type AdminCard, type AdminPost, type Post, type PostCard, type PostFields } from "../src/blog.ts";
 import { plainText } from "../src/markdown.ts";
 
@@ -10,11 +9,9 @@ const json = (d: unknown, status = 200, headers: Record<string, string> = {}) =>
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const rid = () => [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
-/** Only a verified Google sign-in (the session email comes from a checked Google token) on the allowlist. */
 export const isBlogAdmin = (s: BlogSession) => !!s && s.kind === "google" && isBlogAdminEmail(s.email);
 
 const WRITES_PER_MIN = 20;
-/** Per-IP limit for write endpoints. The blog editor accounts never reach it. Without a cookie there is nothing to count, so it is a plain 401. */
 async function throttled(env: BlogEnv, ip: string): Promise<boolean> {
   const k = `rl:blog:${ip}`;
   const n = Number((await env.KV.get(k)) || 0);
@@ -37,7 +34,6 @@ function adminPost(r: Row): AdminPost {
 }
 const adminCard = (r: Row): AdminCard => { const p = adminPost(r); return { id: p.id, status: p.status, title: p.title, slug: p.slug, updated_at: p.updated_at, published_at: p.published_at, changed: p.changed }; };
 
-/** Trims and bounds the editable fields. Returns an error code for the first thing that is off. */
 export function cleanFields(b: unknown, lockedSlug: string | null): PostFields | string {
   const o = (b && typeof b === "object" ? b : {}) as Record<string, unknown>;
   const str = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\r\n?/g, "\n").trim() : "").slice(0, max);
@@ -64,7 +60,6 @@ export async function blogApi(req: Request, env: BlogEnv, url: URL, session: Blo
   if (!p.startsWith("/api/blog/")) return null;
   let m: RegExpMatchArray | null;
 
-  // ---- public: published only, never drafts ----
   if (p === "/api/blog/posts" && method === "GET") {
     const { results } = await env.DB.prepare("SELECT slug, title, excerpt, cover, published_at FROM posts WHERE status = 'published' ORDER BY published_at DESC LIMIT 200").all<PostCard>();
     return json({ posts: results });
@@ -74,7 +69,6 @@ export async function blogApi(req: Request, env: BlogEnv, url: URL, session: Blo
     return post ? json(post) : json({ error: "not_found" }, 404);
   }
 
-  // ---- editor: Google sign-in of the two allowed accounts, checked here and not only in the UI ----
   if (!p.startsWith("/api/blog/admin")) return json({ error: "not_found" }, 404);
   if (!isBlogAdmin(session)) {
     if (!session) return json({ error: "login" }, 401);
@@ -111,7 +105,6 @@ export async function blogApi(req: Request, env: BlogEnv, url: URL, session: Blo
   const action = m[2];
   if (method === "GET" && !action) return json(adminPost(row));
 
-  // Optimistic check: a save made on top of an older version (another phone, another editor) is refused, not silently overwritten.
   const body = (await req.json().catch(() => ({}))) as { rev?: number } & Record<string, unknown>;
   if (typeof body.rev === "number" && body.rev !== row.updated_at) return json({ error: "stale", post: adminPost(row) }, 409);
   const now = Math.max(Date.now(), row.updated_at + 1);
@@ -144,7 +137,6 @@ export async function blogApi(req: Request, env: BlogEnv, url: URL, session: Blo
   return json({ error: "not_found" }, 404);
 }
 
-// ---- HTML: the app shell with its own title and link-preview tags ----
 const BLOG_TITLE = "Blog · CENAME";
 const BLOG_DESC = "Noticias de CENAME: artistas, encargos con pago por etapas y novedades de la plataforma.";
 

@@ -1,7 +1,3 @@
-// v4.2: login modal + embedded wallets (username/password; Google uses the same path after the ID token).
-// An artist signs up with username+password (wallet created by the Worker), creates and edits a profile (embedded signature),
-// a second password user commissions her, the alert is recorded for push, and she accepts the budget (embedded tx signature).
-// Usage: BASE=https://cename-staging…workers.dev W=390 THEME=light|dark LANG_=es|en node scripts/e2e-login.mjs
 import { chromium } from "playwright";
 import fs from "fs";
 const BASE = process.env.BASE || "http://localhost:8788";
@@ -42,7 +38,6 @@ const signup = async (p, user) => {
   await p.waitForFunction(async () => { const m = await (await fetch("/api/me")).json(); if (!m.session?.address) return false; const r = await (await fetch(`https://horizon-testnet.stellar.org/accounts/${m.session.address}`)).json(); return (r.balances || []).some((b) => b.asset_code === "USDC" && +b.balance > 0); }, null, { timeout: 90000, polling: 2000 });
 };
 
-// 1) the modal (Google button rendered by GIS, password, wallet, test accounts)
 await page.goto(BASE + "/@kathonejo"); await page.waitForTimeout(1500);
 await page.locator(".cp-login").click(); await page.waitForSelector(".modal"); await page.waitForTimeout(2500);
 await page.screenshot({ path: `${OUT}/deck-${tag}-login-modal.png` });
@@ -60,11 +55,9 @@ await page.screenshot({ path: `${OUT}/deck-${tag}-login-wallet.png` });
 const modalFits = await page.evaluate(() => { const m = document.querySelector(".modal").getBoundingClientRect(); return m.top >= 0 && m.bottom <= innerHeight; });
 await page.locator(".modal > .x").click();
 
-// 2) artist: sign up with username + password → wallet created and funded on its own
 const artistUser = "prueba_art_" + id;
 await signup(page, artistUser);
 await page.locator(".pm-avatar").click(); await page.waitForTimeout(1500); await deck("menu-embedded"); await page.keyboard.press("Escape");
-// 3) create the profile (signed by the embedded wallet on the server)
 await page.goto(BASE + "/crear"); await page.waitForSelector("text=/paso 1 de 3|step 1 of 3/", { timeout: 30000 });
 const slug = `prueba${id}`;
 await page.getByLabel(/^(Nombre|Name)$/).fill("Prueba Contraseña");
@@ -75,20 +68,17 @@ await btn(/Seguir|Next/).click(); await btn(/Seguir|Next/).click();
 await page.getByLabel(/Valor \(US\$\)|Price \(\$\)/).first().fill("3");
 await btn(/Publicar mi perfil|Publish my profile/).click();
 await page.waitForURL(new RegExp(`/@${slug}`), { timeout: 30000 }); await page.waitForSelector(".hero h1");
-// 4) edit it
 await page.goto(`${BASE}/@${slug}#/artista`); await page.waitForTimeout(1500);
 await page.getByLabel(/Qué hacés|What you do/).fill("Editado con la wallet embebida");
 await btn(/Guardar mi perfil|Save my profile/).click(); await waitIdle();
 const prof = await page.evaluate(async (s) => (await fetch(`/api/profiles/${s}`)).json(), slug);
 if (prof.tagline !== "Editado con la wallet embebida" || !prof.canEdit) throw new Error("embedded edit failed");
-// 5) settings (crypto lives here) + alerts
 await page.goto(`${BASE}/configuracion`); await page.waitForSelector(".settings"); await page.waitForTimeout(2000);
 await page.locator(".notif .check input").check();
-await page.locator(".notif").getByLabel(/Mail para avisos|Email for alerts/).fill("avisos@example.invalid"); // reserved TLD: never a real inbox
+await page.locator(".notif").getByLabel(/Mail para avisos|Email for alerts/).fill("avisos@example.invalid");
 await page.locator(".notif").getByRole("button", { name: /Guardar avisos|Save alerts/ }).click(); await waitIdle();
 await deck("configuracion"); await page.screenshot({ path: `${OUT}/e2e-${tag}-configuracion.png`, fullPage: true });
 
-// 6) a collector (another password account) commissions her
 const col = await mk();
 await col.goto(`${BASE}/@${slug}`); await col.waitForTimeout(1200);
 await signup(col, "prueba_col_" + id);
@@ -102,11 +92,9 @@ await col.waitForTimeout(3000);
 const again = await col.evaluate(async (i) => (await fetch("/api/notify/commission", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: i }) })).json(), cid);
 const latest = await page.evaluate(async () => (await fetch("/api/notify/latest")).json());
 if (!again.already || latest.latest?.id !== cid) throw new Error("alert not recorded " + JSON.stringify({ again, latest }));
-// 7) she accepts the budget: the Worker signs the transaction with her embedded wallet
 await page.goto(`${BASE}/@${slug}#/encargo/${cid}`); await page.waitForTimeout(2500);
 await btn(/Aceptar el presupuesto|Accept the budget/).click(); await waitIdle(); await grab();
 await deck("ticket-embedded", ".milestones");
-// 8) sign out and back in with the password
 await page.locator(".pm-avatar").click(); await page.getByRole("menuitem", { name: /Salir|Sign out/ }).click(); await waitIdle();
 await page.locator(".cp-login").click();
 await page.locator(".modal").getByLabel(/^(Usuario|Username)$/).fill(artistUser);
@@ -115,7 +103,6 @@ await page.locator(".modal form").getByRole("button", { name: /^(Entrar|Sign in)
 await page.waitForSelector(".modal", { state: "detached", timeout: 30000 }); await waitIdle();
 const me = await page.evaluate(async () => (await fetch("/api/me")).json());
 if (me.profile?.slug !== slug || me.session?.kind !== "password") throw new Error("re-login failed");
-// 9) the collector makes an (optional) collector profile: no commission section
 await col.goto(BASE + "/crear"); await col.waitForSelector("text=/paso 1 de 3|step 1 of 3/", { timeout: 30000 });
 await col.getByRole("radio", { name: /Soy coleccionista|I'm a collector/ }).click();
 const cslug = `pruebacol${id}`;

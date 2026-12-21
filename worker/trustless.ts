@@ -1,6 +1,3 @@
-// Trustless Work escrow provider, server side. Every call to the Trustless Work API happens here, with the
-// API key as a Worker secret. Users sign their own transactions; the CENAME operator signs only the steps
-// that `operatorSteps` derives from on-chain state, so retries are safe.
 import type { D1KV } from "./d1kv";
 import { Address, Contract, Keypair, Networks, StrKey, TransactionBuilder, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
 import { RPC_URL, USDC_ISSUER, USDC_SAC } from "../src/config";
@@ -30,11 +27,8 @@ export type TrustlessDeps = {
   priceOk: (artist: string, total: bigint, royaltyBps: number) => Promise<boolean>;
 };
 
-/** Configured: existing Trustless Work commissions keep working. Enabled: new commissions also go to Trustless Work. */
 export const trustlessConfigured = (env: TrustlessEnv) => !!env.TRUSTLESS_WORK_API_KEY && !!env.TW_RESOLVER_SECRET && !!env.CERT_CONTRACT_ID;
 export const trustlessEnabled = (env: TrustlessEnv) => env.ESCROW_PROVIDER === "trustless" && trustlessConfigured(env);
-
-// ---------- Trustless Work REST client ----------
 
 class TrustlessWork {
   constructor(private readonly key: string) {}
@@ -60,7 +54,6 @@ class TrustlessWork {
     return data as T;
   }
 
-  /** The API simulates against an RPC node that can lag a ledger behind our last submit, so a rejection is retried briefly. */
   async build(path: string, body: Record<string, unknown>): Promise<string> {
     for (let attempt = 0; ; attempt++) {
       try {
@@ -101,8 +94,6 @@ function parseMilestones(raw: unknown): TwMilestone[] {
   });
 }
 
-// ---------- storage ----------
-
 const recKey = (id: number) => `tw:c:${id}`;
 type Pending = { id: number; label: TxLabel; signer: string };
 
@@ -111,7 +102,6 @@ async function loadRecord(env: TrustlessEnv, id: number): Promise<TwRecord> {
   if (!r) throw new EscrowError("not_found");
   return r;
 }
-/** Atomic in D1, so two collectors signing at once never get the same commission id. */
 async function nextCount(env: TrustlessEnv): Promise<number> {
   const row = await env.DB.prepare(
     "INSERT INTO kv (key, value) VALUES ('tw:count', '1') ON CONFLICT(key) DO UPDATE SET value = CAST(value AS INTEGER) + 1 RETURNING value",
@@ -125,7 +115,6 @@ const txHash = (xdr: string) => {
   try { return Buffer.from(TransactionBuilder.fromXDR(xdr, Networks.TESTNET).hash()).toString("hex"); }
   catch { throw new EscrowError("bad_request", "xdr"); }
 };
-/** Who is on a Trustless Work commission and where it stands, for the journal, terms, reviews and alerts. */
 export async function trustlessParties(env: TrustlessEnv, id: number) {
   try {
     const rec = await loadRecord(env, id);
@@ -136,7 +125,6 @@ export async function trustlessParties(env: TrustlessEnv, id: number) {
     return null;
   }
 }
-/** Remember which wallet must sign a transaction we built, so the embedded wallet can sign it. */
 async function remember(env: TrustlessEnv, xdr: string, p: Pending) {
   await env.KV.put(`tw:tx:${txHash(xdr)}`, JSON.stringify(p), { expirationTtl: PENDING_TTL });
 }
@@ -144,8 +132,6 @@ export async function builtFor(env: TrustlessEnv, xdr: string): Promise<string |
   const p = (await env.KV.get(`tw:tx:${txHash(xdr)}`, "json")) as Pending | null;
   return p?.signer ?? null;
 }
-
-// ---------- input validation ----------
 
 type Body = Record<string, unknown>;
 const field = {
@@ -178,8 +164,6 @@ async function readBody(req: Request): Promise<Body> {
 const isUserOp = (v: unknown): v is UserOp => typeof v === "string" && (USER_OPS as readonly string[]).includes(v);
 const now = () => Math.floor(Date.now() / 1000);
 
-// ---------- the service ----------
-
 class TrustlessService {
   private readonly tw: TrustlessWork;
   private readonly operator: Keypair;
@@ -200,14 +184,12 @@ class TrustlessService {
     if (!rec.contractId || !rec.txs.deploy) throw new EscrowError("not_found");
     let ms = await this.tw.milestones(rec.contractId);
     if (rec.txs.fund && operatorSteps(ms, rec.certId > 0).length) {
-      // a release or the mint was interrupted: finish it now; a concurrent reader may win the race, which is fine
       await this.settle(rec).catch(() => {});
       ms = await this.tw.milestones(rec.contractId);
     }
     return toView(rec, ms, USDC_SAC);
   }
 
-  /** Allocates the commission (idempotent per `idem`) and returns the deploy transaction for the collector. */
   async create(b: Body) {
     const collector = field.address(b, "signer"), artist = field.address(b, "artist");
     if (collector === artist) throw new EscrowError("bad_request", "artist");
@@ -247,7 +229,6 @@ class TrustlessService {
     return { id, xdr };
   }
 
-  /** Builds the user's next transaction for `op`, or `{ xdr: null }` when there is nothing left to sign. */
   async build(id: number, b: Body) {
     const signer = field.address(b, "signer");
     const op = b.op === "setup" ? await this.nextSetupOp(id) : b.op;
@@ -298,10 +279,6 @@ class TrustlessService {
     return null;
   }
 
-  /**
-   * Paymaster: wraps the user's signed transaction in a fee bump paid by CENAME and submits it through RPC.
-   * Falls back to the Trustless Work helper (the user pays the fee) if sponsoring is off or fails before sending.
-   */
   private async submitSponsored(signedXdr: string, deploy: boolean): Promise<{ contractId?: string }> {
     const sponsor = sponsorKey(this.env);
     if (sponsor) {
@@ -324,7 +301,6 @@ class TrustlessService {
     return this.tw.submit(signedXdr);
   }
 
-  /** Submits a transaction we built, then runs whatever the operator owes. */
   async submit(b: Body) {
     const signedXdr = field.text(b, "xdr", 20_000);
     const hash = txHash(signedXdr);
@@ -343,10 +319,6 @@ class TrustlessService {
     return { id: rec.id, hash, steps };
   }
 
-  /**
-   * Runs the operator steps until on-chain state asks for nothing more. A failed step is retried from fresh state:
-   * the operator account also pays the testnet faucet (sequence races), and a submit can land after the API gave up.
-   */
   private async settle(rec: TwRecord) {
     const done: { label: TxLabel; hash: string }[] = [];
     let failures = 0;
@@ -360,7 +332,7 @@ class TrustlessService {
         await saveRecord(this.env, rec);
         done.push(r);
       } catch (e) {
-        if (EscrowError.is(e) && /already (released|resolved)/i.test(e.detail ?? "")) break; // the indexer is behind the chain
+        if (EscrowError.is(e) && /already (released|resolved)/i.test(e.detail ?? "")) break;
         if (!EscrowError.is(e) || e.code !== "provider_rejected" || ++failures > 2) throw e;
         await new Promise((r) => setTimeout(r, 3000));
       }
@@ -400,7 +372,6 @@ class TrustlessService {
     return Buffer.from(tx.hash()).toString("hex");
   }
 
-  /** Extensions live off-chain: Trustless Work escrows have no deadline. Signed by the right party. */
   async extension(req: Request, id: number, b: Body) {
     const rec = await loadRecord(this.env, id);
     const op = b.op;
@@ -449,8 +420,6 @@ async function invokeContract(contractId: string, kp: Keypair, method: string, a
     }
   }
 }
-
-// ---------- routing ----------
 
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 

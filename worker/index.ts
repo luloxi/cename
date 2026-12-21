@@ -1,8 +1,3 @@
-// Cloudflare Worker: serves the app plus a small API.
-// - TESTNET-ONLY USDC faucet for demo accounts
-// - Artist profiles (KV), wallet login (signed challenge, SEP-53 style) with a cookie session
-// - Optional Google sign-in (ID token) when GOOGLE_CLIENT_ID is set
-// - Image uploads to R2, served from /media/*
 import { Account, Address, Asset, xdr, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, StrKey, TransactionBuilder, hash, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
 import { CONTRACT_ID, FAUCET_LOAD_USDC, FAUCET_MAX_BALANCE_USDC, HORIZON_URL, RPC_URL, USDC_ISSUER } from "../src/config";
 import { IMAGE_TYPES, KATHO, KATHO_SLUG, LIMITS, RESERVED, SLUG_RE, checkProfile, kindsOf, validateProfile, type Artist } from "../src/artist";
@@ -16,18 +11,15 @@ import { blogApi, blogHtml, isBlogAdmin } from "./blog";
 import { gaianApi, isGaianOrderXdr } from "./gaian";
 
 interface Env extends TrustlessEnv { ASSETS: Fetcher; FAUCET_SECRET: string; DB: D1Database; KV: D1KV; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; PUBLIC_BASE_URL?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; NEWSLETTER_SITE_SECRET?: string; GAIAN_KEY?: string; GAIAN_SECRET?: string; GAIAN_BASE_URL?: string; }
-/** kind: "wallet" = the user signs (Freighter / test keys); "google" | "password" = an embedded wallet signs on the server. */
 type Session = { address?: string; email?: string; username?: string; name?: string; kind?: "wallet" | "google" | "password" };
 
 const USDC = new Asset("USDC", USDC_ISSUER);
 const json = (d: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(d), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
 const COOKIE = "cename_sess";
-/** Canonical public URL (override with the PUBLIC_BASE_URL var). */
 const DEFAULT_BASE_URL = "https://cename.com.ar";
 const KNOWN_HOSTS = new Set(["cename.com.ar", "www.cename.com.ar"]);
 const baseUrl = (env: { PUBLIC_BASE_URL?: string }) => (env.PUBLIC_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, "");
-/** Link base for the host the user is actually on (only our own hosts), else the canonical one. */
 const linkBase = (env: { PUBLIC_BASE_URL?: string }, url?: URL) => (url && KNOWN_HOSTS.has(url.host) ? url.origin : baseUrl(env));
 
 const SESSION_TTL = 60 * 60 * 24 * 7;
@@ -90,8 +82,6 @@ async function faucet(req: Request, env: Env) {
   return json({ error: "faucet_failed" }, 502);
 }
 
-// ---- embedded (custodial, TESTNET-ONLY) wallets for Google / username+password accounts ----
-// The secret key is encrypted with AES-GCM using a key derived from the WALLET_KEY Worker secret; it never leaves the Worker.
 const b64 = (u: ArrayBuffer | Uint8Array) => Buffer.from(u instanceof Uint8Array ? u : new Uint8Array(u)).toString("base64");
 const unb64 = (s: string): Uint8Array<ArrayBuffer> => Uint8Array.from(Buffer.from(s, "base64"));
 async function aesKey(env: Env) {
@@ -142,7 +132,6 @@ async function passwordAuth(req: Request, env: Env): Promise<Response> {
   await rememberLabel(env, w.address, username);
   return json({ ok: true, address: w.address }, 200, { "set-cookie": await newSession(env, { kind: "password", username, address: w.address, name: username }) });
 }
-/** Sign a TESTNET transaction with the session's embedded wallet. Only transactions whose source is that wallet. */
 async function walletSign(req: Request, env: Env): Promise<Response> {
   const s = await getSession(req, env);
   const owner = s && ownerOf(s);
@@ -155,7 +144,6 @@ async function walletSign(req: Request, env: Env): Promise<Response> {
   if (src !== w.address) return json({ error: "not_your_tx" }, 403);
   const ops = "innerTransaction" in tx ? tx.innerTransaction.operations : tx.operations;
   if (ops.some((o: any) => o.source && o.source !== w.address)) return json({ error: "not_your_tx" }, 403);
-  // A Gaian cash-out order built for this wallet is signed as is (payment with MEMO_TEXT). Anything else keeps the old checks.
   if ((await builtFor(env, String(b?.xdr))) !== w.address && !(await isGaianOrderXdr(env, w.address, String(b?.xdr)))) {
     const bad = await checkCreate(env, ops);
     if (bad) return json({ error: bad }, 400);
@@ -163,13 +151,12 @@ async function walletSign(req: Request, env: Env): Promise<Response> {
   tx.sign(await w.kp());
   return json({ xdr: tx.toXDR() });
 }
-/** A commission must use the price and royalty of one of the artist's published types (server-side profile, never the client's). */
 async function checkCreate(env: Env, ops: any[]): Promise<string | null> {
   for (const o of ops) {
     if (o.type !== "invokeHostFunction") continue;
     // stellar-sdk 17 exposes the host function as plain objects; older versions as XDR unions
     const f: any = typeof o.func?.invokeContract === "function" ? o.func.invokeContract() : o.func?.invokeContract;
-    if (!f) return "bad_op"; // only contract calls (no uploads / deploys)
+    if (!f) return "bad_op";
     const val = (x: any) => (typeof x === "function" ? x() : x);
     const fnRaw = val.call(f, f.functionName);
     const fn = typeof fnRaw === "string" ? fnRaw : fnRaw?.bytes ? Buffer.from(fnRaw.bytes).toString() : String(fnRaw);
@@ -183,14 +170,12 @@ async function checkCreate(env: Env, ops: any[]): Promise<string | null> {
   }
   return null;
 }
-/** Artists without a CENAME profile (e.g. the demo's test artist) have no published prices to check. */
 async function priceMatches(env: Env, artist: string, total: bigint, royaltyBps: number): Promise<boolean> {
   const slug = await slugByAddress(env, artist);
   const prof = slug ? await getProfile(env, slug) : null;
   return !prof || prof.types.some((t) => BigInt(Math.round(t.priceUsdc * 1e7)) === total && Math.round(t.royaltyPct * 100) === royaltyBps);
 }
 const sha256hex = async (t: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((x) => x.toString(16).padStart(2, "0")).join("");
-/** A 400 that names the field (path), the rule and the limit, and leaves the reason in the logs (never the body). */
 function rejectProfile(p: Artist, slug = p?.slug): Response | null {
   const pr = checkProfile(p);
   if (!pr) return null;
@@ -198,8 +183,6 @@ function rejectProfile(p: Artist, slug = p?.slug): Response | null {
   return json({ error: `invalid_${validateProfile(p)}`, field: pr.path, rule: pr.rule, limit: pr.limit }, 400);
 }
 
-/** Every profile change carries a wallet signature over `CENAME profile\n<slug>\n<sha256(body)>`:
- *  the user's own (Freighter / test key, header x-cename-sig) or, for Google/password accounts, the embedded wallet's. */
 async function profileProof(req: Request, env: Env, s: Session, slug: string, body: string): Promise<{ ok: boolean; proof?: any }> {
   const digest = await sha256hex(body);
   const msg = `CENAME profile\n${slug}\n${digest}`;
@@ -217,7 +200,6 @@ async function profileProof(req: Request, env: Env, s: Session, slug: string, bo
   return ok ? { ok: true, proof: { by: s.address, kind: "wallet", digest, sig, at: Date.now() } } : { ok: false };
 }
 
-// ---- Google ID token: verified locally against Google's JWKS (RS256; aud, iss, exp) ----
 let jwksCache: { at: number; keys: any[] } | null = null;
 const b64uDec = (s: string) => Uint8Array.from(Buffer.from(s.replace(/-/g, "+").replace(/_/g, "/"), "base64"));
 const b64uEnc = (u: Uint8Array | ArrayBuffer) => Buffer.from(u instanceof Uint8Array ? u : new Uint8Array(u)).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -241,7 +223,6 @@ async function verifyGoogle(token: string, aud: string): Promise<{ email: string
   return { email: String(claims.email).toLowerCase(), name: name || undefined };
 }
 
-// ---- notifications: in-app inbox (KV per wallet) + email + web push (VAPID, no payload) ----
 type Notif = { email: string; emailOn: boolean; subs: { endpoint: string }[]; latest?: { id: number; title: string; body?: string; href?: string; at: number; slug: string } };
 type InboxItem = { id: string; at: number; kind: string; title: string; href: string; read: boolean; commissionId: number };
 type Inbox = { items: InboxItem[]; subs: { endpoint: string }[] };
@@ -373,7 +354,6 @@ async function readInbox(req: Request, env: Env): Promise<Response> {
   await env.KV.put(`inbox:${s.address}`, JSON.stringify(box));
   return json({ items: box.items, unread: box.items.filter((x) => !x.read).length, push: box.subs.length });
 }
-/** The profile this session may edit: by wallet address, or by the Google email the profile lists (Katho: kathonejo@gmail.com). */
 async function ownedProfile(env: Env, s: Session | null): Promise<Artist | null> {
   if (!s) return null;
   let slug = s.address ? await slugByAddress(env, s.address) : null;
@@ -413,7 +393,6 @@ async function pushSubscribe(req: Request, env: Env): Promise<Response> {
   }
   return json({ ok: true, push: box.subs.length });
 }
-/** The service worker asks what the last push was about (pushes carry no payload). */
 async function notifyLatest(req: Request, env: Env): Promise<Response> {
   const s = await getSession(req, env);
   if (s?.address) {
@@ -430,7 +409,6 @@ async function notifyLatest(req: Request, env: Env): Promise<Response> {
   return json({ latest: (await getNotif(env, prof.slug)).latest || null });
 }
 
-// ---- commission journal ("bitácora del taller"): notes, sketches and free progress marks by the artist ----
 type Entry = { at: number; kind: "note" | "sketch" | "progress" | "registry"; text: string; img?: string; hash?: string };
 const KINDS = new Set(["note", "sketch", "progress", "registry"]);
 async function commissionParties(env: Env, id: number): Promise<{ artist: string; collector: string; title: string; status: number; work_url: string; created_at: number } | null> {
@@ -469,7 +447,6 @@ async function journal(req: Request, env: Env, id: number): Promise<Response> {
   return json({ entries: list });
 }
 
-// ---- collector network: follow artists, artist directory ----
 const whoKey = (s: Session | null) => (s?.address ? `follow:${s.address}` : s?.email ? `follow:${s.email.toLowerCase()}` : null);
 async function follows(req: Request, env: Env, slug?: string): Promise<Response> {
   const sess = await getSession(req, env);
@@ -499,12 +476,9 @@ async function directory(env: Env): Promise<Response> {
   } while (cursor && names.length < DIRECTORY_MAX);
   const ps = (await Promise.all(names.map((k) => env.KV.get(k, "json")))).filter(Boolean) as Artist[];
   if (!ps.some((p) => p.slug === KATHO_SLUG)) ps.unshift(KATHO);
-  // automated test artists (e2e "prueba…") stay reachable by URL but out of the directory
   return json({ profiles: ps.filter((p) => !/^(prueba|e2e)/i.test(p.slug) && p.kind !== "collector" && p.types?.length).map(card) }, 200, { "cache-control": "public, max-age=30" });
 }
 
-
-// ---- reviews and accepted-terms snapshots ----
 function okImg(u: string) {
   return !u || /^(https:\/\/|\/media\/|\/katho\/)/.test(u);
 }
@@ -629,10 +603,8 @@ async function profileHtml(req: Request, env: Env, url: URL): Promise<Response> 
   return new Response(out, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" } });
 }
 
-
 const DIR_TITLE = "Artistas · CENAME";
 const DIR_DESC = "Artistas visuales de CENAME. Buscá por nombre o por tipo de obra (retrato, ilustración, pintura, mural…) y encargá con pago por etapas.";
-/** The app shell with its own title, description and link-preview tags (the directory is an SPA route). */
 async function directoryHtml(req: Request, env: Env, url: URL): Promise<Response> {
   const res = await env.ASSETS.fetch(new Request(new URL("/", url), req));
   const origin = url.origin, page = `${origin}/artistas`, img = `${origin}/og-cename.jpg`;
@@ -827,7 +799,6 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (p === "/api/notify/latest") return notifyLatest(req, env);
   if (p === "/api/inbox") return readInbox(req, env);
 
-  // ---- auth ----
   if (p === "/api/auth/challenge") {
     const address = url.searchParams.get("address") || "";
     if (!StrKey.isValidEd25519PublicKey(address)) return json({ error: "bad_address" }, 400);
@@ -884,7 +855,6 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     return json({ session: s, blogAdmin: isBlogAdmin(s), profile: prof && canEdit(s, prof) ? { slug: prof.slug, name: prof.name, avatar: prof.avatar } : null });
   }
 
-  // ---- profiles ----
   let m;
   if ((m = p.match(/^\/api\/profiles\/check\/([a-z0-9_]+)$/))) {
     const slug = m[1];
@@ -938,10 +908,9 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       const pr = await profileProof(req, env, s!, slug, body);
       if (!pr.ok) return json({ error: "bad_signature" }, 403);
       next.slug = slug;
-      next.address = cur.address; // payout wallet changes are not allowed from the UI
+      next.address = cur.address;
       const bad = rejectProfile(next, slug);
       if (bad) return bad;
-      // Move the email index only when the email changed (delete-then-put would leave a gap where that account can't find its profile).
       const was = (cur.googleEmail || "").toLowerCase(), now = (next.googleEmail || "").toLowerCase();
       if (was !== now) {
         if (was) await env.KV.delete(`email:${was}`);
@@ -956,7 +925,6 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     }
   }
 
-  // ---- uploads ----
   if (p === "/api/upload" && method === "POST") {
     const s = await getSession(req, env);
     if (!s) return json({ error: "login" }, 401);
@@ -1036,16 +1004,13 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const e = bindKV(env);
     const url = new URL(req.url);
-    // www goes to the apex, keeping path and query.
     if (url.hostname === "www.cename.com.ar") { url.hostname = "cename.com.ar"; return Response.redirect(url.toString(), 301); }
     if (url.pathname.startsWith("/api/")) return api(req, e, url);
     if (url.pathname.startsWith("/media/")) return serveMedia(req, e, url.pathname);
-    // Profile pages (/@slug) are SPA routes: serve the app shell, with OG tags for link previews.
     if (url.pathname.startsWith("/@") || url.pathname.startsWith("/%40")) return profileHtml(req, e, url);
     if (/^\/(artistas|artists)\/?$/.test(url.pathname)) return directoryHtml(req, e, url);
     if (url.pathname === "/blog" || url.pathname.startsWith("/blog/")) return blogHtml(e, url, async () => (await e.ASSETS.fetch(new Request(new URL("/", url), req))).text());
     const res = await e.ASSETS.fetch(req);
-    // The shell's absolute URLs (og:url, og:image) point at the canonical host; on another of our hosts they follow the request.
     const base = baseUrl(env);
     if (url.pathname === "/" && url.origin !== base && KNOWN_HOSTS.has(url.host) && (res.headers.get("content-type") || "").includes("text/html")) {
       const h = new Headers(res.headers); h.delete("content-length"); h.delete("etag");

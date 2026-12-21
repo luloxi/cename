@@ -26,7 +26,6 @@ function Envelope() {
   );
 }
 
-/** After a short delay, a small mail suggestion. At most once every 24 hours, unless the visitor already said no or is on the list. */
 export function NewsletterPrompt({ t, lang, signedIn, loginOpen }: { t: T; lang: Lang; signedIn: boolean; loginOpen: boolean }) {
   const [open, setOpen] = useState(false);
   const [dismiss, setDismiss] = useState(false);
@@ -61,7 +60,6 @@ export function NewsletterPrompt({ t, lang, signedIn, loginOpen }: { t: T; lang:
             return;
           }
         } catch {
-          /* if the check fails we may still offer */
         }
       }
       if (cancelled || !shouldOffer({ now: Date.now(), ...loadMemory(), blocked: blocked() })) {

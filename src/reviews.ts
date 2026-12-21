@@ -1,4 +1,3 @@
-// Sample past commissions for Katho's profile (uncertified works). Internal `sample: true` so they can be removed later; no visible mark.
 export type Review = {
   id: string;
   sample?: boolean;
@@ -6,7 +5,7 @@ export type Review = {
   type: string;
   typeEn: string;
   img: string;
-  date: string; // YYYY-MM-DD
+  date: string;
   stars: number;
   text: string;
   textEn: string;

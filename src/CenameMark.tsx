@@ -1,4 +1,3 @@
-/** CENAME emblem. Uses currentColor so it follows the ink around it. */
 export function CenameMark({ compact, className, title }: { compact?: boolean; className?: string; title?: string }) {
   const labelled = Boolean(title);
   if (compact) {

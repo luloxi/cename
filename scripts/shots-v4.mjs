@@ -1,5 +1,3 @@
-// Clean deck screenshots (no wallet, no toasts) in light/dark × es/en at 390 and 1280.
-// Usage: BASE=… SLUG=… CID=… CERT=… node scripts/shots-v4.mjs
 import { chromium } from "playwright";
 const BASE = process.env.BASE, SLUG = process.env.SLUG, CID = process.env.CID || "1", CERT = process.env.CERT || "1";
 const OUT = process.env.OUT || "/workspace/cename-shots/v4/deck";

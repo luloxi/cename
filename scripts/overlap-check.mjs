@@ -1,4 +1,3 @@
-// Checks that no decorative shape (sun, band, star) sits on top of any text or button, on every page, 390/1280, light/dark.
 import { chromium } from "playwright";
 const BASE = process.env.BASE || "http://localhost:8787";
 const OUT = "/workspace/cename-shots/v4";
@@ -13,7 +12,6 @@ for (const W of [390, 1280]) for (const theme of ["light", "dark"]) {
     await page.goto(BASE + path); await page.waitForTimeout(1400);
     const hits = await page.evaluate(() => {
       const out = [];
-      // decorations have pointer-events:none, which hides them from elementFromPoint; turn it on just for the check
       const st = document.createElement("style"); st.textContent = ".sun,.band,.star{pointer-events:auto!important}"; document.head.append(st);
       const els = [...document.querySelectorAll("main h1,main h2,main h3,main p,main a,main button,main label,main li,main .label,header button,header a")];
       for (const el of els) {

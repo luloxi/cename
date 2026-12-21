@@ -1,17 +1,4 @@
 #![no_std]
-//! CENAME: art commission escrow + certificate of origin on Stellar (Soroban).
-//!
-//! v2 — four milestones of 25%:
-//! 1. The collector `create`s the commission and locks 100% in this contract. When the artist
-//!    `accept`s, the budget is approved and 25% is released.
-//! 2. The artist `submit_sketches` (link + hash); the collector `approve_sketches`: 25%.
-//! 3. The artist `deliver_jpg` (link + hash): 25% is released on delivery.
-//! 4. The artist `deliver_finals`; the collector `approve`s: the last 25% is released and a
-//!    certificate of origin is minted to the collector, with ERC-2981 style royalty info.
-//! Official extension: the artist `request_extension`s (new deadline + reason) and the collector
-//! `accept_extension`s (the deadline moves) or `reject_extension`s. Refunds use the current deadline.
-//! If the deadline passes before the finals are delivered, the collector can `refund`
-//! whatever has not been released yet (a partial refund once milestones were paid).
 
 use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, panic_with_error, symbol_short, token,
@@ -72,10 +59,8 @@ pub struct Commission {
     pub work_url: String,
     pub work_hash: String,
     pub cert_id: u32,
-    /// Pending extension requested by the artist (0 = none) and its reason.
     pub ext_deadline: u64,
     pub ext_reason: String,
-    /// How many extensions the collector accepted.
     pub extensions: u32,
 }
 
@@ -94,7 +79,6 @@ pub struct Certificate {
     pub token: Address,
     pub royalty_bps: u32,
     pub issued_at: u64,
-    /// Official registry reference (e.g. DNDA Argentina file number), set by the artist.
     pub registry: String,
 }
 
@@ -104,15 +88,13 @@ pub enum Key {
     CertCount,
     Commission(u32),
     Cert(u32),
-    /// v4: operator allowed to mint certificates for escrows held outside this contract (Trustless Work).
     Admin,
-    /// v4: certificate id -> external escrow contract id (and the reverse, so one escrow mints once).
     CertEscrow(u32),
     EscrowCert(String),
 }
 
-const TTL_MIN: u32 = 518_400; // ~30 days
-const TTL_MAX: u32 = 3_110_400; // ~180 days
+const TTL_MIN: u32 = 518_400;
+const TTL_MAX: u32 = 3_110_400;
 
 fn load(env: &Env, id: u32) -> Commission {
     let k = Key::Commission(id);
@@ -174,7 +156,6 @@ pub struct Cename;
 
 #[contractimpl]
 impl Cename {
-    /// Collector creates a commission and locks `total` of `token` in escrow.
     pub fn create(
         env: Env,
         collector: Address,
@@ -229,7 +210,6 @@ impl Cename {
         id
     }
 
-    /// Milestone 1: the artist accepts the budget and receives 25%.
     pub fn accept(env: Env, id: u32) {
         let mut c = load(&env, id);
         c.artist.require_auth();
@@ -244,7 +224,6 @@ impl Cename {
         env.events().publish((symbol_short!("accepted"), id), q);
     }
 
-    /// The artist uploads the sketches (can resubmit while they wait for approval).
     pub fn submit_sketches(env: Env, id: u32, url: String, hash: String) {
         let mut c = load(&env, id);
         c.artist.require_auth();
@@ -259,7 +238,6 @@ impl Cename {
         env.events().publish((symbol_short!("sketches"), id), ());
     }
 
-    /// Milestone 2: the collector approves the sketches; 25% goes to the artist.
     pub fn approve_sketches(env: Env, id: u32) {
         let mut c = load(&env, id);
         c.collector.require_auth();
@@ -273,7 +251,6 @@ impl Cename {
         env.events().publish((symbol_short!("sk_ok"), id), q);
     }
 
-    /// Milestone 3: the artist delivers the JPG (link + hash); 25% is released on delivery.
     pub fn deliver_jpg(env: Env, id: u32, url: String, hash: String) {
         let mut c = load(&env, id);
         c.artist.require_auth();
@@ -290,7 +267,6 @@ impl Cename {
         env.events().publish((symbol_short!("jpg"), id), q);
     }
 
-    /// The artist delivers the final files (can resubmit while they wait for approval).
     pub fn deliver_finals(env: Env, id: u32, url: String, hash: String) {
         let mut c = load(&env, id);
         c.artist.require_auth();
@@ -305,8 +281,6 @@ impl Cename {
         env.events().publish((symbol_short!("finals"), id), ());
     }
 
-    /// Milestone 4: the collector approves the finals: the last 25% goes to the artist and the
-    /// certificate of origin is minted to the collector. Returns the certificate id.
     pub fn approve(env: Env, id: u32) -> u32 {
         let mut c = load(&env, id);
         c.collector.require_auth();
@@ -342,8 +316,6 @@ impl Cename {
         cert_id
     }
 
-    /// After the deadline, if the finals were not delivered, the collector recovers whatever
-    /// has not been released yet (a partial refund once some milestones were paid).
     pub fn refund(env: Env, id: u32) -> i128 {
         let mut c = load(&env, id);
         c.collector.require_auth();
@@ -364,8 +336,6 @@ impl Cename {
         amount
     }
 
-    /// The artist officially asks for more time: a new (later) deadline and a reason.
-    /// Allowed until the finals are approved or the commission is refunded.
     pub fn request_extension(env: Env, id: u32, new_deadline: u64, reason: String) {
         let mut c = load(&env, id);
         c.artist.require_auth();
@@ -381,7 +351,6 @@ impl Cename {
         env.events().publish((symbol_short!("ext_req"), id), new_deadline);
     }
 
-    /// The collector accepts the pending extension: the deadline moves (refunds respect it).
     pub fn accept_extension(env: Env, id: u32) {
         let mut c = load(&env, id);
         c.collector.require_auth();
@@ -398,7 +367,6 @@ impl Cename {
         env.events().publish((symbol_short!("ext_ok"), id), c.deadline);
     }
 
-    /// The collector rejects the pending extension; the deadline stays as it was.
     pub fn reject_extension(env: Env, id: u32) {
         let mut c = load(&env, id);
         c.collector.require_auth();
@@ -410,7 +378,6 @@ impl Cename {
         env.events().publish((symbol_short!("ext_no"), id), ());
     }
 
-    /// v4: one-time setup of the operator that mints certificates for Trustless Work escrows.
     pub fn set_admin(env: Env, admin: Address) {
         if env.storage().instance().has(&Key::Admin) {
             panic_with_error!(&env, Error::AlreadySet);
@@ -420,9 +387,6 @@ impl Cename {
         bump_instance(&env);
     }
 
-    /// v4: certificate of origin for a commission whose money moved through an external escrow
-    /// (Trustless Work multi-release). The operator mints it right after the last milestone is
-    /// released, once it has checked on-chain that all four milestones were paid. One per escrow.
     #[allow(clippy::too_many_arguments)]
     pub fn mint(
         env: Env,
@@ -481,12 +445,10 @@ impl Cename {
         cert_id
     }
 
-    /// v4: the external escrow (Trustless Work contract id) behind a certificate, or "".
     pub fn cert_escrow(env: Env, cert_id: u32) -> String {
         env.storage().persistent().get(&Key::CertEscrow(cert_id)).unwrap_or(String::from_str(&env, ""))
     }
 
-    /// Artist links the official registry reference (e.g. DNDA file number) to the certificate.
     pub fn set_registry(env: Env, cert_id: u32, registry: String) {
         let mut cert = load_cert(&env, cert_id);
         cert.artist.require_auth();
@@ -496,7 +458,6 @@ impl Cename {
             .publish((symbol_short!("registry"), cert_id), ());
     }
 
-    /// Certificate owner transfers it (resale). Royalty info stays with the artist.
     pub fn transfer(env: Env, from: Address, to: Address, cert_id: u32) {
         from.require_auth();
         let mut cert = load_cert(&env, cert_id);
@@ -508,8 +469,6 @@ impl Cename {
         env.events()
             .publish((symbol_short!("transfer"), cert_id), (from, to));
     }
-
-    // ---- reads ----
 
     pub fn get(env: Env, id: u32) -> Commission {
         load(&env, id)
@@ -531,7 +490,6 @@ impl Cename {
         load_cert(&env, cert_id).owner
     }
 
-    /// ERC-2981 style: who receives royalties and how much for a given sale price.
     pub fn royalty_info(env: Env, cert_id: u32, sale_price: i128) -> (Address, i128) {
         let cert = load_cert(&env, cert_id);
         (cert.artist, sale_price * cert.royalty_bps as i128 / 10_000)

@@ -13,11 +13,9 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
   return j as T;
 }
 
-/** Argentine interoperable QR (Bind PSP staging sample, open amount). Gaian sandbox accepts it for AR. */
 export const SANDBOX_AR_QR = "00020101021102080000000041370012com.TESTbind98113069226478599020143220018B00000495128ET000Z5015001130707101020512600220000531909000067076630520454115802AR5918GRANJAS CARNAVE SA6012BUENOS AIRES61041000530303262100706S1691281050001Z63043626";
 const TERMINAL: Record<string, "done" | "failed"> = { completed: "done", failed: "failed", cancelled: "failed", expired: "failed" };
 
-/** Cash out testnet USDC to ARS through Gaian, shown in Settings under the USDC balance. */
 export function CashOut({ t, lang, signer, me, setEnterOpen }: any) {
   const [rate, setRate] = useState<{ available: boolean; configured?: boolean; exchangeRate?: string } | null>(null);
   const [bal, setBal] = useState<number | null>(null);
@@ -77,7 +75,6 @@ export function CashOut({ t, lang, signer, me, setEnterOpen }: any) {
       let h: string;
       try {
         const sp = await S.submitSponsored((signed as any).toXDR());
-        // Gaian verifies the payment by its own hash, which is the inner hash when CENAME paid the fee.
         h = sp ? sp.innerHash : (await S.horizon.submitTransaction(signed as any)).hash;
       }
       catch (e: any) {

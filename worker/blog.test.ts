@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { blogApi, blogHtml, cleanFields, isBlogAdmin, type BlogEnv, type BlogSession } from "./blog.ts";
 
-// A D1 stand-in on node:sqlite, with the same posts table as worker/schema.sql.
 function makeEnv(): BlogEnv & { kv: Map<string, string>; puts: string[] } {
   const db = new DatabaseSync(":memory:");
   const { readFileSync } = process.getBuiltinModule("node:fs");
@@ -83,7 +82,6 @@ test("publish, edit as draft, republish, unpublish", async () => {
   assert.equal(list[0].body, undefined);
   assert.equal((await call(env, null, "GET", "/api/blog/posts/mi-nota")).json.body, "Hola **mundo**");
 
-  // autosave while published touches the working copy only
   const saved = await call(env, KATHO, "PUT", `/api/blog/admin/${c.id}`, { ...f({ title: "Nuevo título", slug: "otro-link" }), rev: pub.json.updated_at });
   assert.equal(saved.json.changed, true);
   assert.equal(saved.json.title, "Nuevo título");

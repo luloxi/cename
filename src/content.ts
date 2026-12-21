@@ -1,5 +1,3 @@
-// Long-form pages (ES/EN): DNDA manual and "What is tokenization?". Every fact links to its source.
-// Sources checked on 2026-11-28. Not legal or financial advice.
 export type Src = { label: string; url: string };
 export type Sec = { h: string; p: string[]; plain?: string[]; src?: Src[] };
 export type Page = { kicker: string; title: string; lede: string; ledePlain?: string; secs: Sec[]; note: string };

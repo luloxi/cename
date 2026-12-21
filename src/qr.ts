@@ -1,11 +1,8 @@
-// In-browser QR (no network). Matrix from the MIT-licensed `uqr` encoder (src/vendor/uqr.mjs).
-// Dark modules on a light pastel card so the code stays scannable in both themes.
 import { encode } from "./vendor/uqr.mjs";
 
 export const QR_DARK = "#1C1C1C";
 export const QR_LIGHT = "#F7F0DC";
 
-/** Core matrix without the quiet zone. */
 export function qrMatrix(text: string): boolean[][] {
   return encode(text, { ecc: "M", border: 0 }).data;
 }

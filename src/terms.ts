@@ -1,6 +1,3 @@
-// Per-artist terms: suggested defaults (from /terminos), free text, or a simple contract builder.
-// Clauses the escrow contract imposes are fixed and always included; the builder only edits
-// off-chain choices the contract does not enforce (use, credit, shipping, suggested royalties…).
 import { ESCROW_PROVIDER } from "./config.ts";
 
 export type TermsMode = "default" | "custom" | "builder";
@@ -9,9 +6,7 @@ export type TermsBuilder = {
   commercial: boolean;
   credit: boolean;
   reproduction: "personal" | "shared" | "artist";
-  /** Ignored when rendering: the contract has no day cap on extensions. Kept so old saved terms still load. */
   extensionDays?: 0 | 7 | 14 | 30;
-  /** Ignored when rendering: cancellation follows the contract. Kept so old saved terms still load. */
   cancellation?: "before_accept" | "before_sketches" | "never_after_accept";
   shipping: "collector" | "artist" | "split";
   royalty: boolean;
@@ -43,7 +38,6 @@ export function normalizeBuilder(b?: Partial<TermsBuilder> | null): TermsBuilder
   };
 }
 
-/** Returns an error key, or null if the terms are valid (or absent). */
 export function validateTerms(t: unknown): string | null {
   if (t == null) return null;
   if (typeof t !== "object") return "terms";
@@ -66,7 +60,6 @@ export function cleanTerms(t?: ArtistTerms | null): ArtistTerms | undefined {
   return { mode: "builder", builder: normalizeBuilder(t.builder) };
 }
 
-/** Fixed escrow rules, derived from the active provider. No invented figures. */
 export function contractRules(lang: "es" | "en"): string {
   const es = ESCROW_PROVIDER === "trustless"
     ? {

@@ -1,4 +1,3 @@
-/** A small, safe Markdown subset for blog posts: headings, bold, italic, links, images, quotes, lists. Output is data, never HTML. */
 export type Inline =
   | { t: "text"; v: string }
   | { t: "b" | "i"; c: Inline[] }
@@ -13,7 +12,6 @@ export type Block =
   | { t: "hr" }
   | { t: "img"; src: string; alt: string };
 
-/** Only http(s), mailto, same-site paths and anchors. Anything else (javascript:, data:…) is dropped. */
 export function safeHref(u: string): string | null {
   const s = u.trim();
   if (/^https?:\/\/[^\s]+$/i.test(s) || /^mailto:[^\s]+$/i.test(s)) return s;
@@ -80,7 +78,6 @@ export function parseMarkdown(src: string): Block[] {
   return blocks;
 }
 
-/** Plain text of a post, for descriptions when the excerpt is empty. */
 export function plainText(src: string, max = 160): string {
   const text = src.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[#>*_`-]/g, "").replace(/\s+/g, " ").trim();
   return text.length > max ? text.slice(0, max - 1).trimEnd() + "…" : text;

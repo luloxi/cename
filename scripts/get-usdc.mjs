@@ -1,5 +1,3 @@
-// Testnet only: add a USDC trustline and buy testnet USDC with XLM on the testnet DEX.
-// Usage: SECRET=S... node scripts/get-usdc.mjs <amountUSDC>
 import { Horizon, Keypair, Asset, TransactionBuilder, Operation, Networks } from "@stellar/stellar-sdk";
 const server = new Horizon.Server("https://horizon-testnet.stellar.org");
 const USDC = new Asset("USDC", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5");

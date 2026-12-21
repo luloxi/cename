@@ -18,7 +18,6 @@ async function copyText(text: string): Promise<boolean> {
   ta.remove(); return ok;
 }
 
-/** Tooltip: on hover and focus (desktop) or press and hold (phone). */
 function Hint({ text, children }: { text: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const timer = useRef<number | undefined>(undefined);
@@ -41,7 +40,6 @@ function CopyNewsletter({ t, post }: { t: T; post: { title: string; excerpt: str
   );
 }
 
-// ---------- markdown view ----------
 function Inl({ c }: { c: Inline[] }) {
   return <>{c.map((n, i) => {
     switch (n.t) {
@@ -95,7 +93,6 @@ function BlogCta({ t }: { t: T }) {
   );
 }
 
-// ---------- public ----------
 function BlogList({ t, lang, me }: any) {
   const [posts, setPosts] = useState<PostCard[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -147,7 +144,6 @@ function BlogPostPage({ t, lang, me, slug }: any) {
   );
 }
 
-// ---------- editor ----------
 const EMPTY: PostFields = { title: "", slug: "", excerpt: "", cover: "", body: "" };
 type Save = "saved" | "saving" | "unsaved" | "stale" | "error";
 
@@ -229,7 +225,6 @@ function PostEditor({ t, lang, id: initialId, setToast }: { t: T; lang: Lang; id
   }, [take]);
   const change = (patch: Partial<PostFields>) => {
     const next = { ...fRef.current, ...patch };
-    // the link follows the title until someone edits it, and never moves once published
     if ("title" in patch && !slugTouched && !post?.live) next.slug = slugify(next.title);
     fRef.current = next; setF(next);
     dirty.current = true; setSave("unsaved");
@@ -266,7 +261,6 @@ function PostEditor({ t, lang, id: initialId, setToast }: { t: T; lang: Lang; id
     const { title, slug, excerpt, cover, body } = p; setF({ title, slug, excerpt, cover, body });
   };
 
-  // ---- toolbar ----
   const edit = (fn: (sel: string) => { text: string; from?: number; to?: number }) => {
     const el = ta.current; if (!el) return;
     const a = el.selectionStart, b = el.selectionEnd, v = el.value;
@@ -361,7 +355,6 @@ function BlogEditor(ctx: any) {
   useEffect(() => {
     document.title = "Editor · CENAME";
     if (writing) { setCards([]); setGate(null); }
-    // the server decides: no cookie is 401, another account is 403
     API.blogAdminList().then((c) => { setCards(c); setGate(null); }).catch((e) => { setCards(null); setGate(e.code === "login" ? "login" : "denied"); });
   }, [me.session?.email, me.session?.kind, writing]);
   if (gate === "login") return <section className="sheet ed"><h1 className="h">{t.edPosts}</h1><button type="button" className="btn ink" onClick={() => setEnterOpen(true)}>{t.edEnter}</button></section>;

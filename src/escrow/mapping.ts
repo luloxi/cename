@@ -1,9 +1,5 @@
-// Pure mapping between a CENAME commission and a Trustless Work multi-release escrow (four 25% milestones).
-// Shared by the Worker (decisions) and the browser (display); no I/O here.
-
 export const TW_ID_BASE = 100_000;
 export const STROOPS_PER_UNIT = 10_000_000n;
-/** CENAME's share, set as the escrow platformFee. Trustless Work adds its 0.3% protocol fee: 4.3% in total. */
 export const PLATFORM_FEE_PCT = 4;
 export const PROTOCOL_FEE_PCT = 0.3;
 
@@ -11,14 +7,12 @@ export const MILESTONE = { budget: 0, sketches: 1, jpg: 2, finals: 3 } as const;
 export const MILESTONE_LABELS = ["Budget", "Sketches", "JPG", "Finals"] as const;
 export const MS_STATUS = { pending: "pending", accepted: "accepted", delivered: "delivered" } as const;
 
-/** Same codes as the CENAME contract, so both providers render identically. */
 export const STATUS = { created: 0, budget: 1, sketches: 2, sketchesOk: 3, jpg: 4, finals: 5, completed: 6, refunded: 7 } as const;
 export type StatusCode = (typeof STATUS)[keyof typeof STATUS];
 
 export type TwFlags = { approved: boolean; released: boolean; disputed: boolean; resolved: boolean };
 export type TwMilestone = { description: string; amount: number; status: string; evidence: string; flags: TwFlags; receiver: string };
 
-/** What CENAME keeps off-chain about a Trustless Work commission (Workers KV). */
 export type TwRecord = {
   id: number;
   contractId: string;
@@ -59,7 +53,6 @@ export function toStroops(amount: number): bigint {
 }
 export const toUnits = (stroops: bigint) => Number(stroops) / 1e7;
 
-/** Four quarters; the last one absorbs the remainder, like the CENAME contract. */
 export function splitQuarters(total: bigint): [bigint, bigint, bigint, bigint] {
   if (total <= 0n) throw new RangeError("total");
   const q = total / 4n;
@@ -71,7 +64,7 @@ export function decodeEvidence(evidence: string): { url: string; hash: string } 
   try {
     const v = JSON.parse(evidence);
     if (typeof v?.url === "string" && typeof v?.hash === "string") return { url: v.url, hash: v.hash };
-  } catch { /* not ours */ }
+  } catch { }
   return { url: "", hash: "" };
 }
 
@@ -89,7 +82,6 @@ export function deriveStatus(ms: readonly TwMilestone[]): StatusCode {
   return STATUS.created;
 }
 
-/** Which user action is allowed now, and by whom. Mirrors the CENAME contract's state machine. */
 export function allowedOp(op: UserOp, status: StatusCode, ms: readonly TwMilestone[]): boolean {
   switch (op) {
     case "fund": case "approveBudget": case "approveJpg": return status === STATUS.created;
@@ -108,10 +100,8 @@ export const ROLE_OF: Record<UserOp, "collector" | "artist"> = {
   accept: "artist", sketches: "artist", jpg: "artist", finals: "artist",
 };
 
-/** Milestones still holding money that a refund can claim back (not released, not already disputed). */
 export const refundableIndexes = (ms: readonly TwMilestone[]) => ms.flatMap((m, i) => (!m.flags.released && !m.flags.disputed && !m.flags.resolved ? [i] : []));
 
-/** Steps the CENAME operator signs, derived only from on-chain state, so running them twice is harmless. */
 export function operatorSteps(ms: readonly TwMilestone[], certMinted: boolean): OperatorStep[] {
   assertFour(ms);
   const r = ms.map((m) => m.flags.released);
@@ -126,7 +116,6 @@ export function operatorSteps(ms: readonly TwMilestone[], certMinted: boolean): 
   return steps;
 }
 
-/** A refund pays back the disputed milestone minus the fees Trustless Work charges on any payout. */
 export function refundAmount(milestoneAmount: number): number {
   const net = milestoneAmount * (1 - (PLATFORM_FEE_PCT + PROTOCOL_FEE_PCT) / 100);
   return Math.floor(net * 1e7) / 1e7;

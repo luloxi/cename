@@ -4,7 +4,6 @@ import type { Lang, T } from "./i18n";
 
 type State = { kind: "idle" } | { kind: "sending" } | { kind: "ok" | "error"; text: string };
 
-/** One field and one button in the footer. The result stays in view above the mobile keyboard. */
 export function NewsletterForm({ t, lang, compact, onSubscribed }: { t: T; lang: Lang; compact?: boolean; onSubscribed?: () => void }) {
   const [state, setState] = useState<State>({ kind: "idle" });
   const status = useRef<HTMLParagraphElement>(null);

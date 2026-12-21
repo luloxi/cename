@@ -29,7 +29,6 @@ test("messageFor maps Malito codes without leaking other errors", () => {
   assert.deepEqual(messageFor(null, copy), { ok: false, text: "error" });
 });
 
-
 test("shouldOffer: hide, listed, blocked or seen in the last 24h keep the modal away", () => {
   const now = 1_000_000_000_000;
   assert.equal(shouldOffer({ now }), true);

@@ -1,4 +1,3 @@
-// Work viewer: pinch + double tap at 390 (touch), wheel + click + drag at 1280, Esc / arrows, full-resolution image.
 import { chromium } from "playwright";
 const BASE = process.env.BASE || "http://localhost:8787";
 const OUT = "/workspace/cename-shots/v4";
@@ -11,7 +10,6 @@ async function open(p) {
   await p.locator("button.work").first().scrollIntoViewIfNeeded(); await p.locator("button.work").first().click();
   await p.waitForSelector(".zoom-stage img"); await p.waitForFunction(() => document.querySelector(".zoom-stage img").complete);
 }
-// phone
 {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   const p = await ctx.newPage(); await open(p);
@@ -27,13 +25,11 @@ async function open(p) {
   const afterPinch = await scale(p);
   const pageZoom = await p.evaluate(() => visualViewport.scale);
   await p.screenshot({ path: `${OUT}/zoom-390-pinch.png` });
-  // drag with one finger
   const t0 = await tf(p);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: tp([[st.x, st.y]]) });
   for (let k = 1; k <= 8; k++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: tp([[st.x + k * 8, st.y + k * 6]]) }); await p.waitForTimeout(16); }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   const t1 = await tf(p);
-  // double tap resets, double tap again zooms
   await p.touchscreen.tap(st.x, st.y); await p.waitForTimeout(80); await p.touchscreen.tap(st.x, st.y); await p.waitForTimeout(150);
   const afterDbl1 = await scale(p);
   await p.touchscreen.tap(st.x, st.y); await p.waitForTimeout(80); await p.touchscreen.tap(st.x, st.y); await p.waitForTimeout(150);
@@ -43,7 +39,6 @@ async function open(p) {
   res.phone = { figure: fig, stage: [st.w, st.h], natural: nat, afterPinch, pageZoom, panned: t0 !== t1, afterDbl1, afterDbl2, navBtns };
   await ctx.close();
 }
-// computer
 {
   const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: "dark" });
   await ctx.addInitScript(() => localStorage.setItem("cename.theme", "dark"));

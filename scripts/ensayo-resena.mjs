@@ -1,5 +1,3 @@
-// Full live rehearsal on production, clicking the UI like a person. No ?demo=1 (real 5-day deadline).
-// Usage: BASE=https://cename.com.ar node scripts/ensayo-prod.mjs
 import { chromium } from "playwright";
 import fs from "fs";
 
@@ -175,7 +173,6 @@ try {
   say("cert text slice: " + certTxt.slice(0, 400).replace(/\n/g, " | "));
   await role(true);
   await page.waitForSelector(".cert", { timeout: 20000 });
-  // DNDA field should prefill from journal
   await page.waitForFunction(() => /DNDA/.test(document.querySelector(".cert ~ .sheet input, .sheet input")?.value || ""), null, { timeout: 15000 }).catch(() => {});
   const dndaVal = await page.locator("input").filter({ has: page.locator("xpath=..") }).nth(0).inputValue().catch(() => "");
   say("DNDA prefill: " + dndaVal);
@@ -204,8 +201,7 @@ try {
   await page.waitForTimeout(2000);
   const past = await page.locator("#resenas").innerText();
   if (!/avances claros en cada etapa/i.test(past)) throw new Error("review not visible after publish: " + past.slice(0, 400));
-  if (/ejemplo|example/i.test(past) && /avances claros/.test(past) === false) { /* ignore */ }
-  // sample reviews must not show the word as a tag; the new review text shouldn't include it
+  if (/ejemplo|example/i.test(past) && /avances claros/.test(past) === false) { }
   await shot("14-resena-publicada");
   say("review published, section: " + past.slice(0, 300).replace(/\n/g, " | "));
 
@@ -215,18 +211,15 @@ try {
   const menu = await page.locator(".pm-menu").innerText().catch(() => "");
   say("menu: " + menu.replace(/\s+/g, " ").slice(0, 400));
   await shot("15-menu-saldo");
-  // If under $15, tap the faucet
   const bal = await page.evaluate(async () => {
     const addr = window.__CENAME_ADDR;
     return addr || document.body.innerText;
   }).catch(() => "");
-  // Try to read a $ amount from the open menu
   const m = menu.match(/US\$\s*([\d.,]+)/) || menu.match(/([\d.,]+)\s*USDC/) || menu.match(/([\d.,]+)/);
   say("parsed menu balance hint: " + (m && m[0]));
 
   const addBtn = page.getByRole("button", { name: /Cargar USDC de prueba/ });
   if (await addBtn.count()) {
-    // Always top up once so the rehearsal account has plenty for 3 more $5 commissions
     await addBtn.click();
     await waitIdle();
     await grab("faucet_topup");
