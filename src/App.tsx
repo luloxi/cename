@@ -159,7 +159,10 @@ function useProfile(slug: string | null, tick: number) {
   const [local, setLocal] = useState<Partial<Artist> | null>(() => JSON.parse(localStorage.getItem(LOCAL_ARTIST) || "null"));
   useEffect(() => { if (!slug) return; API.getProfile(slug).then(setRemote).catch(() => setRemote(null)); }, [slug, tick]);
   const isKatho = slug === KATHO_SLUG;
-  const published: API.ProfileView | null = remote === undefined ? (isKatho ? { ...KATHO, canEdit: false, hasGoogle: true } : null) : remote;
+  const kathoFallback: API.ProfileView = { ...KATHO, canEdit: false, hasGoogle: true };
+  const published: API.ProfileView | null = remote === undefined
+    ? (isKatho ? kathoFallback : null)
+    : (remote || (isKatho ? kathoFallback : null));
   const artist: Artist | null = published ? { ...published, ...(isKatho && local ? local : {}) } : null;
   const saveLocal = (v: Partial<Artist> | null) => { if (v) localStorage.setItem(LOCAL_ARTIST, JSON.stringify(v)); else localStorage.removeItem(LOCAL_ARTIST); setLocal(v); };
   return { artist, published, loading: remote === undefined && !isKatho, local: isKatho ? local : null, saveLocal, isKatho };
@@ -224,7 +227,7 @@ export default function App() {
   const signer: S.Signer | null = useMemo(() => wallet ?? (demo ? S.localSigner(role === "collector" ? demo.collector : demo.artist) : null), [wallet, demo, role]);
   const demoAddrs = useMemo(() => demo ? { collector: Keypair.fromSecret(demo.collector).publicKey(), artist: Keypair.fromSecret(demo.artist).publicKey() } : null, [demo]);
   const mine = useMemo(() => [wallet?.address, demoAddrs?.collector, demoAddrs?.artist].filter(Boolean) as string[], [wallet, demoAddrs]);
-  const artistName = P.artist?.name.split(/[\s·]/)[0] === "Kathonejo" ? "Katho" : P.artist?.name || t.artist;
+  const artistName = P.artist?.name?.split(/[\s·]/)[0] === "Kathonejo" ? "Katho" : P.artist?.name || t.artist;
   const artistAddrs = useMemo(() => [P.artist?.address, ...(P.isKatho ? [KATHO.address, demoAddrs?.artist] : [])].filter(Boolean) as string[], [P.artist?.address, P.isKatho, demoAddrs]);
   const [names, setNames] = useState<Record<string, string>>({});
   const resolve = (a: string) => { if (names[a] !== undefined) return; setNames((n) => ({ ...n, [a]: "" })); API.byAddress(a).then((r) => r && setNames((n) => ({ ...n, [a]: r.name }))); };
@@ -889,7 +892,12 @@ function DeliverForm({ t, busy, label, intro, onSend, run, dnda }: any) {
       <p>{intro}</p>
       <label>{t.workLink}<input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" required /></label>
       <label className="file">{t.fileOpt}<input type="file" accept="image/*,application/pdf,application/zip" onChange={onFile} /></label>
-      {hash && <p className="mono small wrap">{hash}</p>}
+      {hash && (
+        <details className="tech-details">
+          <summary>{t.fileFingerprintOk}</summary>
+          <p className="mono small wrap">{hash}</p>
+        </details>
+      )}
       {dnda && <div className="dnda">
         <p className="label">{t.dndaTitle}</p>
         <p className="small">{t.dndaText} <a href="/manual-dnda" target="_blank" rel="noreferrer">{t.dndaManualLink}</a> · <a href="/tokenizacion" target="_blank" rel="noreferrer">{t.tokenLink}</a></p>
@@ -963,15 +971,26 @@ function Ticket({ id, t, signer, run, setToast, tick, busy, demo, nameOf, resolv
           <div><dt>{t.deadline}</dt><dd>{st === 5 || st === 6 ? t.fulfilled : st === 7 || expired ? t.expiredLc : t.expiresIn(fmtLeft(t, left))}</dd></div>
           <div><dt>{t.royalties}</dt><dd>{c.royalty_bps / 100}%</dd></div>
           {c.escrow && <div><dt>{t.feeLabel}</dt><dd data-testid="fee-ticket">{t.feeValue}</dd></div>}
-          {c.escrow && <div><dt>{t.escrowAt}</dt><dd><a href={accLink(c.escrow)} target="_blank" rel="noreferrer">Trustless Work</a></dd></div>}
+          {c.escrow && <div><dt>{t.escrowAt}</dt><dd>{t.protectedPayHint}</dd></div>}
           {snap?.shipping === "coordinate" && <div className="full"><dt>{t.shipH}</dt><dd>{t.shipCoordNote}</dd></div>}
           {snap?.shipping === "none" && isPhysical({ title: c.title }) && <div><dt>{t.shipH}</dt><dd>{t.shipNo}</dd></div>}
         </dl>
+        {c.escrow && (
+          <details className="tech-details">
+            <summary>{t.techDetails}</summary>
+            <dl className="kv tech-kv">
+              <div><dt>{t.escrowAt}</dt><dd><a href={accLink(c.escrow)} target="_blank" rel="noreferrer">{t.setExplorer}</a></dd></div>
+            </dl>
+          </details>
+        )}
         {snap?.hash && (
           <details className="artist-terms">
             <summary>{t.termsAccepted}</summary>
             {snap.text && <div className="terms-preview-body">{snap.text.split(/\n\n+/).map((para: string, i: number) => <p key={i}>{para}</p>)}</div>}
-            <p className="terms-hash mono">{snap.hash.slice(0, 16)}…</p>
+            <details className="tech-details nested">
+              <summary>{t.termsHashLabel}</summary>
+              <p className="terms-hash mono">{snap.hash}</p>
+            </details>
           </details>
         )}
         {isCollector && st === 6 && P?.artist?.slug && <p className="small"><a href={`/@${P.artist.slug}#resenas`}>{t.writeReview}</a></p>}
@@ -1019,7 +1038,11 @@ function Ticket({ id, t, signer, run, setToast, tick, busy, demo, nameOf, resolv
         {logs.length > 0 && (
           <div className="diary">
             <p className="label">{t.diary}</p>
-            <ul>{logs.map((l) => <li key={l.hash}><span className="mono small">{l.at ? hora(new Date(l.at)) : ""}</span> {l.step}. <a href={txLink(l.hash)} target="_blank" rel="noreferrer">{t.seeLc}</a></li>)}</ul>
+            <ul className="diary-human">{logs.map((l) => <li key={l.hash}><span className="small">{l.at ? hora(new Date(l.at)) : ""}</span> {l.step}</li>)}</ul>
+            <details className="tech-details">
+              <summary>{t.diaryTech}</summary>
+              <ul>{logs.map((l) => <li key={`tx-${l.hash}`}><span className="mono small">{l.at ? hora(new Date(l.at)) : ""}</span> {l.step}. <a href={txLink(l.hash)} target="_blank" rel="noreferrer">{t.seeLc}</a></li>)}</ul>
+            </details>
           </div>
         )}
       </section>
@@ -1049,11 +1072,17 @@ function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: 
         <dl className="typed-list">
           <div><dt>{t.artistLc}</dt><dd>{nameOf(c.artist)}</dd></div>
           <div><dt>{t.belongsTo}</dt><dd>{nameOf(c.owner)}</dd></div>
-          <div className="full"><dt>{t.fingerprint}</dt><dd className="mono small wrap">{c.work_hash}</dd></div>
           <div className="full"><dt>{t.registry}</dt><dd>{c.registry || t.noRegistry}</dd></div>
         </dl>
         {P.isKatho ? <img className="seal" src="/katho/sello.webp" alt={t.stampAlt} width={120} height={120} /> : <span className="seal seal-text" aria-hidden>CENAME</span>}
-        <p className="small"><a href={accLink(verifyOn)} target="_blank" rel="noreferrer">{t.verify}</a> · <a href="/tokenizacion">{t.tokenLink}</a></p>
+        <p className="small"><a href="/tokenizacion">{t.tokenLink}</a></p>
+        <details className="tech-details">
+          <summary>{t.techDetails}</summary>
+          <dl className="kv tech-kv">
+            <div className="full"><dt>{t.fingerprint}</dt><dd className="mono small wrap">{c.work_hash}</dd></div>
+          </dl>
+          <p className="small"><a href={accLink(verifyOn)} target="_blank" rel="noreferrer">{t.verify}</a></p>
+        </details>
       </section>
       <section className="sheet">
         <details>
@@ -1444,7 +1473,12 @@ function Journal({ id, t, isArtist, run, tick, signer, artistAddr }: any) {
             <span className="mono small">{hora(new Date(e.at))} · <b>{t.jKinds[e.kind]}</b></span>
             {e.text && <p>{e.text}</p>}
             {e.img && <a href={e.img} target="_blank" rel="noreferrer"><img src={e.img} alt={e.text || t.jKinds.sketch} loading="lazy" /></a>}
-            {e.hash && <span className="mono small wrap">{e.hash}</span>}
+            {e.hash && (
+              <details className="tech-details nested">
+                <summary>{t.techDetails}</summary>
+                <span className="mono small wrap">{e.hash}</span>
+              </details>
+            )}
           </li>
         ))}
       </ul>
@@ -1548,7 +1582,7 @@ function useFollows(tick: number) {
 }
 function FollowButton({ t, slug, signer, run, setEnterOpen, setToast, tick, me }: any) {
   const f = useFollows(tick);
-  const on = !!f?.slugs.includes(slug);
+  const on = !!f?.slugs?.includes(slug);
   const toggle = () => {
     if (!signer && !me.session) { setEnterOpen(true); return setToast({ msg: t.enterToFollowArtist }); }
     run(on ? t.unfollowing : t.following, async () => {
@@ -1907,13 +1941,26 @@ function Settings(ctx: any) {
       {s && <p>{selfName(me, signer)}</p>}
       {signer && (
         <dl className="kv">
-          <div><dt>{t.balanceLabel}</dt><dd>{bal === undefined ? "…" : bal === null || bal === -1 ? t.noUsdc : `${money(bal)} · ${fmt(bal)} USDC`}</dd></div>
-          <div><dt>{t.setWallet}</dt><dd className="mono wrap">{signer.address} <a href={accLink(signer.address)} target="_blank" rel="noreferrer">{t.setExplorer}</a></dd></div>
-          <div><dt>{t.setNetwork}</dt><dd>Stellar Testnet</dd></div>
-          <div><dt>{t.setContract}</dt><dd className="mono wrap">{CONTRACT_ID} <a href={accLink(CONTRACT_ID)} target="_blank" rel="noreferrer">{t.setExplorer}</a></dd></div>
+          <div><dt>{t.balanceLabel}</dt><dd>{bal === undefined ? "…" : bal === null || bal === -1 ? t.noUsdc : money(bal)}</dd></div>
+          <div><dt>{t.setNetwork}</dt><dd>{t.setNetworkName}</dd></div>
         </dl>
       )}
-      {!signer && <dl className="kv"><div><dt>{t.setNetwork}</dt><dd>Stellar Testnet</dd></div><div><dt>{t.setContract}</dt><dd className="mono wrap">{CONTRACT_ID} <a href={accLink(CONTRACT_ID)} target="_blank" rel="noreferrer">{t.setExplorer}</a></dd></div></dl>}
+      <details className="tech-details">
+        <summary>{t.techDetails}</summary>
+        {signer ? (
+          <dl className="kv tech-kv">
+            <div><dt>{t.balanceLabel}</dt><dd>{bal === undefined ? "…" : bal === null || bal === -1 ? t.noUsdc : `${fmt(bal)} USDC`}</dd></div>
+            <div><dt>{t.setWallet}</dt><dd className="mono wrap">{signer.address} <a href={accLink(signer.address)} target="_blank" rel="noreferrer">{t.setExplorer}</a></dd></div>
+            <div><dt>{t.setNetwork}</dt><dd>{t.setNetworkName}</dd></div>
+            <div><dt>{t.setContract}</dt><dd className="mono wrap">{CONTRACT_ID} <a href={accLink(CONTRACT_ID)} target="_blank" rel="noreferrer">{t.setExplorer}</a></dd></div>
+          </dl>
+        ) : (
+          <dl className="kv tech-kv">
+            <div><dt>{t.setNetwork}</dt><dd>{t.setNetworkName}</dd></div>
+            <div><dt>{t.setContract}</dt><dd className="mono wrap">{CONTRACT_ID} <a href={accLink(CONTRACT_ID)} target="_blank" rel="noreferrer">{t.setExplorer}</a></dd></div>
+          </dl>
+        )}
+      </details>
       <CashOut {...ctx} />
       <h3>{t.setMoneyH}</h3>
       <p>{t.setMoney}</p>

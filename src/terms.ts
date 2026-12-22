@@ -63,41 +63,41 @@ export function cleanTerms(t?: ArtistTerms | null): ArtistTerms | undefined {
 export function contractRules(lang: "es" | "en"): string {
   const es = ESCROW_PROVIDER === "trustless"
     ? {
-      pay: "Pago. Quien encarga deposita el 100% en escrow y se libera por hitos. Lo que todavía no se liberó puede volver según las reglas de ese escrow; lo ya liberado no vuelve.",
-      ext: "Plazo. El plazo queda fijado al firmar. Este escrow no incluye una prórroga oficial en el contrato.",
-      delivery: "Entrega. Las reglas de reembolso y de cierre las aplica el escrow activo; no se pueden cambiar en estos términos.",
-      cert: "Certificado. El certificado de origen se emite según el flujo de este escrow, cuando corresponde según su propia lógica.",
+      pay: "Pago. Quien encarga deja el 100% guardado y se libera por etapas. Lo que todavía no se liberó puede volver según esas reglas. Lo ya liberado no vuelve.",
+      ext: "Plazo. El plazo queda fijado al firmar. Este pago protegido no incluye una prórroga oficial en las reglas de la plataforma.",
+      delivery: "Entrega. Las reglas de reembolso y de cierre las aplica el pago protegido activo. No se pueden cambiar en estos términos.",
+      cert: "Certificado. El certificado de origen se emite según el flujo del pago protegido, cuando corresponde.",
     }
     : {
-      pay: "Pago. Quien encarga deposita el 100% en el contrato y se libera en 4 tramos de 25%: al aceptar el presupuesto, al aprobar los bocetos, al entregar el JPG y al aprobar los finales. El primer 25% no se reembolsa una vez que el artista acepta el presupuesto. Los otros tramos sí, hasta que se liberan: si vence el plazo, vuelve todo lo que todavía no se liberó. Lo ya liberado no vuelve. Antes de que el artista acepte, se puede recuperar el 100% si vence el plazo.",
-      ext: "Plazo y prórroga. El artista puede pedir una nueva fecha, con un motivo. Solo vale si quien encargó la acepta en el contrato. Si la rechaza, queda el plazo original. Los reembolsos siguen la fecha vigente.",
+      pay: "Pago. Quien encarga deja el 100% guardado y se libera en 4 tramos de 25%: al aceptar el presupuesto, al aprobar los bocetos, al entregar el JPG y al aprobar los finales. El primer 25% no se reembolsa una vez que el artista acepta el presupuesto. Los otros tramos sí, hasta que se liberan: si vence el plazo, vuelve todo lo que todavía no se liberó. Lo ya liberado no vuelve. Antes de que el artista acepte, se puede recuperar el 100% si vence el plazo.",
+      ext: "Plazo y prórroga. El artista puede pedir una nueva fecha, con un motivo. Solo vale si quien encargó la acepta en las reglas de la plataforma. Si la rechaza, queda el plazo original. Los reembolsos siguen la fecha vigente.",
       delivery: "Entrega. Cuando el artista entregó los finales dentro del plazo, ya no se puede pedir reembolso: solo queda aprobarlos.",
-      cert: "Certificado. Al aprobar los finales nace un certificado de origen digital a nombre de quien encargó, en el mismo paso del contrato.",
+      cert: "Certificado. Al aprobar los finales nace un certificado de origen digital a nombre de quien encargó.",
     };
   const en = ESCROW_PROVIDER === "trustless"
     ? {
-      pay: "Payment. The collector deposits 100% in escrow, released in stages. Whatever has not yet been released can come back under that escrow's rules; what was already released does not.",
-      ext: "Deadline. The deadline is set when the commission is signed. This escrow has no official extension in the contract.",
-      delivery: "Delivery. Refund and close-out rules are those of the active escrow; they cannot be changed in these terms.",
-      cert: "Certificate. A certificate of origin is issued according to this escrow's own flow.",
+      pay: "Payment. The collector leaves 100% held and it is released in stages. Whatever has not yet been released can come back under those rules. What was already released does not.",
+      ext: "Deadline. The deadline is set when the commission is signed. This protected payment has no official extension in the platform rules.",
+      delivery: "Delivery. Refund and close-out rules are those of the active protected payment. They cannot be changed in these terms.",
+      cert: "Certificate. A certificate of origin is issued according to the protected payment flow.",
     }
     : {
-      pay: "Payment. The collector deposits 100% in the contract, released in four 25% stages: when the artist accepts the budget, when the sketches are approved, when the JPG is delivered, and when the finals are approved. The first 25% is not refundable once the artist accepts the budget. The other stages are, until they are released: if the deadline passes, whatever has not yet been released comes back. What was already released does not. Before the artist accepts, 100% can be recovered if the deadline passes.",
-      ext: "Deadline and extension. The artist can request a new date, with a reason. It only applies if the collector accepts it in the contract. If they decline, the original deadline stands. Refunds follow the current deadline.",
+      pay: "Payment. The collector leaves 100% held, released in four 25% stages: when the artist accepts the budget, when the sketches are approved, when the JPG is delivered, and when the finals are approved. The first 25% is not refundable once the artist accepts the budget. The other stages are, until they are released: if the deadline passes, whatever has not yet been released comes back. What was already released does not. Before the artist accepts, 100% can be recovered if the deadline passes.",
+      ext: "Deadline and extension. The artist can request a new date, with a reason. It only applies if the collector accepts it under the platform rules. If they decline, the original deadline stands. Refunds follow the current deadline.",
       delivery: "Delivery. Once the artist has delivered the finals within the deadline, a refund can no longer be requested: only approval remains.",
-      cert: "Certificate. When the finals are approved, a digital certificate of origin is issued in the collector's name, in the same contract step.",
+      cert: "Certificate. When the finals are approved, a digital certificate of origin is issued in the collector's name.",
     };
   const x = lang === "en" ? en : es;
   const net = lang === "en"
-    ? "Test network. CENAME currently runs on Stellar's test network. Test dollars have no real value."
-    : "Red de prueba. CENAME funciona hoy en la red de prueba de Stellar. Los dólares de prueba no tienen valor real.";
+    ? "Test money. CENAME currently runs with test dollars. They have no real value."
+    : "Dinero de prueba. CENAME funciona hoy con dólares de prueba. No tienen valor real.";
   return `${x.pay}\n\n${x.ext}\n\n${x.delivery}\n\n${x.cert}\n\n${net}`;
 }
 
 export function contractNote(lang: "es" | "en"): string {
   return lang === "en"
-    ? "The rules above are imposed by the CENAME contract and cannot be changed by the text below."
-    : "Las reglas de arriba las impone el contrato de CENAME y no se pueden cambiar con el texto de abajo.";
+    ? "The rules above are set by the CENAME platform and cannot be changed by the text below."
+    : "Las reglas de arriba las fija la plataforma CENAME y no se pueden cambiar con el texto de abajo.";
 }
 
 function builderExtras(b: TermsBuilder, lang: "es" | "en"): string {
@@ -129,7 +129,7 @@ function builderExtras(b: TermsBuilder, lang: "es" | "en"): string {
     return `Revisions. ${rev}\n\nUse. ${com} ${cred}\n\nReproduction. ${rep}\n\nShipping. ${ship}\n\nRoyalties. ${roy}`;
   }
   const rev = b.revisions === 0
-    ? "El precio no incluye revisiones; cualquier pase extra se acuerda aparte."
+    ? "El precio no incluye revisiones. Cualquier pase extra se acuerda aparte."
     : b.revisions === 1
       ? "El precio incluye 1 revisión de los bocetos o de los finales."
       : `El precio incluye ${b.revisions} revisiones de los bocetos o de los finales.`;

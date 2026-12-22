@@ -113,8 +113,8 @@ export function CashOut({ t, lang, signer, me, setEnterOpen }: any) {
       ) : (
         <>
           <dl className="kv">
-            {rate?.available && <div><dt>{t.gaianRate}</dt><dd>1 USDC ≈ {Number(rate.exchangeRate).toLocaleString(lang === "en" ? "en-US" : "es-AR", { maximumFractionDigits: 2 })} ARS</dd></div>}
-            <div><dt>{t.balanceLabel}</dt><dd>{bal === null ? "…" : bal.toFixed(2) + " USDC"}</dd></div>
+            {rate?.available && <div><dt>{t.gaianRate}</dt><dd>1 US$ ≈ {Number(rate.exchangeRate).toLocaleString(lang === "en" ? "en-US" : "es-AR", { maximumFractionDigits: 2 })} ARS</dd></div>}
+            <div><dt>{t.balanceLabel}</dt><dd>{bal === null ? "…" : `US$ ${bal.toFixed(2)}`}</dd></div>
           </dl>
           {(phase === "form" || phase === "quoted") && (
             <div className="cashout-form">
@@ -133,12 +133,16 @@ export function CashOut({ t, lang, signer, me, setEnterOpen }: any) {
           {quote && (phase === "quoted" || phase === "paying") && (
             <div className="cashout-quote">
               <dl className="kv">
-                <div><dt>{t.gaianYouPay}</dt><dd>{Number(quote.settlementAmount).toFixed(2)} USDC</dd></div>
+                <div><dt>{t.gaianYouPay}</dt><dd>US$ {Number(quote.settlementAmount).toFixed(2)}</dd></div>
                 <div><dt>{t.gaianYouGet}</dt><dd>{quote.fiatAmount ?? amount} {quote.fiatCurrency}</dd></div>
                 <div><dt>{t.gaianRate}</dt><dd>{quote.exchangeRate}</dd></div>
-                {quote.protocolFeeUsd && <div><dt>{t.gaianFee}</dt><dd>{quote.protocolFeeUsd} USD</dd></div>}
+                {quote.protocolFeeUsd && <div><dt>{t.gaianFee}</dt><dd>US$ {quote.protocolFeeUsd}</dd></div>}
                 {quote.qrInfo?.beneficiaryName && <div><dt>{t.gaianTo}</dt><dd>{quote.qrInfo.beneficiaryName}</dd></div>}
               </dl>
+              <details className="tech-details nested">
+                <summary>{t.techDetails}</summary>
+                <p className="small mono wrap">{Number(quote.settlementAmount).toFixed(2)} USDC</p>
+              </details>
               {phase === "quoted" && <p className="small">{left > 0 ? t.gaianExpires(left) : t.gaianExpired}</p>}
               <div className="cashout-actions">
                 {phase === "quoted" && left > 0 && <button type="button" className="btn ink" disabled={busy} onClick={pay}>{t.gaianPay}</button>}
