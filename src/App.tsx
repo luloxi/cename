@@ -3,7 +3,7 @@ import { Keypair } from "@stellar/stellar-sdk";
 import * as S from "./stellar";
 import * as API from "./api";
 import { escrow, EscrowError } from "./escrow";
-import { CONTRACT_ID, DEMO_VIDEO_POSTER, DEMO_VIDEO_URL, DEMO_VIDEO_YOUTUBE, CAL_URL, accLink, txLink } from "./config";
+import { CONTRACT_ID, DEMO_VIDEO_YT_ID, DEMO_VIDEO_YOUTUBE, CAL_URL, accLink, txLink } from "./config";
 import { COPY_KEYS, KATHO, KATHO_SLUG, KINDS, KIND_IDS, LIMITS, MAX_KINDS, SLUG_RE, checkProfile, isPhysical, kindsOf, type Artist, type CommissionType, type CopyKey, type LinkItem } from "./artist";
 import { DICTS, err, setLangGlobal, type Lang, type T } from "./i18n";
 import { DNDA, TOKEN, type Page } from "./content";
@@ -1722,10 +1722,10 @@ function Directory({ t, lang }: any) {
 
 function FeaturedArtists({ t, lang }: { t: T; lang: Lang }) {
   const { cards } = useDirectory();
-  const some = (cards || []).slice(0, 2);
+  const some = (cards || []).slice(0, 3);
   if (!some.length) return null;
   return (
-    <section className="sheet featured">
+    <section className="land-band featured">
       <p className="label">{t.landFeatured}</p>
       <div className="dir-grid strip">{some.map((c) => <DirCardView key={c.slug} c={c} t={t} lang={lang} />)}</div>
       <a className="btn wide" href="/artistas">{t.landSeeAll}</a>
@@ -1995,6 +1995,7 @@ function fitLandingHero(root: HTMLElement) {
   const cs = getComputedStyle(root);
   const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
   const budget = Math.max(120, avail - pad);
+  const sideBySide = getComputedStyle(root).display === "grid" && root.clientWidth >= 860;
   const box = (el: HTMLElement) => {
     const s = getComputedStyle(el);
     return el.offsetHeight + parseFloat(s.marginTop) + parseFloat(s.marginBottom);
@@ -2007,7 +2008,8 @@ function fitLandingHero(root: HTMLElement) {
   const fits = (fs: number, withCta: boolean) => {
     apply(fs);
     if (overflowX()) return false;
-    return box(h1) + box(claim) + (withCta && cta ? box(cta) : 0) <= budget;
+    const body = sideBySide ? Math.max(box(h1), box(claim)) : box(h1) + box(claim);
+    return body + (withCta && cta ? box(cta) : 0) <= budget;
   };
   const search = (withCta: boolean) => {
     let lo = 36, hi = Math.min(320, Math.floor(budget * 0.55)), best = 36;
@@ -2048,46 +2050,79 @@ function Landing(ctx: any) {
           <a className="btn" href="/crear?artista=1">{t.landCtaArtist}</a>
         </div>
       </section>
-      <section className="sheet steps">
+      <section className="land-band steps">
         <p className="label">{t.landStepsKicker}</p>
         <ol className="steps-list">
           {t.landSteps.map(([h, p]: [string, string], i: number) => (<li key={i}><span className="step-n" aria-hidden>{i + 1}</span><div><h3>{h}{(i === 1 || i === 2) && <CenameMark className="seal-mark" />}</h3><p>{p}</p></div></li>))}
         </ol>
       </section>
+      <LandDemo t={t} lang={ctx.lang} />
       <FeaturedArtists t={t} lang={ctx.lang} />
-      <section className="sheet cta-artist land-ars" data-testid="land-ars">
-        <p className="label">{t.landArsKicker}</p>
-        <h2 className="h">{t.landArsH}</h2>
-        <p>{t.landArsP}</p>
+      <section className="land-band land-split">
+        <div className="land-ars" data-testid="land-ars">
+          <p className="label">{t.landArsKicker}</p>
+          <h2 className="h">{t.landArsH}</h2>
+          <p>{t.landArsP}</p>
+        </div>
+        <div className="land-artist">
+          <p className="label">{t.landArtistKicker}</p>
+          <h2 className="h">{t.landArtistH}</h2>
+          <p>{t.landArtistP}</p>
+          <div className="cta-row"><a className="btn ink" href="/crear?artista=1">{t.landCtaArtist}</a><a className="btn" href="/mis-encargos">{t.myCommissions}</a></div>
+        </div>
       </section>
-      <section className="sheet cta-artist">
-        <p className="label">{t.landArtistKicker}</p>
-        <h2 className="h">{t.landArtistH}</h2>
-        <p>{t.landArtistP}</p>
-        <div className="cta-row"><a className="btn ink" href="/crear?artista=1">{t.landCtaArtist}</a><a className="btn" href="/mis-encargos">{t.myCommissions}</a></div>
-      </section>
-      <LandDemo t={t} />
     </>
   );
 }
 
-function LandDemo({ t }: { t: T }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  if (!DEMO_VIDEO_URL) return null;
-  const arm = () => {
-    const el = ref.current;
-    if (!el || el.getAttribute("src")) return;
-    el.src = DEMO_VIDEO_URL;
-    el.load();
-  };
+type CcMode = "es" | "en" | "off";
+
+function LandDemo({ t, lang }: { t: T; lang: Lang }) {
+  const [cc, setCc] = useState<CcMode>(lang);
+  useEffect(() => { setCc(lang); }, [lang]);
+  const src = useMemo(() => {
+    const q = new URLSearchParams({ rel: "0", modestbranding: "1", hl: cc === "off" ? lang : cc });
+    if (cc === "off") q.set("cc_load_policy", "0");
+    else {
+      q.set("cc_load_policy", "1");
+      q.set("cc_lang_pref", cc);
+    }
+    return `https://www.youtube.com/embed/${DEMO_VIDEO_YT_ID}?${q}`;
+  }, [cc, lang]);
   return (
-    <section className="sheet land-demo">
-      <p className="label">{t.landDemoKicker}</p>
-      <h2 className="h">{t.landDemoH}</h2>
-      <div className="land-demo-frame">
-        <video ref={ref} controls preload="none" playsInline poster={DEMO_VIDEO_POSTER || undefined} onPointerDown={arm} onPlay={arm} />
+    <section className="land-band land-demo">
+      <div className="land-demo-head">
+        <div>
+          <p className="label">{t.landDemoKicker}</p>
+          <h2 className="h">{t.landDemoH}</h2>
+        </div>
+        <div className="land-demo-cc" role="group" aria-label={t.landDemoCc}>
+          <span className="land-demo-cc-label">{t.landDemoCc}</span>
+          {(["es", "en", "off"] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              className="land-demo-cc-btn"
+              aria-pressed={cc === mode}
+              onClick={() => setCc(mode)}
+            >
+              {mode === "off" ? t.landDemoCcOff : mode.toUpperCase()}
+            </button>
+          ))}
+        </div>
       </div>
-      {DEMO_VIDEO_YOUTUBE ? <p className="small"><a href={DEMO_VIDEO_YOUTUBE} target="_blank" rel="noreferrer">{t.landDemoYt} ↗</a></p> : null}
+      <div className="land-demo-frame">
+        <iframe
+          key={src}
+          src={src}
+          title={t.landDemoH}
+          loading="lazy"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowFullScreen
+          referrerPolicy="strict-origin-when-cross-origin"
+        />
+      </div>
+      <p className="small"><a href={DEMO_VIDEO_YOUTUBE} target="_blank" rel="noreferrer">{t.landDemoYt} ↗</a></p>
     </section>
   );
 }
