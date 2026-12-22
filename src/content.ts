@@ -32,7 +32,7 @@ export const DNDA: Record<"es" | "en", Page> = {
       { h: "2. Prepará lo que te piden", p: ["Imágenes de la obra, una ficha técnica (título, autor, medidas, técnica, material), tus datos (nombre o seudónimo, CUIL/CUIT) y los comprobantes de pago del arancel y la tasa. Los montos cambian: revisalos en la página oficial antes de pagar."], src: [S.dndaExhib] },
       { h: "3. Inicialo en TAD", p: ["Entrá a Trámites a Distancia (TAD), buscá «Inscripción de obra publicada – Artística», completá los datos y subí la documentación. Vas a recibir un número de expediente electrónico: anotalo."], src: [S.tad, S.dndaExhib] },
       { h: "4. Entregá la obra", p: ["Si elegiste depósito digital, te llega un aviso para cargar la obra en línea. Si no, imprimís los archivos del expediente y presentás o enviás la obra a la DNDA. Si hay algo para corregir, TAD te manda una tarea de subsanación; si no, te otorga el certificado."], src: [S.dndaExhib] },
-      { h: "5. Asocialo en CENAME", p: ["Al entregar los finales, cargá el número de expediente o registro en el campo DNDA. Cuando el coleccionista aprueba y nace el certificado, lo unís en la red con «Unir al certificado»: queda guardado junto a la huella de la obra, a la vista de cualquiera."] },
+      { h: "5. Asocialo en CENAME", p: ["Al entregar los finales, cargá el número de expediente o registro en el campo DNDA. Cuando el coleccionista aprueba y nace el certificado, lo unís con «Unir al certificado»: queda guardado junto a la huella de la obra, a la vista de cualquiera."] },
     ],
     note: "Esta guía resume la información oficial de argentina.gob.ar consultada en noviembre de 2026. Ante cualquier duda, manda lo que dice la DNDA.",
   },
@@ -44,7 +44,7 @@ export const DNDA: Record<"es" | "en", Page> = {
       { h: "2. Get the documents ready", p: ["Images of the work, a technical sheet (title, author, size, technique, material), your details (name or pseudonym, CUIL/CUIT) and the payment receipts for the fee and the tax. Amounts change: check them on the official page before paying."], src: [S.dndaExhib] },
       { h: "3. Start it on TAD", p: ["Go to Trámites a Distancia (TAD), search for “Inscripción de obra publicada – Artística”, fill in the data and upload the documents. You get an electronic file number: write it down."], src: [S.tad, S.dndaExhib] },
       { h: "4. Deliver the work", p: ["If you chose digital deposit, you'll get a notice to upload the work online. Otherwise, print the file documents and submit or mail the work to the DNDA. If something needs fixing, TAD sends you a correction task; if not, it issues the certificate."], src: [S.dndaExhib] },
-      { h: "5. Link it in CENAME", p: ["When you deliver the finals, enter the file or registration number in the DNDA field. Once the collector approves and the certificate is born, link it on-chain with “Link to the certificate”: it is stored next to the work's fingerprint, visible to anyone."] },
+      { h: "5. Link it in CENAME", p: ["When you deliver the finals, enter the file or registration number in the DNDA field. Once the collector approves and the certificate is born, link it with “Link to the certificate”: it is stored next to the work's fingerprint, visible to anyone."] },
     ],
     note: "This guide summarizes the official information on argentina.gob.ar as checked in November 2026. If in doubt, the DNDA's own pages prevail.",
   },
@@ -53,12 +53,12 @@ export const DNDA: Record<"es" | "en", Page> = {
 export const TOKEN: Record<"es" | "en", Page> = {
   es: {
     kicker: "para artistas", title: "¿Qué es la tokenización?",
-    lede: "Tokenizar una obra es representar derechos sobre ella (la propiedad, una parte o lo que genere) con tokens en una blockchain, que se pueden transferir y verificar. En Argentina la CNV regula un sandbox para eso (RG 1069/2025 y 1150/2026), con casos ya autorizados. El certificado de CENAME es un registro de origen, no un valor negociable: es el primer paso de esa historia documentada.",
-    ledePlain: "Es una forma de vender derechos sobre tu obra —toda, una parte, o lo que genere— con reglas claras y de manera verificable. En Argentina hay un marco oficial para hacerlo, y ya se autorizaron casos. El certificado de CENAME deja por escrito el origen de tu obra: no es un título para vender en el mercado, pero es el primer paso de esa historia documentada.",
+    lede: "Tokenizar una obra es representar derechos sobre ella (la propiedad, una parte o lo que genere) de forma digital, transferible y verificable. En Argentina la CNV regula un entorno de prueba para eso (RG 1069/2025 y 1150/2026), con casos ya autorizados. El certificado de CENAME es un registro de origen, no un valor negociable: es el primer paso de esa historia documentada.",
+    ledePlain: "Es una forma de vender derechos sobre tu obra (toda, una parte, o lo que genere) con reglas claras y de manera verificable. En Argentina hay un marco oficial para hacerlo, y ya se autorizaron casos. El certificado de CENAME deja por escrito el origen de tu obra: no es un título para vender en el mercado, pero es el primer paso de esa historia documentada.",
     secs: [
       { h: "El marco de la CNV en Argentina",
         plain: [
-        "En Argentina, el organismo que regula el mercado de valores armó un marco oficial —todavía en etapa de prueba— para que se puedan vender derechos sobre bienes reales, como una obra, con reglas claras y supervisión. Eso se hace a través de plataformas inscriptas en un registro público. Estar en ese registro no es una licencia ni una garantía del organismo.",
+        "En Argentina, el organismo que regula el mercado de valores armó un marco oficial, todavía en etapa de prueba, para que se puedan vender derechos sobre bienes reales, como una obra, con reglas claras y supervisión. Eso se hace a través de plataformas inscriptas en un registro público. Estar en ese registro no es una licencia ni una garantía del organismo.",
         "CENAME no vende esos derechos ni hace esa operación por vos: te da el certificado de origen, que sirve como primer documento."
         ], p: [
         "La Comisión Nacional de Valores aprobó con la Resolución General 1069/2025 un régimen de tokenización: admite la representación digital de valores representativos de deuda o certificados de participación de fideicomisos financieros con oferta pública, y de cuotapartes de fondos comunes de inversión cerrados, cuando su activo subyacente son principalmente «activos del mundo real» (real world assets).",
@@ -118,12 +118,12 @@ export const TOKEN: Record<"es" | "en", Page> = {
   },
   en: {
     kicker: "for artists", title: "What is tokenization?",
-    lede: "Tokenizing an artwork means representing rights over it (ownership, a share, or a share of what it earns) as tokens on a blockchain that can be transferred and verified. In Argentina the CNV runs a sandbox for that (RG 1069/2025 and 1150/2026), with cases already approved. The CENAME certificate is a record of origin, not a security: it is the first step of that documented history.",
-    ledePlain: "It's a way to sell rights over your work —all of it, a share, or a share of what it earns— with clear rules and in a way that can be verified. Argentina has an official framework for this, and cases have already been authorized. The CENAME certificate puts the origin of your work in writing: it is not a title you can sell on the market, but it is the first step of that documented history.",
+    lede: "Tokenizing an artwork means representing rights over it (ownership, a share, or a share of what it earns) in a digital form that can be transferred and verified. In Argentina the CNV runs a trial framework for that (RG 1069/2025 and 1150/2026), with cases already approved. The CENAME certificate is a record of origin, not a security: it is the first step of that documented history.",
+    ledePlain: "It's a way to sell rights over your work (all of it, a share, or a share of what it earns) with clear rules and in a way that can be verified. Argentina has an official framework for this, and cases have already been authorized. The CENAME certificate puts the origin of your work in writing: it is not a title you can sell on the market, but it is the first step of that documented history.",
     secs: [
       { h: "The CNV framework in Argentina",
         plain: [
-        "In Argentina, the securities regulator set up an official framework —still in a trial period— so rights over real assets, such as a work, can be sold with clear rules and oversight. That happens through platforms listed in a public registry. Being on that registry is not a license or a guarantee from the regulator.",
+        "In Argentina, the securities regulator set up an official framework, still in a trial period, so rights over real assets, such as a work, can be sold with clear rules and oversight. That happens through platforms listed in a public registry. Being on that registry is not a license or a guarantee from the regulator.",
         "CENAME does not sell those rights or run that process for you: it gives you the certificate of origin, which works as a first document."
         ], p: [
         "Argentina's securities regulator (CNV) approved a tokenization regime with General Resolution 1069/2025: it allows the digital representation of debt securities or participation certificates of publicly offered financial trusts, and units of closed-end mutual funds, whose underlying assets are mainly “real world assets”.",
