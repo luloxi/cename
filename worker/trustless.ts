@@ -1,5 +1,5 @@
 import type { D1KV } from "./d1kv";
-import { Address, Contract, Keypair, Networks, StrKey, TransactionBuilder, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
+import { Account, Address, Contract, Keypair, Networks, StrKey, TransactionBuilder, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
 import { RPC_URL, USDC_ISSUER, USDC_SAC } from "../src/config";
 import { feeBump, sponsorKey, submitBump } from "./paymaster";
 import { EscrowError, HTTP_STATUS } from "../src/escrow/errors";
@@ -77,9 +77,20 @@ class TrustlessWork {
   async milestones(contractId: string): Promise<TwMilestone[]> {
     const d = await this.call<unknown[]>("GET", `/helper/get-escrow-by-contract-ids?contractIds[]=${contractId}&validateOnChain=true`);
     const e: any = Array.isArray(d) ? d.find((x: any) => x?.contractId === contractId) : null;
-    if (!e) throw new EscrowError("not_found", "escrow");
+    if (!e) return parseMilestones(await onChainMilestones(contractId));
     return parseMilestones(e.milestones);
   }
+}
+
+async function onChainMilestones(contractId: string): Promise<unknown> {
+  const sim = await new rpc.Server(RPC_URL).simulateTransaction(
+    new TransactionBuilder(new Account(Keypair.random().publicKey(), "0"), { fee: "100", networkPassphrase: Networks.TESTNET })
+      .addOperation(new Contract(contractId).call("get_escrow")).setTimeout(30).build(),
+  );
+  if (rpc.Api.isSimulationError(sim) || !sim.result) throw new EscrowError("not_found", "escrow");
+  const e: any = scValToNative(sim.result.retval);
+  if (!Array.isArray(e?.milestones)) throw new EscrowError("not_found", "escrow");
+  return e.milestones.map((m: any) => ({ ...m, amount: typeof m?.amount === "number" ? m.amount : toUnits(BigInt(String(m?.amount ?? "x"))) }));
 }
 
 function parseMilestones(raw: unknown): TwMilestone[] {
