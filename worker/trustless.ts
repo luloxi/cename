@@ -3,6 +3,7 @@ import { Address, Contract, Keypair, Networks, StrKey, TransactionBuilder, nativ
 import { RPC_URL, USDC_ISSUER, USDC_SAC } from "../src/config";
 import { feeBump, sponsorKey, submitBump } from "./paymaster";
 import { EscrowError, HTTP_STATUS } from "../src/escrow/errors";
+import { deployedContractId } from "../src/escrow/deployId";
 import {
   MILESTONE, MILESTONE_LABELS, MS_STATUS, PLATFORM_FEE_PCT, ROLE_OF, STATUS, TW_ID_BASE, USER_OPS, allowedOp, deriveStatus,
   decodeEvidence, encodeEvidence, operatorSteps, refundAmount, refundableIndexes, splitQuarters, toUnits, toView,
@@ -293,7 +294,7 @@ class TrustlessService {
           if (!deploy) return {};
           const got = await new rpc.Server(RPC_URL).getTransaction(r.hash);
           const v = got.status === "SUCCESS" && got.returnValue ? scValToNative(got.returnValue) : null;
-          return { contractId: typeof v === "string" ? v : undefined };
+          return { contractId: deployedContractId(v) };
         }
         if (r.status !== "ERROR") throw new EscrowError("provider_rejected", r.status);
       }

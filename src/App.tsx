@@ -304,7 +304,7 @@ export default function App() {
   });
   const loginKit = () => run(t.openingWallet, async () => { const w = await S.kitSigner(); setWallet(w); await API.loginWallet(w); await takeSession(); setEnterOpen(false); });
   const loginFreighter = () => run(t.openingFreighter, async () => { const w = await S.freighterSigner(); setWallet(w); localStorage.setItem("cename.wallet", "freighter"); await API.loginWallet(w); await takeSession(); setEnterOpen(false); });
-  const ctx = { t, lang: prefs.lang, signer, wallet, demo: demoAddrs, role, pickRole, setupDemo, connect, prepare, busy, tick, run, setToast, mine, nameOf, resolve, P, artistName, me: meState, signIn, enterOpen, setEnterOpen: openLogin, signOut };
+  const ctx = { t, lang: prefs.lang, toast, signer, wallet, demo: demoAddrs, role, pickRole, setupDemo, connect, prepare, busy, tick, run, setToast, mine, nameOf, resolve, P, artistName, me: meState, signIn, enterOpen, setEnterOpen: openLogin, signOut };
 
   return (
     <div className="paper">
@@ -322,7 +322,7 @@ export default function App() {
       </nav>
       {enterOpen && !meState.session && <LoginModal {...ctx} toast={toast} clearToast={() => setToast(null)} loginPassword={loginPassword} loginGoogle={loginGoogle} loginFreighter={loginFreighter} loginKit={loginKit} onClose={() => setEnterOpen(false)} />}
       {afterGoogle && meState.session && !meState.profile && <AfterLogin t={t} onCreate={() => { try { sessionStorage.removeItem(AFTER_GOOGLE_KEY); } catch {} setAfterGoogle(false); location.href = "/crear"; }} onExplore={() => { try { sessionStorage.removeItem(AFTER_GOOGLE_KEY); } catch {} setAfterGoogle(false); restoreReturn(); }} />}
-      {toast && (
+      {toast && !(toast.err && !landing && (sub.page === "encargar" || sub.page === "encargo")) && (
         <div className={`note ${toast.err ? "err" : ""}`} role="status">
           <span>{toast.msg}</span>
           {toast.hash && <a href={txLink(toast.hash)} target="_blank" rel="noreferrer">{t.seeExpert}</a>}
@@ -791,7 +791,15 @@ function Letters({ mine, tick, nameOf, t, artistName }: any) {
   );
 }
 
-function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, connect, artistName, setEnterOpen, me }: any) {
+function ActionError({ toast }: any) {
+  const ref = useRef<HTMLDivElement>(null);
+  const msg = toast?.err ? toast.msg : "";
+  useEffect(() => { if (msg) ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [msg]);
+  if (!msg) return null;
+  return <div ref={ref} className="note err action-error" role="alert" data-testid="action-error">{msg}</div>;
+}
+
+function Letter({ typeId, t, P, signer, demo, run, setToast, toast, busy, setupDemo, connect, artistName, setEnterOpen, me }: any) {
   const a: Artist = P.artist;
   const ty: CommissionType | undefined = (P.published?.types || a.types).find((x: CommissionType) => x.id === typeId);
   const [text, setText] = useState("");
@@ -848,11 +856,13 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, busy, setupDemo, co
         <ArtistTermsBox t={t} name={artistName} text={termsForLetter(renderTerms(a.terms, t === DICTS.en ? "en" : "es"), shipping, t.shipCoordNote)} />
         {signer ? (
           <><p className="small terms-ok">{t.bySigning} <a href="/terminos" target="_blank" rel="noreferrer">{t.termsLink}</a>.</p>
-          <button className="btn ink wide" disabled={!!busy} onClick={sign}>{t.signAndKeep(fmt(ty.priceUsdc))}</button></>
+          <button className="btn ink wide" disabled={!!busy} onClick={sign}>{t.signAndKeep(fmt(ty.priceUsdc))}</button>
+          <ActionError toast={toast} /></>
         ) : (
           <div className="enter">
             <p className="small">{t.toSign}</p>
             <button className="btn ink" disabled={!!busy} onClick={() => setEnterOpen(true)}>{t.login}</button>
+            <ActionError toast={toast} />
           </div>
         )}
       </section>
@@ -908,7 +918,7 @@ function DeliverForm({ t, busy, label, intro, onSend, run, dnda }: any) {
   );
 }
 
-function Ticket({ id, t, signer, run, setToast, tick, busy, demo, nameOf, resolve, artistName, P }: any) {
+function Ticket({ id, t, signer, run, setToast, toast, tick, busy, demo, nameOf, resolve, artistName, P }: any) {
   const [c, setC] = useState<S.Commission | null | undefined>(undefined);
   const [snap, setSnap] = useState<API.TermsSnap | null>(null);
   const now = useNow();
@@ -1030,6 +1040,7 @@ function Ticket({ id, t, signer, run, setToast, tick, busy, demo, nameOf, resolv
           {isArtist && open && expired && <p className="small">{t.expiredArtist}</p>}
           {st === 6 && <button className="btn ink wide" onClick={() => go(`#/certificado/${c.cert_id}`)}>{t.seeCert}</button>}
           {st === 7 && <p>{t.closedRefund(usd(c.refunded))}</p>}
+          <ActionError toast={toast} />
         </div>
         <p className="small"><a href="/disputas">{t.disputesLink}</a></p>
         {st <= 5 && <Extension c={c} t={t} signer={signer} isArtist={isArtist} isCollector={isCollector} busy={busy} step={step} />}
