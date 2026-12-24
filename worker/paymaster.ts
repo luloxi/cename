@@ -16,7 +16,7 @@ export interface PaymasterEnv {
 type Session = { address?: string; email?: string; kind?: string } | null;
 
 export const MAX_INNER_FEE = 10_000_000;
-const BUMP_BASE_FEE = "1000";
+const BUMP_BASE_FEE = "100000";
 const PER_HOUR = 60;
 const MAX_XDR = 30_000;
 
@@ -82,7 +82,7 @@ export function sponsorKey(env: PaymasterEnv): Keypair | null {
 }
 
 export function feeBump(sponsor: Keypair, inner: Transaction): FeeBumpTransaction {
-  const fb = TransactionBuilder.buildFeeBumpTransaction(sponsor, BUMP_BASE_FEE, inner, Networks.TESTNET);
+  const fb = TransactionBuilder.buildFeeBumpTransaction(sponsor, String(Math.max(Number(BUMP_BASE_FEE), Number(inner.fee))), inner, Networks.TESTNET);
   fb.sign(sponsor);
   return fb;
 }
