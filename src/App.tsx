@@ -12,6 +12,7 @@ import { PastCommissions } from "./PastCommissions";
 import { ArtistTermsBox, TermsFields } from "./TermsFields";
 import { CenameMark } from "./CenameMark";
 import { NewsletterForm } from "./NewsletterForm";
+import { SocialLinks } from "./SocialLinks";
 import { NewsletterPrompt } from "./NewsletterModal";
 import { BlogRoute, isBlogPath } from "./Blog";
 import { CashOut } from "./CashOut";
@@ -347,6 +348,7 @@ export default function App() {
         <p className="foot-contact">
           <span>{t.contactLabel}</span>
           <a href={CAL_URL} target="_blank" rel="noopener noreferrer" data-testid="footer-call">{t.nlCall} ↗</a>
+          <SocialLinks t={t} />
         </p>
         <div className="foot-line">
           <nav className="foot-info" aria-label={t.footProject}>

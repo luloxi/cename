@@ -113,6 +113,7 @@ const es = {
   nlInvalid: "Ese mail no parece válido.", nlLimit: "Probaste muchas veces. Intentá de nuevo en una hora.",
   nlError: "No pudimos enviarlo. Probá de nuevo en un rato.",
   nlPrompt: "Recibí nuestras noticias", nlCall: "Agendá una videollamada", contactLabel: "Contacto", nlDismiss: "No mostrar más", nlClose: "Cerrar",
+  socialLabel: "Redes y contacto de CENAME", socialEmail: "Escribinos a info@cename.com.ar", socialInstagram: "CENAME en Instagram, @cename.com.ar", socialX: "CENAME en X, @CENAME_art",
   boardTitle: "Los que más donaron", boardEmpty: "Todavía no hay donaciones para mostrar.", boardHint: "Montos en dólares digitales de prueba.",
   aboutLink: "Sobre CENAME", aboutTitle: "Sobre CENAME",
   aboutBody: [
@@ -508,6 +509,7 @@ const en: Dict = {
   nlInvalid: "That email doesn't look valid.", nlLimit: "You tried a lot of times. Try again in an hour.",
   nlError: "We couldn't send it. Try again in a bit.",
   nlPrompt: "Get our news", nlCall: "Book a video call", contactLabel: "Contact", nlDismiss: "Don't show this again", nlClose: "Close",
+  socialLabel: "CENAME socials and contact", socialEmail: "Email us at info@cename.com.ar", socialInstagram: "CENAME on Instagram, @cename.com.ar", socialX: "CENAME on X, @CENAME_art",
   boardTitle: "Top donors", boardEmpty: "There are no donations to show yet.", boardHint: "Amounts are in test digital dollars.",
   aboutLink: "About", aboutTitle: "About CENAME",
   aboutBody: [

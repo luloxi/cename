@@ -1181,3 +1181,10 @@ html.dark .ed-status.error, html.dark .ed-status.stale { color:#F2B8B5; }
 .fee-note { margin-top:4px !important; }
 
 .action-error { margin-top:10px; scroll-margin:16px; }
+
+.foot-contact { align-items:center; }
+.foot-social { display:inline-flex; align-items:center; gap:2px; margin-left:2px; }
+.foot-social a { display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; border-radius:6px; color:var(--soft); text-decoration:none; cursor:pointer; transition:color .12s, background-color .12s; }
+.foot-social a:hover { color:var(--ink); background:color-mix(in srgb, var(--sol) 55%, transparent); }
+.foot-social a:focus-visible { outline:2px solid var(--ink); outline-offset:2px; color:var(--ink); }
+.foot-social svg { display:block; }
