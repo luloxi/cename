@@ -464,7 +464,7 @@ async function follows(req: Request, env: Env, slug?: string): Promise<Response>
   const profiles = (await Promise.all(list.map((s) => getProfile(env, s)))).filter(Boolean) as Artist[];
   return json({ slugs: list, session: true, profiles: profiles.map(card) });
 }
-const card = (p: Artist) => ({ slug: p.slug, name: p.name, avatar: p.avatar, tagline: p.tagline, place: p.place, works: p.works.slice(0, 4), kinds: kindsOf(p), types: p.types.map((t) => ({ id: t.id, name: t.name, medium: t.medium, priceUsdc: t.priceUsdc, color: t.color, ...(t.img ? { img: t.img } : {}) })) });
+const card = (p: Artist) => ({ slug: p.slug, name: p.name, avatar: p.avatar, tagline: p.tagline, place: p.place, works: p.works.slice(0, 4), kinds: kindsOf(p), types: p.types.map((t) => ({ id: t.id, name: t.name, medium: t.medium, priceUsdc: t.priceUsdc, color: t.color, royaltyPct: t.royaltyPct, ...(t.img ? { img: t.img } : {}) })) });
 const DIRECTORY_MAX = 500;
 async function directory(env: Env): Promise<Response> {
   const names: string[] = [];
@@ -603,25 +603,28 @@ async function profileHtml(req: Request, env: Env, url: URL): Promise<Response> 
   return new Response(out, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" } });
 }
 
+const MARKET_TITLE = "Mercado · CENAME";
+const MARKET_DESC = "Encargos de distintos artistas de CENAME, por categoría. Cada obra emitida lleva certificado de autoría y las regalías que definió el artista.";
 const DIR_TITLE = "Artistas · CENAME";
 const DIR_DESC = "Artistas visuales de CENAME. Buscá por nombre o por tipo de obra (retrato, ilustración, pintura, mural…) y encargá con pago por etapas.";
-async function directoryHtml(req: Request, env: Env, url: URL): Promise<Response> {
+async function directoryHtml(req: Request, env: Env, url: URL, market = false): Promise<Response> {
   const res = await env.ASSETS.fetch(new Request(new URL("/", url), req));
-  const origin = url.origin, page = `${origin}/artistas`, img = `${origin}/og-cename.jpg`;
+  const origin = url.origin, page = `${origin}${market ? "/mercado" : "/artistas"}`, img = `${origin}/og-cename.jpg`;
+  const [title, desc] = market ? [MARKET_TITLE, MARKET_DESC] : [DIR_TITLE, DIR_DESC];
   const tags = `<link rel="canonical" href="${page}"/>
-<meta name="description" content="${esc(DIR_DESC)}"/>
+<meta name="description" content="${esc(desc)}"/>
 <meta property="og:type" content="website"/>
 <meta property="og:site_name" content="CENAME"/>
-<meta property="og:title" content="${esc(DIR_TITLE)}"/>
-<meta property="og:description" content="${esc(DIR_DESC)}"/>
+<meta property="og:title" content="${esc(title)}"/>
+<meta property="og:description" content="${esc(desc)}"/>
 <meta property="og:url" content="${page}"/>
 <meta property="og:image" content="${esc(img)}"/>
 <meta name="twitter:card" content="summary_large_image"/>
-<meta name="twitter:title" content="${esc(DIR_TITLE)}"/>
-<meta name="twitter:description" content="${esc(DIR_DESC)}"/>
+<meta name="twitter:title" content="${esc(title)}"/>
+<meta name="twitter:description" content="${esc(desc)}"/>
 <meta name="twitter:image" content="${esc(img)}"/>
 `;
-  let out = (await res.text()).replace(/<title>[^<]*<\/title>/, `<title>${esc(DIR_TITLE)}</title>`);
+  let out = (await res.text()).replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`);
   out = out.replace(/<meta property="og:[^"]+" content="[^"]*"\s*\/?>/g, "").replace(/<meta name="(description|twitter:[^"]+)" content="[^"]*"\s*\/?>/g, "").replace(/<link rel="canonical"[^>]*>/g, "");
   return new Response(out.replace("</head>", `${tags}</head>`), { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" } });
 }
@@ -1009,6 +1012,7 @@ export default {
     if (url.pathname.startsWith("/media/")) return serveMedia(req, e, url.pathname);
     if (url.pathname.startsWith("/@") || url.pathname.startsWith("/%40")) return profileHtml(req, e, url);
     if (/^\/(artistas|artists)\/?$/.test(url.pathname)) return directoryHtml(req, e, url);
+    if (/^\/(mercado|marketplace)\/?$/.test(url.pathname)) return directoryHtml(req, e, url, true);
     if (url.pathname === "/blog" || url.pathname.startsWith("/blog/")) return blogHtml(e, url, async () => (await e.ASSETS.fetch(new Request(new URL("/", url), req))).text());
     const res = await e.ASSETS.fetch(req);
     const base = baseUrl(env);

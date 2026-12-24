@@ -5,6 +5,7 @@ import * as API from "./api";
 import { escrow, EscrowError } from "./escrow";
 import { CONTRACT_ID, DEMO_VIDEO_YT_ID, DEMO_VIDEO_YOUTUBE, CAL_URL, accLink, txLink } from "./config";
 import { COPY_KEYS, KATHO, KATHO_SLUG, KINDS, KIND_IDS, LIMITS, MAX_KINDS, SLUG_RE, checkProfile, isPhysical, kindsOf, type Artist, type CommissionType, type CopyKey, type LinkItem } from "./artist";
+import { Market, MarketStrip } from "./Market";
 import { DICTS, err, setLangGlobal, type Lang, type T } from "./i18n";
 import { DNDA, TOKEN, type Page } from "./content";
 import { ShareButton } from "./Share";
@@ -33,6 +34,7 @@ const parseSub = (): Sub => {
 const pathSlug = () => { const m = decodeURIComponent(location.pathname).match(/^\/@([a-z0-9_]+)\/?$/); return m ? m[1] : null; };
 const isCreate = () => /^\/(crear|create)\/?$/.test(location.pathname);
 const isDirectory = () => /^\/(artistas|artists)\/?$/.test(location.pathname);
+const isMarket = () => /^\/(mercado|marketplace)\/?$/.test(location.pathname);
 const isTerms = () => /^\/(terminos|terms)\/?$/.test(location.pathname);
 const infoPage = (): "dnda" | "token" | "mine" | "settings" | "funds" | "about" | "disputes" | null => {
   if (/^\/(fondos|funds)\/?$/.test(location.pathname)) return "funds"; const p = location.pathname.replace(/\/$/, ""); return p === "/disputas" || p === "/disputes" ? "disputes" : p === "/manual-dnda" ? "dnda" : p === "/tokenizacion" ? "token" : p === "/mis-encargos" ? "mine" : p === "/configuracion" || p === "/settings" ? "settings" : p === "/sobre" || p === "/about" || p === "/sobre-cename" ? "about" : null; };
@@ -193,9 +195,10 @@ export default function App() {
   const info = infoPage();
   const dir = isDirectory();
   const blog = isBlogPath();
-  const landing = !create && !terms && !info && !dir && !blog && !pathSlug() && location.pathname.replace(/\/$/, "") === "";
+  const market = isMarket();
+  const landing = !create && !terms && !info && !dir && !blog && !market && !pathSlug() && location.pathname.replace(/\/$/, "") === "";
   if (landing && /^#\/./.test(location.hash)) { location.replace(`/@${KATHO_SLUG}${location.search}${location.hash}`); }
-  const slug = create || terms || info || dir || blog || landing ? null : pathSlug() || KATHO_SLUG;
+  const slug = create || terms || info || dir || blog || market || landing ? null : pathSlug() || KATHO_SLUG;
 
   const [demo, setDemo] = useState<Demo | null>(() => JSON.parse(localStorage.getItem("cename.demo") || "null"));
   const [role, setRole] = useState<"collector" | "artist">(() => (localStorage.getItem("cename.role") as any) || "collector");
@@ -315,12 +318,14 @@ export default function App() {
       <header className="top">
         <a className="logo" href="/"><CenameMark className="logo-mark" />CENAME</a>
         <nav className="top-links" aria-label="CENAME">
+          <a className={`top-nav${market ? " on" : ""}`} href="/mercado" aria-current={market ? "page" : undefined}>{t.mkNav}</a>
           <a className={`top-nav${dir ? " on" : ""}`} href="/artistas" aria-current={dir ? "page" : undefined}>{t.dirNav}</a>
           <a className={`top-nav${blog ? " on" : ""}`} href="/blog" aria-current={blog ? "page" : undefined}>{t.blogNav}</a>
         </nav>
         <Controls {...ctx} prefs={prefs} signOut={signOut} leaveDemo={() => { localStorage.removeItem("cename.demo"); setDemo(null); }} switchAccount={() => { signOut(); localStorage.removeItem("cename.demo"); setDemo(null); openLogin(true); }} />
       </header>
       <nav className="top-sub" aria-label="CENAME">
+        <a className={market ? "on" : ""} href="/mercado">{t.mkNav}</a>
         <a className={dir ? "on" : ""} href="/artistas">{t.dirNav}</a>
         <a className={blog ? "on" : ""} href="/blog">{t.blogNav}</a>
       </nav>
@@ -335,7 +340,7 @@ export default function App() {
       )}
       {busy && <div className="note busy" role="status"><span className="dots" />{busy}</div>}
       <main>
-        {landing ? <Landing {...ctx} /> : blog ? <BlogRoute {...ctx} /> : dir ? <Directory {...ctx} /> : terms ? <Terms t={t} /> : info === "about" ? <About t={t} /> : info === "disputes" ? <Disputes t={t} /> : info === "settings" ? <Settings {...ctx} /> : info === "funds" ? <Funds {...ctx} /> : info === "dnda" ? <DndaManual t={t} /> : info === "token" ? <Tokenization t={t} /> : info === "mine" ? <Mine {...ctx} /> : create ? <Create {...ctx} /> : !P.artist ? (
+        {landing ? <Landing {...ctx} /> : blog ? <BlogRoute {...ctx} /> : market ? <Market t={t} lang={ctx.lang} /> : dir ? <Directory {...ctx} /> : terms ? <Terms t={t} /> : info === "about" ? <About t={t} /> : info === "disputes" ? <Disputes t={t} /> : info === "settings" ? <Settings {...ctx} /> : info === "funds" ? <Funds {...ctx} /> : info === "dnda" ? <DndaManual t={t} /> : info === "token" ? <Tokenization t={t} /> : info === "mine" ? <Mine {...ctx} /> : create ? <Create {...ctx} /> : !P.artist ? (
           <section className="sheet"><p className="mono">{P.loading ? t.loading : t.notFoundProfile}</p>{!P.loading && <a href="/">{t.back}</a>}</section>
         ) : (<>
           {sub.page === "perfil" && <Profile {...ctx} />}
@@ -2122,6 +2127,7 @@ function Landing(ctx: any) {
       </section>
       <LandDemo t={t} lang={ctx.lang} />
       <FeaturedArtists t={t} lang={ctx.lang} />
+      <MarketStrip t={t} lang={ctx.lang} />
       <section className="land-band land-split">
         <div className="land-ars" data-testid="land-ars">
           <p className="label">{t.landArsKicker}</p>

@@ -3,7 +3,7 @@ import { KINDS, fold } from "./kinds.ts";
 export type DirCard = {
   slug: string; name: string; avatar: string; tagline: string; place: string;
   works: { src: string; title: string }[];
-  types: { id: string; name: string; medium?: string; priceUsdc: number; color: string; img?: string }[];
+  types: { id: string; name: string; medium?: string; priceUsdc: number; color: string; img?: string; royaltyPct?: number }[];
   kinds: string[];
 };
 
