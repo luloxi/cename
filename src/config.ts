@@ -31,7 +31,7 @@ export const priceCeiling = (network: "testnet" | "mainnet", testnetUsdc: number
 export const MAX_PRICE_USDC = priceCeiling(NETWORK, FAUCET_LOAD_USDC);
 export const MAX_DONATION_USDC = priceCeiling(NETWORK, 50);
 
-export const DEMO_VIDEO_YT_ID = "aRueuNQZQAo";
+export const DEMO_VIDEO_YT_ID = "VPI-kmJqKzs";
 export const DEMO_VIDEO_YOUTUBE = `https://www.youtube.com/watch?v=${DEMO_VIDEO_YT_ID}`;
 export const CAL_URL = "https://cal.com/lulox/30min";
 

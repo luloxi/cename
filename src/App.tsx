@@ -2180,6 +2180,7 @@ function LandDemo({ t, lang }: { t: T; lang: Lang }) {
           referrerPolicy="strict-origin-when-cross-origin"
         />
       </div>
+      <p className="small land-demo-cc-note">{t.landDemoCcNote}</p>
       <p className="small"><a href={DEMO_VIDEO_YOUTUBE} target="_blank" rel="noreferrer">{t.landDemoYt} ↗</a></p>
     </section>
   );
