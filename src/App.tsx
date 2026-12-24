@@ -16,6 +16,7 @@ import { SocialLinks } from "./SocialLinks";
 import { NewsletterPrompt } from "./NewsletterModal";
 import { BlogRoute, isBlogPath } from "./Blog";
 import { CashOut } from "./CashOut";
+import { Funds } from "./Funds";
 import { cleanTerms, hashTerms, renderTerms } from "./terms";
 import { describeProblem } from "./profileProblem";
 import { coverOf, filterCards, kindLabel, kindsInUse, orderCards, priceFrom, type DirCard } from "./directory";
@@ -33,7 +34,8 @@ const pathSlug = () => { const m = decodeURIComponent(location.pathname).match(/
 const isCreate = () => /^\/(crear|create)\/?$/.test(location.pathname);
 const isDirectory = () => /^\/(artistas|artists)\/?$/.test(location.pathname);
 const isTerms = () => /^\/(terminos|terms)\/?$/.test(location.pathname);
-const infoPage = (): "dnda" | "token" | "mine" | "settings" | "about" | "disputes" | null => { const p = location.pathname.replace(/\/$/, ""); return p === "/disputas" || p === "/disputes" ? "disputes" : p === "/manual-dnda" ? "dnda" : p === "/tokenizacion" ? "token" : p === "/mis-encargos" ? "mine" : p === "/configuracion" || p === "/settings" ? "settings" : p === "/sobre" || p === "/about" || p === "/sobre-cename" ? "about" : null; };
+const infoPage = (): "dnda" | "token" | "mine" | "settings" | "funds" | "about" | "disputes" | null => {
+  if (/^\/(fondos|funds)\/?$/.test(location.pathname)) return "funds"; const p = location.pathname.replace(/\/$/, ""); return p === "/disputas" || p === "/disputes" ? "disputes" : p === "/manual-dnda" ? "dnda" : p === "/tokenizacion" ? "token" : p === "/mis-encargos" ? "mine" : p === "/configuracion" || p === "/settings" ? "settings" : p === "/sobre" || p === "/about" || p === "/sobre-cename" ? "about" : null; };
 const scrollTop = () => window.scrollTo({ top: 0, left: 0, behavior: "instant" });
 const go = (h: string) => { location.hash = h; scrollTop(); };
 
@@ -204,10 +206,11 @@ export default function App() {
   const [enterOpen, setEnterOpen] = useState(false);
   const [afterGoogle, setAfterGoogle] = useState(() => { try { return sessionStorage.getItem(AFTER_GOOGLE_KEY) === "1"; } catch { return false; } });
   const [meState, setMe] = useState<API.Me>({ session: null, profile: null });
+  const [meLoaded, setMeLoaded] = useState(false);
   const refresh = () => setTick((x) => x + 1);
   const P = useProfile(slug, tick);
   const openLogin = (open: boolean) => { if (open) saveReturn(); setEnterOpen(open); };
-  useEffect(() => { API.me().then(setMe).catch(() => {}); }, [tick]);
+  useEffect(() => { API.me().then(setMe).catch(() => {}).finally(() => setMeLoaded(true)); }, [tick]);
   useLayoutEffect(() => {
     try {
       const raw = sessionStorage.getItem(RESTORE_SCROLL_KEY);
@@ -305,7 +308,7 @@ export default function App() {
   });
   const loginKit = () => run(t.openingWallet, async () => { const w = await S.kitSigner(); setWallet(w); await API.loginWallet(w); await takeSession(); setEnterOpen(false); });
   const loginFreighter = () => run(t.openingFreighter, async () => { const w = await S.freighterSigner(); setWallet(w); localStorage.setItem("cename.wallet", "freighter"); await API.loginWallet(w); await takeSession(); setEnterOpen(false); });
-  const ctx = { t, lang: prefs.lang, toast, signer, wallet, demo: demoAddrs, role, pickRole, setupDemo, connect, prepare, busy, tick, run, setToast, mine, nameOf, resolve, P, artistName, me: meState, signIn, enterOpen, setEnterOpen: openLogin, signOut };
+  const ctx = { t, lang: prefs.lang, toast, signer, wallet, demo: demoAddrs, role, pickRole, setupDemo, connect, prepare, busy, tick, run, setToast, mine, nameOf, resolve, P, artistName, me: meState, meLoaded, signIn, enterOpen, setEnterOpen: openLogin, signOut };
 
   return (
     <div className="paper">
@@ -332,7 +335,7 @@ export default function App() {
       )}
       {busy && <div className="note busy" role="status"><span className="dots" />{busy}</div>}
       <main>
-        {landing ? <Landing {...ctx} /> : blog ? <BlogRoute {...ctx} /> : dir ? <Directory {...ctx} /> : terms ? <Terms t={t} /> : info === "about" ? <About t={t} /> : info === "disputes" ? <Disputes t={t} /> : info === "settings" ? <Settings {...ctx} /> : info === "dnda" ? <DndaManual t={t} /> : info === "token" ? <Tokenization t={t} /> : info === "mine" ? <Mine {...ctx} /> : create ? <Create {...ctx} /> : !P.artist ? (
+        {landing ? <Landing {...ctx} /> : blog ? <BlogRoute {...ctx} /> : dir ? <Directory {...ctx} /> : terms ? <Terms t={t} /> : info === "about" ? <About t={t} /> : info === "disputes" ? <Disputes t={t} /> : info === "settings" ? <Settings {...ctx} /> : info === "funds" ? <Funds {...ctx} /> : info === "dnda" ? <DndaManual t={t} /> : info === "token" ? <Tokenization t={t} /> : info === "mine" ? <Mine {...ctx} /> : create ? <Create {...ctx} /> : !P.artist ? (
           <section className="sheet"><p className="mono">{P.loading ? t.loading : t.notFoundProfile}</p>{!P.loading && <a href="/">{t.back}</a>}</section>
         ) : (<>
           {sub.page === "perfil" && <Profile {...ctx} />}
@@ -463,7 +466,8 @@ function Controls({ t, prefs, me, signer, signOut, busy, setEnterOpen, demo, wal
                 <a role="menuitem" className="pm-item" href={`/@${me.profile.slug}#/artista`}>{t.editProfile}</a>
               </>) : <a role="menuitem" className="pm-item" href="/crear">{t.createProfile}</a>}
               <a role="menuitem" className="pm-item" href="/mis-encargos">{t.myCommissions}</a>
-              {signer && <div className="pm-bal"><span>{t.balanceLabel} <b>{bal === undefined ? "…" : bal === null || bal === -1 ? t.noUsdc : money(bal)}</b></span><a className="small" href="/configuracion">{t.balDetail}</a></div>}
+              <a role="menuitem" className="pm-item" href="/fondos">{t.fundsTitle}</a>
+              {signer && <div className="pm-bal"><span>{t.balanceLabel} <b>{bal === undefined ? "…" : bal === null || bal === -1 ? t.noUsdc : money(bal)}</b></span><a className="small" href="/fondos">{t.balDetailFunds}</a></div>}
               {signer && <button role="menuitem" className="pm-item faucet" disabled={!!busy} onClick={prepare}>{t.addTestFunds}</button>}
               <a role="menuitem" className="pm-item" href="/configuracion#dinero">{t.withdrawBank}</a>
               <a role="menuitem" className="pm-item" href="/configuracion">{t.settings}</a>

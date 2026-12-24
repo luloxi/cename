@@ -1188,3 +1188,30 @@ html.dark .ed-status.error, html.dark .ed-status.stale { color:#F2B8B5; }
 .foot-social a:hover { color:var(--ink); background:color-mix(in srgb, var(--sol) 55%, transparent); }
 .foot-social a:focus-visible { outline:2px solid var(--ink); outline-offset:2px; color:var(--ink); }
 .foot-social svg { display:block; }
+
+/* Fondos */
+.funds-head, .funds-sum, .funds-hist { max-width: 860px; margin: 0 auto; padding: 0 18px; }
+.funds-head { padding-top: 28px; }
+.funds-h1 { font: 800 clamp(40px,9vw,88px)/.9 var(--head); letter-spacing: -.05em; text-transform: uppercase; margin: 0 0 18px; }
+.funds-bal { font: 800 clamp(36px,8vw,64px)/1 var(--head); margin: 4px 0 16px; }
+.funds-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.funds-msg { margin: 10px 0 0; font-size: 14px; }
+.funds-msg.err { color: #a23a3a; font-weight: 600; }
+.funds-head .tech-details { margin-top: 16px; }
+.linklike { background: none; border: 0; padding: 0 2px; font: inherit; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.funds-sum { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 22px; }
+@media (min-width: 720px) { .funds-sum { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.funds-sum > div { border: 1.5px solid var(--line); background: var(--card); padding: 12px 14px; display: grid; gap: 4px; min-width: 0; }
+.funds-sum b { font-size: 20px; overflow-wrap: anywhere; }
+.funds-hist { margin-top: 30px; padding-bottom: 48px; }
+.funds-hist .mine-tabs { margin: 8px 0 16px; max-width: 100%; flex-wrap: wrap; }
+.funds-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.funds-row { display: flex; justify-content: space-between; gap: 12px; border: 1.5px solid var(--line); background: var(--card); padding: 12px 14px; }
+.funds-row-main { display: grid; gap: 3px; min-width: 0; }
+.funds-row-side { display: grid; gap: 3px; justify-items: end; text-align: right; flex: none; }
+.funds-kind { font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--soft); }
+.funds-title { font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
+.funds-title:hover { text-decoration: underline; }
+.funds-links { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.funds-empty-links { margin-top: 10px; }
+@media (max-width: 480px) { .funds-row { flex-direction: column; } .funds-row-side { justify-items: start; text-align: left; } .funds-links { justify-content: flex-start; } }
