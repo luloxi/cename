@@ -1,5 +1,5 @@
 import type { D1KV } from "./d1kv";
-import { Account, Address, Contract, Keypair, Networks, StrKey, TransactionBuilder, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
+import { Account, Address, Contract, Keypair, xdr as xdrNs, Networks, StrKey, TransactionBuilder, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
 import { RPC_URL, USDC_ISSUER, USDC_SAC } from "../src/config";
 import { feeBump, sponsorKey, submitBump } from "./paymaster";
 import { EscrowError, HTTP_STATUS } from "../src/escrow/errors";
@@ -93,6 +93,28 @@ async function onChainMilestones(contractId: string): Promise<unknown> {
   return e.milestones.map((m: any) => ({ ...m, amount: typeof m?.amount === "number" ? m.amount : toUnits(BigInt(String(m?.amount ?? "x"))) }));
 }
 
+
+async function escrowScVal(contractId: string): Promise<xdrNs.ScVal> {
+  const sim = await new rpc.Server(RPC_URL).simulateTransaction(
+    new TransactionBuilder(new Account(Keypair.random().publicKey(), "0"), { fee: "100", networkPassphrase: Networks.TESTNET })
+      .addOperation(new Contract(contractId).call("get_escrow")).setTimeout(30).build(),
+  );
+  if (rpc.Api.isSimulationError(sim) || !sim.result) throw new EscrowError("not_found", "escrow");
+  return sim.result.retval;
+}
+
+async function buildLocally(source: string, contractId: string, method: string, args: xdrNs.ScVal[]): Promise<string> {
+  const server = new rpc.Server(RPC_URL);
+  const acc = await server.getAccount(source);
+  const tx = new TransactionBuilder(acc, { fee: "100000", networkPassphrase: Networks.TESTNET })
+    .addOperation(new Contract(contractId).call(method, ...args)).setTimeout(300).build();
+  try { return (await server.prepareTransaction(tx)).toXDR(); }
+  catch (e) { throw new EscrowError("provider_rejected", String((e as Error)?.message ?? e).slice(0, 200)); }
+}
+
+const sym = (v: string) => nativeToScVal(v, { type: "string" });
+const addr = (a: string) => new Address(a).toScVal();
+const u32v = (n: number) => nativeToScVal(n, { type: "u32" });
 function parseMilestones(raw: unknown): TwMilestone[] {
   if (!Array.isArray(raw) || raw.length !== 4) throw new EscrowError("provider_rejected", "milestones");
   return raw.map((m: any) => {
@@ -257,12 +279,16 @@ class TrustlessService {
 
     const c = rec.contractId;
     const status_ = (i: number, newStatus: string, newEvidence = "") =>
-      this.tw.build("/escrow/multi-release/change-milestone-status", { contractId: c, milestoneIndex: String(i), newStatus, newEvidence, serviceProvider: signer });
-    const approve = (i: number) => this.tw.build("/escrow/multi-release/approve-milestone", { contractId: c, milestoneIndex: String(i), approver: signer });
+      this.buildOrLocal(() => this.tw.build("/escrow/multi-release/change-milestone-status", { contractId: c, milestoneIndex: String(i), newStatus, newEvidence, serviceProvider: signer }), () => {
+        const update = nativeToScVal({ evidence: newEvidence ? newEvidence : null, index: i, status: newStatus }, { type: { evidence: ["symbol", "string"], index: ["symbol", "u32"], status: ["symbol", "string"] } });
+        return buildLocally(signer, c, "change_milestone_status", [xdrNs.ScVal.scvVec([update]), addr(signer)]);
+      });
+    const approve = (i: number) =>
+      this.buildOrLocal(() => this.tw.build("/escrow/multi-release/approve-milestone", { contractId: c, milestoneIndex: String(i), approver: signer }), () => buildLocally(signer, c, "approve_milestone", [u32v(i), addr(signer)]));
     const evidence = () => encodeEvidence(field.text(b, "url", 500), field.text(b, "hash", 128));
     let label: TxLabel = op, xdr: string;
     switch (op) {
-      case "fund": xdr = await this.tw.build("/escrow/multi-release/fund-escrow", { contractId: c, signer, amount: toUnits(BigInt(rec.total)) }); break;
+      case "fund": xdr = await this.buildOrLocal(() => this.tw.build("/escrow/multi-release/fund-escrow", { contractId: c, signer, amount: toUnits(BigInt(rec.total)) }), async () => buildLocally(signer, c, "fund_escrow", [addr(signer), await escrowScVal(c), nativeToScVal(BigInt(rec.total), { type: "i128" })])); break;
       case "approveBudget": xdr = await approve(MILESTONE.budget); break;
       case "approveJpg": xdr = await approve(MILESTONE.jpg); break;
       case "accept": xdr = await status_(MILESTONE.budget, MS_STATUS.accepted); break;
@@ -274,7 +300,7 @@ class TrustlessService {
       case "dispute": {
         const i = refundableIndexes(ms)[0];
         label = `dispute${i as 0 | 1 | 2 | 3}`;
-        xdr = await this.tw.build("/escrow/multi-release/dispute-milestone", { contractId: c, milestoneIndex: String(i), signer });
+        xdr = await this.buildOrLocal(() => this.tw.build("/escrow/multi-release/dispute-milestone", { contractId: c, milestoneIndex: String(i), signer }), () => buildLocally(signer, c, "dispute_milestone", [u32v(i), addr(signer)]));
         break;
       }
     }
@@ -289,6 +315,15 @@ class TrustlessService {
     if (!ms[MILESTONE.budget].flags.approved) return "approveBudget";
     if (!ms[MILESTONE.jpg].flags.approved) return "approveJpg";
     return null;
+  }
+
+  private async buildOrLocal(viaTw: () => Promise<string>, local: () => Promise<string>): Promise<string> {
+    try { return await viaTw(); }
+    catch (e) {
+      if (!EscrowError.is(e) || e.code !== "provider_rejected" || !/not found/i.test(e.detail ?? "")) throw e;
+      console.warn("trustless build fell back to local: " + e.detail);
+      return local();
+    }
   }
 
   private async submitSponsored(signedXdr: string, deploy: boolean): Promise<{ contractId?: string }> {
