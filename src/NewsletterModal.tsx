@@ -17,15 +17,6 @@ function focusables(root: HTMLElement): HTMLElement[] {
   )].filter((el) => el.getAttribute("aria-hidden") !== "true" && el.tabIndex !== -1);
 }
 
-function Envelope() {
-  return (
-    <svg className="nlm-icon" viewBox="0 0 48 36" width="48" height="36" aria-hidden="true">
-      <rect x="1.5" y="1.5" width="45" height="33" rx="4" fill="none" stroke="currentColor" strokeWidth="1.8" />
-      <path d="M3 4.5 24 20 45 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 export function NewsletterPrompt({ t, lang, signedIn, loginOpen }: { t: T; lang: Lang; signedIn: boolean; loginOpen: boolean }) {
   const [open, setOpen] = useState(false);
   const [dismiss, setDismiss] = useState(false);
@@ -129,17 +120,14 @@ export function NewsletterPrompt({ t, lang, signedIn, loginOpen }: { t: T; lang:
         tabIndex={-1}
         data-testid="newsletter-modal"
       >
-        <button type="button" className="nlm-close" onClick={close} aria-label={t.nlClose} data-testid="newsletter-modal-close">
-          <span aria-hidden="true">×</span>
-        </button>
-        <Envelope />
-        <p id={titleId} className="nlm-title">{t.nlPrompt}</p>
-        <NewsletterForm t={t} lang={lang} compact onSubscribed={() => { saveMemory({ hide: true }); setOpen(false); }} />
-        <a className="nl-call" href={CAL_URL} target="_blank" rel="noopener noreferrer" data-testid="newsletter-modal-call">{t.nlCall} ↗</a>
-        <label className="nlm-check">
-          <input type="checkbox" checked={dismiss} onChange={(e) => setDismiss(e.target.checked)} data-testid="newsletter-modal-dismiss" />
-          {t.nlDismiss}
-        </label>
+        <NewsletterForm t={t} lang={lang} compact titleId={titleId} onDismiss={close} onSubscribed={() => { saveMemory({ hide: true }); setOpen(false); }} />
+        <div className="nlm-extra">
+          <a className="nl-call" href={CAL_URL} target="_blank" rel="noopener noreferrer" data-testid="newsletter-modal-call">{t.nlCall} ↗</a>
+          <label className="nlm-check">
+            <input type="checkbox" checked={dismiss} onChange={(e) => setDismiss(e.target.checked)} data-testid="newsletter-modal-dismiss" />
+            {t.nlDismiss}
+          </label>
+        </div>
       </div>
     </div>
   );
