@@ -713,3 +713,10 @@ main:has(> .hero:not(.create-hero)) .linkhub { padding-top: var(--space-1); }
   .ex-fstrip { gap: var(--space-2); }
   .ex-fside .ex-pic { height: 180px; aspect-ratio: auto; }
 }
+
+.modal.login .btn.login-wallet { gap: var(--space-1); justify-content: center; white-space: nowrap; cursor: pointer; }
+.login-wallet-icons { display: inline-flex; align-items: center; gap: calc(var(--space-1) / 2); flex: none; }
+.login-wallet-icons img { display: block; width: 20px; height: 20px; object-fit: contain; border-radius: 0; flex: none; }
+@media (max-width: 359px) {
+  .modal.login .btn.login-wallet { padding-inline: var(--space-1); font-size: 14px; }
+}

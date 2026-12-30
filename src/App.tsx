@@ -1,4 +1,6 @@
 import { SafeImg } from "./SafeImg";
+import varialIcon from "./assets/wallet-varial.webp?no-inline";
+import metamaskIcon from "./assets/wallet-metamask.svg?no-inline";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Keypair } from "@stellar/stellar-sdk";
 import * as S from "./stellar";
@@ -2268,7 +2270,7 @@ function LoginModal({ t, busy, onClose, loginPassword, loginGoogle, loginFreight
           {busy && <p className="login-busy" role="status"><span className="dots" />{busy}</p>}
           <button className="btn ink wide" disabled={!!busy}>{mode === "signup" ? t.signUpBtn : t.login}</button>
         </form>
-        {!walletOpen ? <button className="btn wide ghost-btn" disabled={!!busy} onClick={() => setWalletOpen(true)}>{t.useWallet}</button> : (
+        {!walletOpen ? <button type="button" className="btn wide ghost-btn login-wallet" disabled={!!busy} onClick={() => setWalletOpen(true)}><span className="login-wallet-icons" aria-hidden="true"><img src={varialIcon} alt="" width="20" height="20" /><img src={metamaskIcon} alt="" width="20" height="20" /></span><span>{t.useWallet}</span></button> : (
           <div className="wallet-opts">
             <button className="btn wide" disabled={!!busy} onClick={loginFreighter}>Varial</button>
             <button className="btn wide" disabled={!!busy} onClick={loginKit}>{t.otherWalletShort}</button>

@@ -121,7 +121,7 @@ const BODY = {
     ["Quien encargó puede abrir una disputa desde el encargo."],
     [],
     ["El artista puede pasar lo cobrado a pesos argentinos desde Fondos, con su QR de cobro."],
-    ["Podés entrar con Google o con tu wallet Varial. Con Google, CENAME crea tu cuenta de pagos. Con Varial, firmás vos cada paso."],
+    ["Podés entrar con Google o con tu wallet Varial. Con Google, CENAME crea tu wallet. Con Varial, firmás vos cada paso."],
   ],
   en: [
     ["You pick a commission on an artist's profile and tell them what you imagine.", "You pay the full amount, which stays held, and the artist accepts.", "The artist delivers in stages, you approve, and at the end you get the piece with its certificate of origin."],
@@ -131,7 +131,7 @@ const BODY = {
     ["Whoever commissioned can open a dispute from the commission."],
     [],
     ["Artists can turn what they earned into Argentine pesos from Funds, with their payment QR."],
-    ["You can sign in with Google or with your Varial wallet. With Google, CENAME creates your payment account. With Varial, you sign each step yourself."],
+    ["You can sign in with Google or with your Varial wallet. With Google, CENAME creates your wallet. With Varial, you sign each step yourself."],
   ],
 };
 
