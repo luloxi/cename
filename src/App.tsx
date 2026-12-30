@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { SafeImg } from "./SafeImg";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Keypair } from "@stellar/stellar-sdk";
 import * as S from "./stellar";
 import * as API from "./api";
@@ -526,7 +527,7 @@ function Controls({ t, prefs, me, signer, signOut, busy, setEnterOpen, demo, wal
       {sess || signer ? (
         <div className="pm" ref={ref}>
           <button type="button" className="pm-avatar" aria-label={t.account} title={t.account} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-            {me.profile?.avatar ? <img src={me.profile.avatar} alt="" width={36} height={36} /> : <span aria-hidden>{initial}</span>}
+            {me.profile?.avatar ? <SafeImg src={me.profile.avatar} alt="" width={36} height={36} fallback={<span aria-hidden>{initial}</span>} /> : <span aria-hidden>{initial}</span>}
           </button>
           {open && (
             <div className="pm-menu" role="menu" onClick={(e) => { if ((e.target as HTMLElement).closest("a,button")) setOpen(false); }}>
@@ -603,7 +604,7 @@ function Profile(ctx: any) {
       <section className="hero">
         <div className="sun" aria-hidden /><div className="band" aria-hidden /><div className="star" aria-hidden>★</div>
         <div className="hero-in">
-          {a.avatar ? <img className="avatar" src={a.avatar} alt={a.name} width={168} height={168} /> : <span className="avatar initial" aria-hidden>{a.name.charAt(0)}</span>}
+          {a.avatar ? <SafeImg className="avatar" src={a.avatar} alt={a.name} width={168} height={168} fallback={<span className="avatar initial" aria-hidden>{a.name.charAt(0)}</span>} /> : <span className="avatar initial" aria-hidden>{a.name.charAt(0)}</span>}
           <div>
             {(base as API.ProfileView).isDemo && <div><ExampleTag lang={lang} /></div>}
             <h1>{a.name}</h1>
@@ -629,7 +630,7 @@ function Profile(ctx: any) {
         </section>
       )}
 
-      <section className="block linkhub" id="contacto" aria-label="Links">
+      <section className="block linkhub" id="contacto" aria-label="Links" hidden={!a.portfolio && a.links.length === 0}>
         {a.portfolio && (
           <a className="biglink portfolio" href={a.portfolio.url} target="_blank" rel="noreferrer">
             <span className="label">{t.portfolio}</span>
@@ -647,8 +648,8 @@ function Profile(ctx: any) {
         <h2 className="h">{collector ? (a.copy?.featuredTitle?.trim() || t.collectionTitle) : cp("featuredTitle")}</h2>
         <div className="gallery">
           {a.works.map((w, i) => (
-            <button key={w.src + i} className="work" onClick={() => setZoom(i)} aria-label={t.see(w.title)}>
-              <img src={w.src} alt={w.title} loading="lazy" />
+            <button key={w.src + i} className="work gallery-work" onClick={() => setZoom(i)} aria-label={t.see(w.title)}>
+              <SafeImg src={w.src} alt={w.title} loading="lazy" />
               <span className="cap">{w.title}{w.certified && <span className="seal-tag">{t.certifiedTag}</span>}</span>
             </button>
           ))}
@@ -660,7 +661,7 @@ function Profile(ctx: any) {
         <div className="types">
           {a.types.map((ty: CommissionType) => (
             <a key={ty.id} className={`type ${ty.color}`} href={`#/encargar/${ty.id}`}>
-              {ty.img ? <img className="type-photo" src={ty.img} alt="" loading="lazy" /> : null}
+              {ty.img ? <SafeImg className="type-photo" src={ty.img} alt="" loading="lazy" /> : null}
               <div className="type-body">
                 <span className="label">{ty.medium}</span>
                 <h3>{ty.name}</h3>
@@ -764,7 +765,7 @@ function ZoomImg({ src, alt }: { src: string; alt: string }) {
   const { s, x, y } = v.current;
   return (
     <div ref={stage} className={"zoom-stage" + (s > 1 ? " zoomed" : "")} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} data-scale={s.toFixed(2)}>
-      <img ref={img} src={src} alt={alt} draggable={false} style={{ transform: `translate(${x}px, ${y}px) scale(${s})` }} />
+      <SafeImg ref={img} src={src} alt={alt} draggable={false} style={{ transform: `translate(${x}px, ${y}px) scale(${s})` }} />
     </div>
   );
 }
@@ -926,7 +927,7 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, toast, busy, setupD
     <>
       <a className="back" href="#/">{t.backTo(artistName)}</a>
       <section className="fx-ficha">
-        <figure className="fx-img">{img ? <img src={img} alt={ty.name} decoding="async" /> : <span className="ex-none" aria-hidden>{ty.name.charAt(0)}</span>}</figure>
+        <figure className="fx-img">{img ? <SafeImg src={img} alt={ty.name} decoding="async" fallback={<span className="ex-none" aria-hidden>{ty.name.charAt(0)}</span>} /> : <span className="ex-none" aria-hidden>{ty.name.charAt(0)}</span>}</figure>
         <div className="fx-info">
           <div className="example-slot">{(P.published as API.ProfileView | null)?.isDemo ? <ExampleTag lang={en ? "en" : "es"} /> : <ExampleLabel lang={en ? "en" : "es"} profile={a.slug} offer={ty.id} />}</div>
           <h1>{ty.name}</h1>
@@ -1018,7 +1019,7 @@ function WorkPreview({ url, alt, label }: { url: string; alt: string; label?: st
   return (
     <figure className="preview">
       {label && <p className="label">{label}</p>}
-      {isImg(shown) && <img src={shown} alt={alt} loading="lazy" />}
+      {isImg(shown) && <SafeImg src={shown} alt={alt} loading="lazy" />}
       <figcaption className="small wrap">{ipfsCid(url) ? <a href={gatewayUrl(url)} target="_blank" rel="noreferrer">{url}</a> : /^https?:/.test(url) ? <a href={url} target="_blank" rel="noreferrer">{url}</a> : url}</figcaption>
     </figure>
   );
@@ -1259,7 +1260,7 @@ function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: 
         <h1 className="oc-title">{t.ocTitle}</h1>
         <p className="oc-cert-text">{t.certText(nameOf(c.artist), nameOf(c.collector), fecha(d), usd(c.amount), c.royalty_bps / 100)}</p>
         <div className="oc-main">
-          <figure>{(() => { const shown = ipfsCid(c.work_url) ? (ipfsView || stored?.preview || "") : c.work_url; return isImg(shown) ? <img src={shown} alt={work} /> : ipfsCid(c.work_url) ? <a href={gatewayUrl(c.work_url)} target="_blank" rel="noreferrer">{c.work_url}</a> : <a href={c.work_url} target="_blank" rel="noreferrer">{c.work_url}</a>; })()}</figure>
+          <figure>{(() => { const shown = ipfsCid(c.work_url) ? (ipfsView || stored?.preview || "") : c.work_url; return isImg(shown) ? <SafeImg src={shown} alt={work} fallback={<a href={shown} target="_blank" rel="noreferrer">{shown}</a>} /> : ipfsCid(c.work_url) ? <a href={gatewayUrl(c.work_url)} target="_blank" rel="noreferrer">{c.work_url}</a> : <a href={c.work_url} target="_blank" rel="noreferrer">{c.work_url}</a>; })()}</figure>
           <dl className="oc-registry">
             <div><dt>{t.ocWork}</dt><dd>{work}</dd></div>
             {medium && <div><dt>{t.ocMedium}</dt><dd>{medium}</dd></div>}
@@ -1361,6 +1362,60 @@ function Uploader({ t, onUrl, multiple, label, run }: any) {
   );
 }
 
+function AvatarField({ t, d, set, run }: any) {
+  const en = t === DICTS.en;
+  const id = useId();
+  const file = useRef<HTMLInputElement>(null);
+  const link = useRef<HTMLInputElement>(null);
+  const avatarButton = useRef<HTMLButtonElement>(null);
+  const [showLink, setShowLink] = useState(false);
+  const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
+  const action = d.avatar ? (en ? "Change photo" : "Cambiar foto") : t.uploadPhoto;
+  useEffect(() => {
+    if (showLink) {
+      link.current?.focus({ preventScroll: true });
+      link.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [showLink]);
+  const initial = <span className="avatar-pick-initial" aria-hidden>{(d.name || "·").charAt(0)}</span>;
+  const upload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    await run(t.uploading, async () => {
+      try {
+        setNote({ text: t.uploadingN(1, 1, 0) });
+        set({ avatar: await API.upload(f, (x) => setNote({ text: t.uploadingN(1, 1, Math.round(x * 100)) })) });
+        setNote(null);
+        setShowLink(false);
+      } catch (er: any) { setNote({ text: f.name + ": " + (er?.message || ""), bad: true }); }
+    });
+    if (file.current) file.current.value = "";
+  };
+  return (
+    <div className="photo-row avatar-picker" data-avatar-field>
+      <button ref={avatarButton} type="button" className="avatar-pick" aria-label={action} title={action}
+        {...(!showLink ? { "data-path": "avatar" } : {})}
+        onClick={() => file.current?.click()}>
+        <SafeImg src={d.avatar} alt="" fallback={initial} />
+        <span className="avatar-pick-camera" aria-hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h3l2-3h6l2 3h5v13H2V7h2z" /><circle cx="12" cy="13" r="4" /></svg>
+        </span>
+      </button>
+      <input ref={file} id={id} type="file" accept="image/*" className="sr" tabIndex={-1} aria-label={action} onChange={upload} />
+      <div className="avatar-pick-actions">
+        <label htmlFor={id} className="avatar-text-link primary">{action}</label>
+        <span className="avatar-text-sep" aria-hidden>·</span>
+        <button type="button" className="avatar-text-link secondary" aria-expanded={showLink} onClick={() => setShowLink(!showLink)}>{en ? "Paste a link" : "Pegá un link"}</button>
+      </div>
+      {showLink && <input ref={link} className="avatar-link-input" data-path="avatar" aria-label={en ? "Photo link" : "Link de la foto"} placeholder="https://…" inputMode="url" value={d.avatar}
+        onFocus={(e) => { const el = e.currentTarget; setTimeout(() => el.scrollIntoView({ block: "nearest" }), 250); }}
+        onChange={(e) => set({ avatar: e.target.value })} />}
+      {note && <span className={"small upload-note avatar-pick-note" + (note.bad ? " bad" : "")} role={note.bad ? "alert" : "status"}
+        ref={(el) => { if (el && note.bad) el.scrollIntoView({ block: "nearest" }); }}>{note.text}</span>}
+    </div>
+  );
+}
+
 function IdentityFields({ t, d, set, run, create, slugState, minimal }: any) {
   return (<>
     <label>{t.name}<input data-path="name" value={d.name} onChange={(e) => set({ name: e.target.value, ...(create && !slugState.touched ? { slug: toSlug(e.target.value) } : {}) })} maxLength={LIMITS.name} placeholder="Ana Pintora" /></label>
@@ -1372,14 +1427,7 @@ function IdentityFields({ t, d, set, run, create, slugState, minimal }: any) {
     )}
     {!minimal && <label>{t.tagline}<input data-path="tagline" value={d.tagline} onChange={(e) => set({ tagline: e.target.value })} maxLength={LIMITS.tagline} /></label>}
     {!minimal && <label>{t.place}<input data-path="place" value={d.place} onChange={(e) => set({ place: e.target.value })} maxLength={LIMITS.place} /></label>}
-    <div className="photo-row">
-      {d.avatar ? <img className="avatar mini" src={d.avatar} alt="" /> : <span className="avatar mini initial" aria-hidden>{(d.name || "·").charAt(0)}</span>}
-      <div className="grow">
-        <span className="flabel">{minimal ? t.photoOptional : t.photo}</span>
-        <div className="row"><Uploader t={t} run={run} label={t.uploadPhoto} onUrl={(u: string) => set({ avatar: u })} /></div>
-        <input data-path="avatar" aria-label={t.orPaste} placeholder={t.orPaste} value={d.avatar} onChange={(e) => set({ avatar: e.target.value })} />
-      </div>
-    </div>
+    <AvatarField t={t} d={d} set={set} run={run} />
     {!minimal && <label>{t.yourBio}<textarea data-path="bio" rows={4} value={d.bio} onChange={(e) => set({ bio: e.target.value })} maxLength={LIMITS.bio} /></label>}
   </>);
 }
@@ -1404,7 +1452,7 @@ function LinksWorksFields({ t, d, set, run, works = true }: any) {
       <div className="thumbs">
         {d.works.map((w: any, i: number) => (
           <div className="thumb" key={i}>
-            {w.src ? <img src={w.src} alt="" /> : <span className="ph" />}
+            {w.src ? <SafeImg src={w.src} alt="" /> : <span className="ph" />}
             <input data-path={`works.${i}.title`} maxLength={LIMITS.workTitle} aria-label={t.workTitle} placeholder={t.workTitle} value={w.title} onChange={(e) => set({ works: d.works.map((x: any, j: number) => (j === i ? { ...x, title: e.target.value } : x)) })} />
             {!w.src.startsWith("/") && <input data-path={`works.${i}.src`} aria-label={t.linkUrl} placeholder="https://…" value={w.src} onChange={(e) => set({ works: d.works.map((x: any, j: number) => (j === i ? { ...x, src: e.target.value } : x)) })} />}
             <button type="button" className="link" onClick={() => set({ works: d.works.filter((_: any, j: number) => j !== i) })}>{t.remove}</button>
@@ -1481,7 +1529,7 @@ function TypesFields({ t, d, set, run }: any) {
       <fieldset key={i} className={`type-edit ${x.color}`}>
         <legend>{x.name || "…"}</legend>
         <div className="type-photo-edit">
-          {x.img ? <img src={x.img} alt="" /> : null}
+          {x.img ? <SafeImg src={x.img} alt="" /> : null}
           <div className="row">
             <Uploader t={t} run={run} label={t.changePhoto} onUrl={(u: string) => setType(i, "img", u)} />
             {x.img ? <button type="button" className="link" onClick={() => setType(i, "img", undefined)}>{t.removePhoto}</button> : null}
@@ -1741,7 +1789,7 @@ function Journal({ id, t, isArtist, run, tick, signer, artistAddr }: any) {
           <li key={i} className={`j ${e.kind}`}>
             <span className="mono small">{hora(new Date(e.at))} · <b>{t.jKinds[e.kind]}</b></span>
             {e.text && <p>{e.text}</p>}
-            {e.img && <a href={S.fixHost(e.img)} target="_blank" rel="noreferrer"><img src={S.fixHost(e.img)} alt={e.text || t.jKinds.sketch} loading="lazy" /></a>}
+            {e.img && <a className="image-link" href={S.fixHost(e.img)} target="_blank" rel="noreferrer"><SafeImg src={S.fixHost(e.img)} alt={e.text || t.jKinds.sketch} loading="lazy" /></a>}
             {e.hash && (
               <details className="tech-details nested">
                 <summary>{t.techDetails}</summary>
@@ -1763,7 +1811,7 @@ function Journal({ id, t, isArtist, run, tick, signer, artistAddr }: any) {
               const h = "sha256:" + (await S.sha256(await f.arrayBuffer()));
               await run(t.uploading, async () => setImg({ url: await API.upload(f), hash: h }));
             }} /></label>
-            {img && <img className="jthumb" src={img.url} alt="" />}
+            {img && <SafeImg className="jthumb" src={img.url} alt="" />}
           </div>
           <button className="btn ink wide" disabled={!text.trim() && !img}>{t.jPost}</button>
         </form>
@@ -1955,7 +2003,7 @@ function Mine(ctx: any) {
           : <><div className="artist-cards">{f.profiles.map((p) => <ArtistCard key={p.slug} p={p} {...ctx} />)}</div>
             {feed.length > 0 && <><h3 className="h small-h">{t.feedTitle}</h3>
               <div className="gallery">{feed.map(({ p, w }) => (
-                <a key={p.slug + w.src} className="work" href={`/@${p.slug}`}><img src={w.src} alt={w.title} loading="lazy" /><span className="cap">{w.title} · <b>{p.name}</b></span></a>))}</div></>}</>}
+                <a key={p.slug + w.src} className="work gallery-work" href={`/@${p.slug}`}><SafeImg src={w.src} alt={w.title} loading="lazy" /><span className="cap">{w.title} · <b>{p.name}</b></span></a>))}</div></>}</>}
       </section>
       <section className="block">
         <h2 className="h">{t.discover}</h2>
@@ -1973,7 +2021,7 @@ function ArtistCard(props: any) {
   return (
     <div className="acard">
       <a href={`/@${p.slug}`} className="acard-top">
-        {p.avatar ? <img className="avatar mini" src={p.avatar} alt="" /> : <span className="avatar mini initial" aria-hidden>{p.name.charAt(0)}</span>}
+        {p.avatar ? <SafeImg className="avatar mini" src={p.avatar} alt="" fallback={<span className="avatar mini initial" aria-hidden>{p.name.charAt(0)}</span>} /> : <span className="avatar mini initial" aria-hidden>{p.name.charAt(0)}</span>}
         <span><b>{p.name}</b><span className="small">{[p.tagline, p.place].filter(Boolean).join(" · ")}</span></span>
       </a>
       <div className="row">
@@ -1999,10 +2047,10 @@ function DirCardView({ c, t, lang }: { c: DirCard; t: T; lang: Lang }) {
   const from = lowest ? lowest.priceUsdc : null;
   return (
     <a className="dcard" href={`/@${c.slug}`}>
-      {cover ? <img className="dcard-cover" src={cover} alt="" loading="lazy" /> : <span className="dcard-cover none" aria-hidden>{c.name.charAt(0)}</span>}
+      {cover ? <SafeImg className="dcard-cover" src={cover} alt="" loading="lazy" fallback={<span className="dcard-cover none" aria-hidden>{c.name.charAt(0)}</span>} /> : <span className="dcard-cover none" aria-hidden>{c.name.charAt(0)}</span>}
       <span className="dcard-body">
         <span className="dcard-who">
-          {c.avatar ? <img className="avatar mini" src={c.avatar} alt="" loading="lazy" /> : <span className="avatar mini initial" aria-hidden>{c.name.charAt(0)}</span>}
+          {c.avatar ? <SafeImg className="avatar mini" src={c.avatar} alt="" loading="lazy" fallback={<span className="avatar mini initial" aria-hidden>{c.name.charAt(0)}</span>} /> : <span className="avatar mini initial" aria-hidden>{c.name.charAt(0)}</span>}
           <span><b>{c.name}</b><span className="small">{[c.tagline, c.place].filter(Boolean).join(" · ")}</span></span>
         </span>
         {c.kinds.length > 0 && <span className="dcard-kinds">{c.kinds.map((k) => <span key={k} className="tag">{kindLabel(k, lang)}</span>)}</span>}
@@ -2427,7 +2475,7 @@ function Landing(ctx: any) {
           </div>
         </div>
         <figure className="land-hero-art">
-          <a href="/@kathonejo"><img src="/katho/conejos-rojos.webp" alt={lang === "en" ? "Work by Kathonejo" : "Obra de Kathonejo"} width={900} height={1100} decoding="async" /></a>
+          <a href="/@kathonejo"><SafeImg src="/katho/conejos-rojos.webp" alt={lang === "en" ? "Work by Kathonejo" : "Obra de Kathonejo"} width={900} height={1100} decoding="async" /></a>
         </figure>
       </section>
       <CategoryIndex lang={lang} />
@@ -2490,7 +2538,7 @@ function LandDemo({ t, lang }: { t: T; lang: Lang }) {
           referrerPolicy="strict-origin-when-cross-origin"
         /> : (
           <button type="button" className="land-demo-poster" onClick={() => setPlay(true)} aria-label={t.landDemoPlay}>
-            <img src="/video/demo-poster.webp" alt="" width={1280} height={720} loading="lazy" decoding="async" />
+            <SafeImg src="/video/demo-poster.webp" alt="" width={1280} height={720} loading="lazy" decoding="async" />
             <span className="land-demo-play" aria-hidden="true" />
           </button>
         )}

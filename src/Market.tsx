@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { SafeImg, imageSrc } from "./SafeImg";
 import * as API from "./api";
 import { Price, useRate } from "./Price";
 import { withRate } from "./currency";
@@ -21,7 +22,7 @@ function useCards() {
 function Pic({ src, alt, fallback, eager }: { src: string; alt: string; fallback: string; eager?: boolean }) {
   const [bad, setBad] = useState(false);
   useEffect(() => setBad(false), [src]);
-  return src && !bad ? <img src={src} alt={alt} loading={eager ? "eager" : "lazy"} decoding="async" onError={() => setBad(true)} /> : <span className="ex-none" aria-hidden>{fallback.charAt(0)}</span>;
+  return src && !bad ? <SafeImg src={imageSrc(src)} alt={alt} loading={eager ? "eager" : "lazy"} decoding="async" onError={() => setBad(true)} fallback={<span className="ex-none" aria-hidden>{fallback.charAt(0)}</span>} /> : <span className="ex-none" aria-hidden>{fallback.charAt(0)}</span>;
 }
 
 function Art({ it, lang, eager }: { it: MarketItem; lang: Lang; eager?: boolean }) {

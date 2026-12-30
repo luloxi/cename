@@ -1,3 +1,4 @@
+import { SafeImg } from "./SafeImg";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as API from "./api";
 import { argDate, groupByMonth, newsletterText, slugify, type AdminCard, type AdminPost, type Post, type PostCard, type PostFields } from "./blog";
@@ -47,7 +48,7 @@ function Inl({ c }: { c: Inline[] }) {
       case "b": return <strong key={i}><Inl c={n.c} /></strong>;
       case "i": return <em key={i}><Inl c={n.c} /></em>;
       case "code": return <code key={i}>{n.v}</code>;
-      case "img": return <img key={i} src={n.src} alt={n.alt} loading="lazy" />;
+      case "img": return <SafeImg key={i} src={n.src} alt={n.alt} loading="lazy" />;
       case "a": return /^https?:/i.test(n.href) && !n.href.startsWith(location.origin)
         ? <a key={i} href={n.href} target="_blank" rel="noopener noreferrer"><Inl c={n.c} /></a>
         : <a key={i} href={n.href}><Inl c={n.c} /></a>;
@@ -62,7 +63,7 @@ function BlockView({ b }: { b: Block }) {
     case "ul": return <ul>{b.items.map((it, i) => <li key={i}><Inl c={it} /></li>)}</ul>;
     case "ol": return <ol>{b.items.map((it, i) => <li key={i}><Inl c={it} /></li>)}</ol>;
     case "hr": return <hr />;
-    case "img": return <figure><img src={b.src} alt={b.alt} loading="lazy" />{b.alt && <figcaption>{b.alt}</figcaption>}</figure>;
+    case "img": return <figure className="image-figure"><SafeImg src={b.src} alt={b.alt} loading="lazy" />{b.alt && <figcaption>{b.alt}</figcaption>}</figure>;
   }
 }
 export function Markdown({ src }: { src: string }) {
@@ -73,7 +74,7 @@ export function Markdown({ src }: { src: string }) {
 function Article({ t, lang, title, cover, date, body }: { t: T; lang: Lang; title: string; cover: string; date?: number | null; body: string }) {
   return (
     <>
-      {cover && <img className="post-cover" src={cover} alt="" />}
+      {cover && <SafeImg className="post-cover" src={cover} alt="" />}
       <h1 className="h post-title">{title || t.edUntitled}</h1>
       {date ? <p className="small post-date">{longDay(lang, date)}</p> : null}
       <Markdown src={body} />
@@ -112,7 +113,7 @@ function BlogList({ t, lang, me }: any) {
             <h2 className="blog-month-h">{g.label}</h2>
             {g.items.map((p) => (
               <a key={p.slug} className="blog-item" href={`/blog/${p.slug}`}>
-                {p.cover && <img src={p.cover} alt="" loading="lazy" />}
+                {p.cover && <SafeImg src={p.cover} alt="" loading="lazy" />}
                 <span className="blog-item-text">
                   <b>{p.title}</b>
                   {p.excerpt && <span>{p.excerpt}</span>}
@@ -312,7 +313,7 @@ function PostEditor({ t, lang, id: initialId, setToast }: { t: T; lang: Lang; id
       <Hint text={t.tipExcerpt}><textarea className="ed-excerpt" aria-label={t.edExcerpt} placeholder={t.edExcerpt} rows={2} maxLength={300} value={f.excerpt} onChange={(e) => change({ excerpt: e.target.value })} /></Hint>
 
       <div className="ed-cover">
-        {f.cover ? <img src={f.cover} alt="" /> : null}
+        {f.cover ? <SafeImg src={f.cover} alt="" /> : null}
         <Hint text={t.tipCover}><button type="button" className="chip" disabled={busy === "upload"} onClick={() => fileCover.current?.click()}>{busy === "upload" ? t.edUploading : t.edCover}</button></Hint>
         {f.cover && <button type="button" className="chip ghost" onClick={() => change({ cover: "" })}>{t.edRemove}</button>}
         <input ref={fileCover} type="file" accept="image/*" hidden onChange={(e) => { uploadTo(e.target.files?.[0], "cover"); e.target.value = ""; }} />

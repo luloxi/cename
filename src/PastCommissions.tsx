@@ -1,3 +1,4 @@
+import { SafeImg } from "./SafeImg";
 import { useEffect, useState } from "react";
 import * as S from "./stellar";
 import { escrow } from "./escrow";
@@ -130,7 +131,7 @@ export function PastCommissions({ t, lang, slug, artistAddress, signer, tick }: 
         <ul className="past-list">
           {list.map((r) => (
             <li key={r.id} className="past-item">
-              {r.img && <img src={r.img} alt="" width={52} height={52} />}
+              {r.img && <SafeImg src={r.img} alt="" width={52} height={52} />}
               <div>
                 <p className="past-meta">
                   <b>{lang === "en" ? r.typeEn || r.type : r.type}</b>

@@ -658,7 +658,7 @@ async function reviews(req: Request, env: Env, slug: string): Promise<Response> 
   ]);
   const examples = (slug === KATHO_SLUG ? KATHO_EXAMPLES : []).filter((e) => !e.sample && !marks.has("review:" + slug + ":" + e.id)).map(mapExample);
   const reals = stored.filter((r) => !marks.has("commission:" + r.commissionId) && !marks.has("review:" + slug + ":c:" + r.commissionId)).map((r) => ({
-    id: "c:" + r.commissionId, name: r.name, type: r.type, typeEn: r.type, img: r.img || "", date: r.date, stars: r.stars, text: r.text, textEn: r.text, commissionId: r.commissionId,
+    id: "c:" + r.commissionId, name: r.name, type: r.type, typeEn: r.type, img: (r.img || "").replace(/^https?:\/\/cename\.lulox\.com\.ar(?=\/|$)/i, "https://cename.com.ar"), date: r.date, stars: r.stars, text: r.text, textEn: r.text, commissionId: r.commissionId,
   }));
   if (req.method === "GET") return json({ items: [...reals, ...examples] });
   if (req.method !== "PUT") return json({ error: "method" }, 405);

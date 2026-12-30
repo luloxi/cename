@@ -1,3 +1,4 @@
+import { SafeImg } from "./SafeImg";
 import { useEffect, useRef, useState } from "react";
 import { ExampleTag } from "./ExampleLabel";
 import type { Lang } from "./i18n";
@@ -187,7 +188,7 @@ function Stages({ lang }: { lang: Lang }) {
       <ol className="hw-works" aria-label={c.works}>
         {WORKS.map((w, i) => (
           <li key={w.src} className={i < filled ? "on" : ""}>
-            <img src={w.src} width={w.w} height={w.h} loading="lazy" decoding="async" alt={lang === "en" ? w.en : w.es} />
+            <SafeImg src={w.src} width={w.w} height={w.h} loading="lazy" decoding="async" alt={lang === "en" ? w.en : w.es} />
             <span>{lang === "en" ? w.en : w.es}</span>
           </li>
         ))}
@@ -222,8 +223,8 @@ function Certificate({ lang }: { lang: Lang }) {
   const page = "/@demo_coleccion_ipfs#/certificado/100006";
   return (
     <div className="hw-cert">
-      <a className="hw-cert-doc" href={page}>
-        <img src="/howto/cert-100006.webp" width={980} height={1379} loading="lazy" decoding="async" alt={en ? "Certificate of origin no. 100006, demo" : "Certificado de origen n.º 100006, de demostración"} />
+      <a className="hw-cert-doc image-link" href={page}>
+        <SafeImg src="/howto/cert-100006.webp" width={980} height={1379} loading="lazy" decoding="async" alt={en ? "Certificate of origin no. 100006, demo" : "Certificado de origen n.º 100006, de demostración"} />
       </a>
       <dl className="hw-cert-verify">
         <div>
@@ -310,7 +311,7 @@ export function HowItWorks({ lang }: { lang: Lang }) {
         <div className="hw-steps">
           {c.sections.map((s, i) => (
             <section key={s.id} id={s.id} className="hw-step" data-i={i} ref={(el) => { refs.current[i] = el; }}>
-              {shots[i] && <img className="hw-shot-m" src={shots[i]!.src} width={shots[i]!.w} height={shots[i]!.h} loading="lazy" decoding="async" alt={shots[i]!.alt} />}
+              {shots[i] && <SafeImg className="hw-shot-m" src={shots[i]!.src} width={shots[i]!.w} height={shots[i]!.h} loading="lazy" decoding="async" alt={shots[i]!.alt} />}
               <h2><CenameMark className="seal-mark hw-mark" /><span className="hw-num" aria-hidden>{String(i + 1).padStart(2, "0")}</span><span className="hw-h">{s.title}</span></h2>
               {B[i].map((p) => <p key={p}>{p}</p>)}
               {legal[i].map((p) => <p key={p} className="hw-legal">{p}</p>)}
@@ -324,8 +325,8 @@ export function HowItWorks({ lang }: { lang: Lang }) {
         </div>
         <div className={"hw-sticky" + (active === 5 ? " hw-sticky-off" : "")} aria-hidden>
           <div className="hw-frame">
-            {shots.map((s, i) => s && <img key={i} className={i === active ? "on" : ""} src={s.src} width={s.w} height={s.h} loading="lazy" decoding="async" alt="" />)}
-            {!shots.some(Boolean) && <img className="on" src={WORKS[Math.min(3, Math.floor(active / 2))].src} width={640} height={640} alt="" />}
+            {shots.map((s, i) => s && <SafeImg key={i} className={i === active ? "on" : ""} src={s.src} width={s.w} height={s.h} loading="lazy" decoding="async" alt="" />)}
+            {!shots.some(Boolean) && <SafeImg className="on" src={WORKS[Math.min(3, Math.floor(active / 2))].src} width={640} height={640} alt="" />}
           </div>
         </div>
       </div>
@@ -344,8 +345,8 @@ export function LandingSteps({ lang, title }: { lang: Lang; title: string }) {
       <ol className="hw-land-strip">
         {steps.map((s, i) => (
           <li key={s}>
-            <img className={i === 0 ? undefined : "hw-land-light"} src={"/howto/franja-" + imgs[i] + ".webp"} width={480} height={540} loading="lazy" decoding="async" alt={s} />
-            {i > 0 && <img className="hw-land-dark" src={"/howto/franja-" + imgs[i] + "-oscuro.webp"} width={480} height={540} loading="lazy" decoding="async" alt={s} />}
+            <SafeImg className={i === 0 ? undefined : "hw-land-light"} src={"/howto/franja-" + imgs[i] + ".webp"} width={480} height={540} loading="lazy" decoding="async" alt={s} />
+            {i > 0 && <SafeImg className="hw-land-dark" src={"/howto/franja-" + imgs[i] + "-oscuro.webp"} width={480} height={540} loading="lazy" decoding="async" alt={s} />}
             <div><span className="hw-land-n" aria-hidden>{String(i + 1).padStart(2, "0")}</span><h3>{s}</h3></div>
           </li>
         ))}
