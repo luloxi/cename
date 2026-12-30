@@ -69,7 +69,7 @@ export function contractRules(lang: "es" | "en"): string {
       cert: "Certificado. El certificado de origen se emite según el flujo del pago protegido, cuando corresponde.",
     }
     : {
-      pay: "Pago. Quien encarga deja el 100% guardado y se libera en 4 tramos de 25%: al aceptar el presupuesto, al aprobar los bocetos, al entregar el JPG y al aprobar los finales. El primer 25% no se reembolsa una vez que el artista acepta el presupuesto. Los otros tramos sí, hasta que se liberan: si vence el plazo, vuelve todo lo que todavía no se liberó. Lo ya liberado no vuelve. Antes de que el artista acepte, se puede recuperar el 100% si vence el plazo.",
+      pay: "Pago. Quien encarga deja el 100% guardado y se libera en 4 tramos de 25%: al aceptar el presupuesto, al aprobar los bocetos, al entregar el JPG y al aprobar los finales. El primer 25% no se reembolsa una vez que el artista acepta el presupuesto. Los otros tramos sí, hasta que se liberan: si vence el plazo, vuelve todo lo que todavía no se liberó. Lo ya liberado no vuelve. Antes de que el artista acepte, se puede recuperar lo no liberado, menos la comisión del 4,3 % si vence el plazo.",
       ext: "Plazo y prórroga. El artista puede pedir una nueva fecha, con un motivo. Solo vale si quien encargó la acepta en las reglas de la plataforma. Si la rechaza, queda el plazo original. Los reembolsos siguen la fecha vigente.",
       delivery: "Entrega. Cuando el artista entregó los finales dentro del plazo, ya no se puede pedir reembolso: solo queda aprobarlos.",
       cert: "Certificado. Al aprobar los finales nace un certificado de origen digital a nombre de quien encargó.",
@@ -82,7 +82,7 @@ export function contractRules(lang: "es" | "en"): string {
       cert: "Certificate. A certificate of origin is issued according to the protected payment flow.",
     }
     : {
-      pay: "Payment. The collector leaves 100% held, released in four 25% stages: when the artist accepts the budget, when the sketches are approved, when the JPG is delivered, and when the finals are approved. The first 25% is not refundable once the artist accepts the budget. The other stages are, until they are released: if the deadline passes, whatever has not yet been released comes back. What was already released does not. Before the artist accepts, 100% can be recovered if the deadline passes.",
+      pay: "Payment. The collector leaves 100% held, released in four 25% stages: when the artist accepts the budget, when the sketches are approved, when the JPG is delivered, and when the finals are approved. The first 25% is not refundable once the artist accepts the budget. The other stages are, until they are released: if the deadline passes, whatever has not yet been released comes back. What was already released does not. Before the artist accepts, what has not been released can be recovered, minus the 4.3% commission, if the deadline passes.",
       ext: "Deadline and extension. The artist can request a new date, with a reason. It only applies if the collector accepts it under the platform rules. If they decline, the original deadline stands. Refunds follow the current deadline.",
       delivery: "Delivery. Once the artist has delivered the finals within the deadline, a refund can no longer be requested: only approval remains.",
       cert: "Certificate. When the finals are approved, a digital certificate of origin is issued in the collector's name.",
