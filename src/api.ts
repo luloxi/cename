@@ -55,6 +55,9 @@ export function embeddedSigner(address: string): Signer {
 export type Notif = { email: string; emailOn: boolean; push: number };
 export const getNotif = () => call<Notif>("/api/notify/settings");
 export const setNotif = (n: { email: string; emailOn: boolean }) => call<Notif>("/api/notify/settings", put(n));
+export type ContactEmail = { email: string; emailOn: boolean; google: boolean };
+export const getContactEmail = () => call<ContactEmail>("/api/contact-email");
+export const setContactEmail = (b: { email: string; emailOn?: boolean; lang?: string }) => call<ContactEmail>("/api/contact-email", put(b));
 export const pushSubscribe = (sub: PushSubscriptionJSON) => call("/api/notify/push", put(sub, "POST"));
 export const notifyCommission = (id: number) => call("/api/notify/commission", put({ id }, "POST")).catch(() => null);
 export type InboxKind = "commissioned" | "accepted" | "sketches" | "sketches_ok" | "jpg" | "finals" | "cert" | "review" | "extension" | "extension_ok" | "extension_no";

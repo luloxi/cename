@@ -931,6 +931,7 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, toast, busy, setupD
           </dl>
           <p className="small">{t.fxTestMoney}</p>
         </div>
+        {signer && <ContactEmailField t={t} lang={t === DICTS.en ? "en" : "es"} me={me} compact />}
         <label className="fx-accept"><input type="checkbox" checked={accepted} onChange={(e) => { setAccepted(e.target.checked); if (e.target.checked) setAcceptErr(""); }} /> <span>{t.fxAccept} <a href="/terminos" target="_blank" rel="noreferrer">{t.termsLink}</a></span></label>
         {signer ? (
           <><button className="btn ink wide" disabled={!!busy} onClick={trySign}>{t.signAndKeep(fmt(ty.priceUsdc))}</button>
@@ -2090,6 +2091,7 @@ function Settings(ctx: any) {
         <SoonList items={RAMPS} tag={t.moneySoon} hints={t} />
       </div>
       <Notifications {...ctx} />
+      <ContactEmailField {...ctx} />
       <InstallApp t={t} />
       {s && <button className="btn" onClick={signOut}>{t.setLogout}</button>}
     </section>
@@ -2104,6 +2106,35 @@ function InstallApp({ t }: any) {
 }
 
 const b64u = (s: string) => { const p = s.replace(/-/g, "+").replace(/_/g, "/"); const r = atob(p + "=".repeat((4 - (p.length % 4)) % 4)); return Uint8Array.from(r, (c) => c.charCodeAt(0)); };
+function ContactEmailField({ t, lang, me, compact }: any) {
+  const [email, setEmail] = useState("");
+  const [saved, setSaved] = useState<string | null>(null);
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  const kind = me?.session?.kind;
+  const show = !!me?.session?.address && kind !== "google";
+  useEffect(() => { if (show) API.getContactEmail().then((c) => { setEmail(c.email); setSaved(c.email); }).catch(() => {}); }, [show]);
+  if (!show) return null;
+  const save = async () => {
+    setErr(""); setMsg("");
+    const v = email.trim();
+    if (v && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { setErr(t.ceInvalid); return; }
+    try { const c = await API.setContactEmail({ email: v, emailOn: !!v, lang }); setSaved(c.email); setMsg(v ? t.ceSaved : t.ceRemoved); }
+    catch { setErr(t.ceInvalid); }
+  };
+  return (
+    <div className={"contact-email" + (compact ? " compact" : "")}>
+      <label htmlFor={compact ? "ce-order" : "ce-settings"}>{t.ceLabel}</label>
+      <div className="contact-email-row">
+        <input id={compact ? "ce-order" : "ce-settings"} type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); setMsg(""); setErr(""); }} onFocus={(e) => setTimeout(() => e.target.scrollIntoView({ block: "center", behavior: "smooth" }), 250)} />
+        {!compact || email.trim() !== (saved || "") ? <button type="button" className="btn" onClick={save}>{t.ceSave}</button> : null}
+      </div>
+      {err && <p className="fx-err" role="alert">{err}</p>}
+      {msg && <p className="contact-email-ok" role="status">{msg}</p>}
+    </div>
+  );
+}
+
 function Notifications({ t, me, run, setToast, busy }: any) {
   const [n, setN] = useState<API.Notif | null>(null);
   const [cfg, setCfg] = useState<{ email: boolean; vapid: string | null } | null>(null);

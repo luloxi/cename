@@ -22,3 +22,17 @@ CREATE TABLE IF NOT EXISTS posts (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS posts_slug ON posts (slug) WHERE slug IS NOT NULL;
 CREATE INDEX IF NOT EXISTS posts_status_pub ON posts (status, published_at);
+
+CREATE TABLE IF NOT EXISTS contact_emails (
+  address TEXT PRIMARY KEY,
+  email TEXT NOT NULL DEFAULT '',
+  email_on INTEGER NOT NULL DEFAULT 1,
+  lang TEXT NOT NULL DEFAULT 'es',
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS mail_log (
+  key TEXT PRIMARY KEY,
+  status TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);

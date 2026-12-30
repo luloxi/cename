@@ -8,9 +8,10 @@ import { builtFor, handleTrustless, trustlessConfigured, trustlessEnabled, trust
 import { isTrustlessId } from "../src/escrow/mapping";
 import { askOwnListed } from "../src/newsletter";
 import { blogApi, blogHtml, isBlogAdmin } from "./blog";
+import { getContact, sendEventMails, setContact } from "./mail";
 import { gaianApi, isGaianOrderXdr } from "./gaian";
 
-interface Env extends TrustlessEnv { ASSETS: Fetcher; FAUCET_SECRET: string; DB: D1Database; KV: D1KV; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; PUBLIC_BASE_URL?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; NEWSLETTER_SITE_SECRET?: string; GAIAN_KEY?: string; GAIAN_SECRET?: string; GAIAN_BASE_URL?: string; }
+interface Env extends TrustlessEnv { ASSETS: Fetcher; FAUCET_SECRET: string; DB: D1Database; KV: D1KV; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; PUBLIC_BASE_URL?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; NEWSLETTER_SITE_SECRET?: string; RESEND_API_KEY?: string; MAIL_DRY_RUN?: string; GAIAN_KEY?: string; GAIAN_SECRET?: string; GAIAN_BASE_URL?: string; }
 type Session = { address?: string; email?: string; username?: string; name?: string; kind?: "wallet" | "google" | "password" };
 
 const USDC = new Asset("USDC", USDC_ISSUER);
@@ -301,6 +302,24 @@ async function postAlert(env: Env, kind: string, id: number, c: { artist: string
   const sent = await deliverAlert(env, to, item, latest);
   return { ok: true, push: sent, to };
 }
+
+async function nameForAddress(env: Env, address: string): Promise<string> {
+  const slug = await slugByAddress(env, address);
+  const p = slug ? await getProfile(env, slug) : null;
+  return p?.name || (address === KATHO.address ? KATHO.name : "") || "";
+}
+async function mailForEvent(env: Env, kind: string, id: number, c: { artist: string; collector: string; title: string; total?: number; cert_id?: number }) {
+  const { slug, href } = await commissionHref(env, id, c.artist);
+  const [artistName, collectorName] = await Promise.all([nameForAddress(env, c.artist), nameForAddress(env, c.collector)]);
+  const n = await getNotif(env, slug);
+  const base = baseUrl(env);
+  await sendEventMails(env, {
+    kind, id, artist: c.artist, collector: c.collector,
+    artistFallbackEmail: n.emailOn && n.email ? n.email : undefined,
+    data: () => ({ id, title: String(c.title || "").split(" · ")[0], artistName: artistName || slug, collectorName: collectorName || "quien encargó la obra", total: c.total || undefined, certId: c.cert_id || undefined,
+      link: base + href, certLink: c.cert_id ? base + "/@" + slug + "#/certificado/" + c.cert_id : undefined }),
+  });
+}
 async function notifyCommission(req: Request, env: Env, url?: URL): Promise<Response> {
   const b = (await req.json().catch(() => null)) as { id?: number } | null;
   const id = Number(b?.id);
@@ -311,6 +330,7 @@ async function notifyCommission(req: Request, env: Env, url?: URL): Promise<Resp
   if (!c) return json({ error: "not_found" }, 404);
   await env.KV.put(doneKey, "1", { expirationTtl: 60 * 60 * 24 * 90 });
   const out = await postAlert(env, "commissioned", id, c);
+  await mailForEvent(env, "commissioned", id, c).catch(() => {});
   const slug = (await commissionHref(env, id, c.artist)).slug;
   let mailed = false;
   const n = await getNotif(env, slug);
@@ -340,7 +360,9 @@ async function notifyEvent(req: Request, env: Env): Promise<Response> {
   const dedupe = `notified:${CONTRACT_ID}:${id}:${kind}`;
   if (await env.KV.get(dedupe)) return json({ ok: true, already: true });
   await env.KV.put(dedupe, "1", { expirationTtl: 60 * 60 * 24 * 90 });
-  return json(await postAlert(env, kind, id, c));
+  const out = await postAlert(env, kind, id, c);
+  await mailForEvent(env, kind, id, c).catch(() => {});
+  return json(out);
 }
 async function readInbox(req: Request, env: Env): Promise<Response> {
   const s = await getSession(req, env);
@@ -360,6 +382,19 @@ async function ownedProfile(env: Env, s: Session | null): Promise<Artist | null>
   if (!slug && s.email) slug = s.email === KATHO.googleEmail ? KATHO_SLUG : await env.KV.get(`email:${s.email}`);
   const prof = slug ? await getProfile(env, slug) : null;
   return prof && canEdit(s, prof) ? prof : null;
+}
+async function contactEmail(req: Request, env: Env): Promise<Response> {
+  const s = await getSession(req, env);
+  if (!s?.address) return json({ error: "login" }, 401);
+  if (s.kind === "google" && s.email) await setContact(env, s.address, s.email, true, "es", true).catch(() => {});
+  if (req.method === "PUT") {
+    const b = (await req.json().catch(() => null)) as { email?: string; emailOn?: boolean; lang?: string } | null;
+    const email = String(b?.email || "").trim().toLowerCase().slice(0, 200);
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: "invalid" }, 400);
+    await setContact(env, s.address, email, b?.emailOn !== false && !!email, b?.lang === "en" ? "en" : "es");
+  }
+  const c = await getContact(env, s.address);
+  return json({ email: c?.email || "", emailOn: c ? c.emailOn : false, google: s.kind === "google" });
 }
 async function notifySettings(req: Request, env: Env): Promise<Response> {
   const s = await getSession(req, env);
@@ -411,7 +446,7 @@ async function notifyLatest(req: Request, env: Env): Promise<Response> {
 
 type Entry = { at: number; kind: "note" | "sketch" | "progress" | "registry"; text: string; img?: string; hash?: string };
 const KINDS = new Set(["note", "sketch", "progress", "registry"]);
-async function commissionParties(env: Env, id: number): Promise<{ artist: string; collector: string; title: string; status: number; work_url: string; created_at: number } | null> {
+async function commissionParties(env: Env, id: number): Promise<{ artist: string; collector: string; title: string; status: number; work_url: string; created_at: number; total?: number; cert_id?: number } | null> {
   if (isTrustlessId(id)) return trustlessParties(env, id);
   try {
     const server = new rpc.Server(RPC_URL);
@@ -422,7 +457,7 @@ async function commissionParties(env: Env, id: number): Promise<{ artist: string
     const c = scValToNative(sim.result.retval);
     return {
       artist: c.artist, collector: c.collector, title: String(c.title || ""),
-      status: Number(c.status ?? -1), work_url: String(c.work_url || ""), created_at: Number(c.created_at || 0),
+      status: Number(c.status ?? -1), work_url: String(c.work_url || ""), created_at: Number(c.created_at || 0), total: Number(c.total || 0) / 1e7, cert_id: Number(c.cert_id || 0),
     };
   } catch { return null; }
 }
@@ -798,6 +833,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (p === "/api/notify/commission" && method === "POST") return notifyCommission(req, env, url);
   if (p === "/api/notify/event" && method === "POST") return notifyEvent(req, env);
   if (p === "/api/notify/settings") return notifySettings(req, env);
+  if (p === "/api/contact-email") return contactEmail(req, env);
   if (p === "/api/notify/push" && method === "POST") return pushSubscribe(req, env);
   if (p === "/api/notify/latest") return notifyLatest(req, env);
   if (p === "/api/inbox") return readInbox(req, env);

@@ -168,6 +168,8 @@ const es = {
     ["Recibís tu obra", "La obra llega con su certificado de origen, a tu nombre, lista para registrarla."],
   ] as [string, string][],
   mkNav: "Explorar",
+  ceLabel: "Mail para avisos (opcional)", ceSave: "Guardar", ceSaved: "Guardamos tu mail.", ceRemoved: "Ya no te vamos a escribir por mail.", ceInvalid: "Revisá el mail.",
+
   ocTitle: "Certificado de origen", ocCertNo: "N.º de certificado", ocWork: "Obra", ocMedium: "Técnica", ocDims: "Dimensiones", ocCollector: "Coleccionista", ocOwner: "Titular",
   ocCommission: "Encargo", ocIssued: "Fecha de emisión", ocRoyalty: "Regalía sugerida", ocCopyright: "Derecho de autor", ocNoRegistry: "Sin número de expediente informado",
   ocRecord: "Registro y verificación", ocNetwork: "Red", ocTestnet: "Stellar, red de prueba", ocContract: "Contrato", ocHash: "Hash SHA-256 de la imagen", ocQr: "Código QR del certificado",
@@ -346,6 +348,8 @@ const en: Dict = {
     ["Get your piece", "The piece arrives with its certificate of origin, in your name, ready to register."],
   ],
   mkNav: "Explore",
+  ceLabel: "Email for updates (optional)", ceSave: "Save", ceSaved: "We saved your email.", ceRemoved: "We will no longer email you.", ceInvalid: "Check the email.",
+
   ocTitle: "Certificate of origin", ocCertNo: "Certificate no.", ocWork: "Work", ocMedium: "Technique", ocDims: "Dimensions", ocCollector: "Collector", ocOwner: "Owner",
   ocCommission: "Commission", ocIssued: "Issue date", ocRoyalty: "Suggested royalty", ocCopyright: "Copyright", ocNoRegistry: "No file number recorded",
   ocRecord: "Record and verification", ocNetwork: "Network", ocTestnet: "Stellar, test network", ocContract: "Contract", ocHash: "SHA-256 hash of the image", ocQr: "QR code of the certificate",

@@ -75,3 +75,8 @@ EMAIL_FROM=
 # COLLECTOR_NAME    Collector name for scripts/ensayo-resena.mjs
 # COLLECTOR_SLUG    Collector profile slug for scripts/ensayo-resena.mjs
 # USDC_SAC          USDC contract ID for scripts/price-check.mjs
+
+# Resend API key for commission emails (sending only). Without it, no email is sent.
+RESEND_API_KEY=
+# Set to 1 to log emails instead of sending them
+MAIL_DRY_RUN=

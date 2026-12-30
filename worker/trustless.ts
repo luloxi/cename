@@ -154,7 +154,7 @@ export async function trustlessParties(env: TrustlessEnv, id: number) {
     const rec = await loadRecord(env, id);
     if (!rec.contractId || !env.TRUSTLESS_WORK_API_KEY) return null;
     const v = toView(rec, await new TrustlessWork(env.TRUSTLESS_WORK_API_KEY).milestones(rec.contractId), USDC_SAC);
-    return { artist: v.artist, collector: v.collector, title: v.title, status: v.status, work_url: v.work_url, created_at: v.created_at };
+    return { artist: v.artist, collector: v.collector, title: v.title, status: v.status, work_url: v.work_url, created_at: v.created_at, total: Number(v.total || 0) / 1e7, cert_id: Number(v.cert_id || 0) };
   } catch {
     return null;
   }
