@@ -529,3 +529,10 @@ html.dark header.top .cp-login, html.dark header.top .cp-login:hover:not(:disabl
 html.dark header.top .cp-login { --ink: #F3F0E8; color: var(--ink); }
 html.dark header.top .cp-login:hover:not(:disabled) { color: var(--accent); }
 html.dark header.top .top-login-m { background: transparent; border: 0; box-shadow: none; padding: 0; color: var(--ink); }
+
+/* Footer: el wordmark es decorativo y queda debajo de los links */
+.foot .foot-line { position: relative; z-index: 2; }
+.foot .foot-line a, .foot .foot-line button { position: relative; z-index: 2; }
+.foot p.foot-word { position: relative; z-index: 0; isolation: isolate; margin: var(--space-3) 0 0; line-height: .84; padding-top: var(--space-1); padding-bottom: var(--space-1); overflow: hidden; pointer-events: none; user-select: none; -webkit-user-select: none; }
+.foot p.foot-word::before, .foot p.foot-word::after { pointer-events: none; user-select: none; -webkit-user-select: none; }
+.foot p.foot-word::selection { background: transparent; }
