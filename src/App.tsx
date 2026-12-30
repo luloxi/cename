@@ -232,11 +232,6 @@ export default function App() {
     return () => { removeEventListener("keydown", k); document.removeEventListener("click", c); };
   }, [menuOpen]);
   const how = isHow();
-  const goHow = (e: any) => {
-    if (!landing) return;
-    const el = document.getElementById("como-funciona");
-    if (el) { e.preventDefault(); history.replaceState(null, "", "/#como-funciona"); scrollToSection(el); }
-  };
   useEffect(() => {
     const sectionFromHash = () => {
       const h = location.hash;
@@ -371,7 +366,7 @@ export default function App() {
         <nav className={"top-links" + (menuOpen ? " open" : "")} id="menu" aria-label="CENAME">
           <a className={"top-nav" + (market ? " on" : "")} href="/explorar" aria-current={market ? "page" : undefined}>{t.mkNav}</a>
           <a className={"top-nav" + (dir ? " on" : "")} href="/artistas" aria-current={dir ? "page" : undefined}>{t.dirNav}</a>
-          <a className={"top-nav" + (how ? " on" : "")} href="/#como-funciona" onClick={goHow} aria-current={how ? "page" : undefined}>{t.howNav}</a>
+          <a className={"top-nav" + (how ? " on" : "")} href={prefs.lang === "en" ? "/how-it-works" : "/como-funciona"} aria-current={how ? "page" : undefined}>{t.howNav}</a>
           {!meState.session && !signer && <button type="button" className="top-nav top-login-m" disabled={!!busy} onClick={() => { setMenuOpen(false); openLogin(true); }}>{t.login}</button>}
         </nav>
         <div className="top-actions">
