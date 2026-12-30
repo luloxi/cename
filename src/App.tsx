@@ -5,10 +5,11 @@ import * as API from "./api";
 import { escrow, EscrowError } from "./escrow";
 import { CONTRACT_ID, DEMO_VIDEO_YT_ID, DEMO_VIDEO_YOUTUBE, CAL_URL, accLink, txLink } from "./config";
 import { COPY_KEYS, KATHO, KATHO_SLUG, KINDS, KIND_IDS, LIMITS, MAX_KINDS, SLUG_RE, checkProfile, isPhysical, kindsOf, type Artist, type CommissionType, type CopyKey, type LinkItem } from "./artist";
-import { Market, MarketStrip } from "./Market";
+import { Market, MarketStrip, CategoryIndex, EXPLORE } from "./Market";
 import { DICTS, err, setLangGlobal, type Lang, type T } from "./i18n";
 import { DNDA, TOKEN, type Page } from "./content";
 import { ShareButton } from "./Share";
+import { drawQr } from "./qr";
 import { PastCommissions } from "./PastCommissions";
 import { ArtistTermsBox, TermsFields } from "./TermsFields";
 import { CenameMark } from "./CenameMark";
@@ -34,7 +35,8 @@ const parseSub = (): Sub => {
 const pathSlug = () => { const m = decodeURIComponent(location.pathname).match(/^\/@([a-z0-9_]+)\/?$/); return m ? m[1] : null; };
 const isCreate = () => /^\/(crear|create)\/?$/.test(location.pathname);
 const isDirectory = () => /^\/(artistas|artists)\/?$/.test(location.pathname);
-const isMarket = () => /^\/(mercado|marketplace)\/?$/.test(location.pathname);
+const isMarket = () => /^\/(explorar|explore)\/?$/.test(location.pathname);
+if (/^\/(mercado|marketplace)\/?$/.test(location.pathname)) { const q = new URLSearchParams(location.search); const artists = q.get("ver") === "artistas" || q.get("view") === "artists"; q.delete("ver"); q.delete("view"); const qs = q.toString(); location.replace((artists ? "/artistas" : "/explorar") + (qs ? "?" + qs : "") + location.hash); }
 const isTerms = () => /^\/(terminos|terms)\/?$/.test(location.pathname);
 const infoPage = (): "dnda" | "token" | "mine" | "settings" | "funds" | "about" | "disputes" | null => {
   if (/^\/(fondos|funds)\/?$/.test(location.pathname)) return "funds"; const p = location.pathname.replace(/\/$/, ""); return p === "/disputas" || p === "/disputes" ? "disputes" : p === "/manual-dnda" ? "dnda" : p === "/tokenizacion" ? "token" : p === "/mis-encargos" ? "mine" : p === "/configuracion" || p === "/settings" ? "settings" : p === "/sobre" || p === "/about" || p === "/sobre-cename" ? "about" : null; };
@@ -207,6 +209,24 @@ export default function App() {
   const [busy, setBusy] = useState("");
   const [tick, setTick] = useState(0);
   const [enterOpen, setEnterOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+    const c = (e: MouseEvent) => { const el = e.target as HTMLElement; if (el.closest("#menu a, #menu button")) setMenuOpen(false); else if (!el.closest("header.top")) setMenuOpen(false); };
+    addEventListener("keydown", k); document.addEventListener("click", c);
+    return () => { removeEventListener("keydown", k); document.removeEventListener("click", c); };
+  }, [menuOpen]);
+  const goHow = (e: any) => {
+    if (!landing) return;
+    const el = document.getElementById("como-funciona");
+    if (el) { e.preventDefault(); history.replaceState(null, "", "/#como-funciona"); el.scrollIntoView({ block: "start", behavior: "instant" }); }
+  };
+  useEffect(() => {
+    if (!landing || location.hash !== "#como-funciona") return;
+    const f = () => document.getElementById("como-funciona")?.scrollIntoView({ block: "start", behavior: "instant" });
+    f(); const x = setTimeout(f, 300); return () => clearTimeout(x);
+  }, [landing]);
   const [afterGoogle, setAfterGoogle] = useState(() => { try { return sessionStorage.getItem(AFTER_GOOGLE_KEY) === "1"; } catch { return false; } });
   const [meState, setMe] = useState<API.Me>({ session: null, profile: null });
   const [meLoaded, setMeLoaded] = useState(false);
@@ -317,18 +337,18 @@ export default function App() {
     <div className="paper">
       <header className="top">
         <a className="logo" href="/"><CenameMark className="logo-mark" />CENAME</a>
-        <nav className="top-links" aria-label="CENAME">
-          <a className={`top-nav${market ? " on" : ""}`} href="/mercado" aria-current={market ? "page" : undefined}>{t.mkNav}</a>
-          <a className={`top-nav${dir ? " on" : ""}`} href="/artistas" aria-current={dir ? "page" : undefined}>{t.dirNav}</a>
-          <a className={`top-nav${blog ? " on" : ""}`} href="/blog" aria-current={blog ? "page" : undefined}>{t.blogNav}</a>
+        <nav className={"top-links" + (menuOpen ? " open" : "")} id="menu" aria-label="CENAME">
+          <a className={"top-nav" + (market ? " on" : "")} href="/explorar" aria-current={market ? "page" : undefined}>{t.mkNav}</a>
+          <a className={"top-nav" + (dir ? " on" : "")} href="/artistas" aria-current={dir ? "page" : undefined}>{t.dirNav}</a>
+          <a className="top-nav" href="/#como-funciona" onClick={goHow}>{t.howNav}</a>
+          {!meState.session && !signer && <button type="button" className="top-nav top-login-m" disabled={!!busy} onClick={() => { setMenuOpen(false); openLogin(true); }}>{t.login}</button>}
         </nav>
-        <Controls {...ctx} prefs={prefs} signOut={signOut} leaveDemo={() => { localStorage.removeItem("cename.demo"); setDemo(null); }} switchAccount={() => { signOut(); localStorage.removeItem("cename.demo"); setDemo(null); openLogin(true); }} />
+        <div className="top-actions">
+          <Controls {...ctx} prefs={prefs} signOut={signOut} leaveDemo={() => { localStorage.removeItem("cename.demo"); setDemo(null); }} switchAccount={() => { signOut(); localStorage.removeItem("cename.demo"); setDemo(null); openLogin(true); }} />
+          <a className="btn ink top-cta" href={market ? "/explorar?ver=todo" : "/explorar"}><span className="long">{t.navCommission}</span><span className="short">{t.navCommissionShort}</span><span aria-hidden>→</span></a>
+          <button type="button" className="menu-toggle" aria-controls="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? t.closeLc : t.menuLabel}</button>
+        </div>
       </header>
-      <nav className="top-sub" aria-label="CENAME">
-        <a className={market ? "on" : ""} href="/mercado">{t.mkNav}</a>
-        <a className={dir ? "on" : ""} href="/artistas">{t.dirNav}</a>
-        <a className={blog ? "on" : ""} href="/blog">{t.blogNav}</a>
-      </nav>
       {enterOpen && !meState.session && <LoginModal {...ctx} toast={toast} clearToast={() => setToast(null)} loginPassword={loginPassword} loginGoogle={loginGoogle} loginFreighter={loginFreighter} loginKit={loginKit} onClose={() => setEnterOpen(false)} />}
       {afterGoogle && meState.session && !meState.profile && <AfterLogin t={t} onCreate={() => { try { sessionStorage.removeItem(AFTER_GOOGLE_KEY); } catch {} setAfterGoogle(false); location.href = "/crear"; }} onExplore={() => { try { sessionStorage.removeItem(AFTER_GOOGLE_KEY); } catch {} setAfterGoogle(false); restoreReturn(); }} />}
       {toast && !(toast.err && !landing && (sub.page === "encargar" || sub.page === "encargo")) && (
@@ -358,6 +378,16 @@ export default function App() {
           <a href={CAL_URL} target="_blank" rel="noopener noreferrer" data-testid="footer-call">{t.nlCall} ↗</a>
           <SocialLinks t={t} />
         </p>
+        <div className="foot-prefs">
+          <div className="foot-pref" role="group" aria-label={t.langLabel}><span>{t.langLabel}</span>
+            <button type="button" aria-pressed={prefs.lang === "es"} onClick={() => prefs.setLang("es")}>Español</button>
+            <button type="button" aria-pressed={prefs.lang === "en"} onClick={() => prefs.setLang("en")}>English</button>
+          </div>
+          <div className="foot-pref" role="group" aria-label={t.themeLabel}><span>{t.themeLabel}</span>
+            <button type="button" aria-pressed={prefs.theme === "light"} onClick={() => prefs.setTheme("light")}>{t.light}</button>
+            <button type="button" aria-pressed={prefs.theme === "dark"} onClick={() => prefs.setTheme("dark")}>{t.dark}</button>
+          </div>
+        </div>
         <div className="foot-line">
           <nav className="foot-info" aria-label={t.footProject}>
             <a href="/sobre">{t.aboutLink}</a>
@@ -489,6 +519,7 @@ function Controls({ t, prefs, me, signer, signOut, busy, setEnterOpen, demo, wal
 }
 
 let LOCALE = "es-AR";
+const pctFmt = (n: number, en: boolean) => n.toLocaleString(en ? "en-US" : "es-AR", { maximumFractionDigits: 2 }) + "%";
 const copyOf = (a: Artist, t: T) => (k: CopyKey) => a.copy?.[k]?.trim() || t.pcopy[k];
 const fmt = (n: number) => n.toLocaleString(LOCALE, { maximumFractionDigits: 2 });
 const money = (n: number) => (LOCALE === "en-US" ? `$${fmt(n)}` : `US$ ${fmt(n)}`);
@@ -836,42 +867,77 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, toast, busy, setupD
       go(`#/encargo/${r.value}`);
     });
   };
-  const dear = P.isKatho || t === DICTS.en ? t.dear(artistName) : `Hola, ${artistName}:`;
+  const en = t === DICTS.en;
+  const [accepted, setAccepted] = useState(false);
+  const [acceptErr, setAcceptErr] = useState("");
+  const img = ty.img || a.works?.[0]?.src || "";
+  const termsText = termsForLetter(renderTerms(a.terms, en ? "en" : "es"), shipping, t.shipCoordNote);
+  const trySign = () => {
+    if (!accepted) { setAcceptErr(t.fxMustAccept); return; }
+    setAcceptErr("");
+    sign();
+  };
+  const stageText = [t.fxStage1(artistName), t.fxStage2(artistName), t.fxStage3(artistName), t.fxStage4(artistName)];
   return (
     <>
       <a className="back" href="#/">{t.backTo(artistName)}</a>
-      <section className="sheet letter">
-        <p className="date">{t === DICTS.en ? "" : "Buenos Aires, "}{fecha(new Date())}</p>
-        <p className="salute">{dear}</p>
-        <p>{t.wantA} <b>{ty.name.toLowerCase()}</b> ({ty.medium}).</p>
+      <section className="fx-ficha">
+        <figure className="fx-img">{img ? <img src={img} alt={ty.name} decoding="async" /> : <span className="ex-none" aria-hidden>{ty.name.charAt(0)}</span>}</figure>
+        <div className="fx-info">
+          <h1>{ty.name}</h1>
+          {ty.medium && <p className="fx-medium">{ty.medium}</p>}
+          <p className="fx-price">{money(ty.priceUsdc)}</p>
+          {ty.blurb && <p className="fx-blurb">{ty.blurb}</p>}
+          <dl className="fx-dl">
+            <div><dt>{t.fxArtist}</dt><dd><a href="#/">{a.name}</a></dd></div>
+            <div><dt>{t.fxDelivery}</dt><dd>{t.fxDeliveryDays(ty.deliveryDays)}</dd></div>
+            {isPhysical(ty) && <div><dt>{t.shipH}</dt><dd>{t.fxShipPhysical(artistName)}</dd></div>}
+            {ty.royaltyPct > 0 && <div><dt>{t.fxRoyalty}</dt><dd>{t.fxRoyaltyVal(pctFmt(ty.royaltyPct, en))}</dd></div>}
+          </dl>
+          <div className="fx-actions"><a className="btn ink" href="#fx-pedido" onClick={(e) => { e.preventDefault(); document.getElementById("fx-pedido")?.scrollIntoView({ block: "start", behavior: "instant" }); document.querySelector<HTMLTextAreaElement>("#fx-pedido textarea")?.focus({ preventScroll: true }); }}>{t.fxCommission} <span aria-hidden>→</span></a></div>
+        </div>
+      </section>
+      <section className="fx-sec">
+        <h2>{t.fxStages}</h2>
+        <ol className="fx-stages">
+          {(["budget", "sketches", "jpg", "finals"] as const).map((k, i) => (
+            <li key={k}><div className="fx-num"><span>{String(i + 1).padStart(2, "0")}</span><span>25 % · {money(q)}</span></div><h3>{t.fxStageNames[k]}</h3><p>{stageText[i]}</p></li>
+          ))}
+        </ol>
+      </section>
+      <section className="fx-sec fx-conds">
+        <h2>{t.fxConditions}</h2>
+        <dl className="fx-dl">
+          <div><dt>{t.fxPay}</dt><dd>{t.fxPayText(money(ty.priceUsdc))}</dd></div>
+          <div><dt>{t.fxDelay}</dt><dd>{t.fxDelayText}</dd></div>
+          <div><dt>{t.deliveryIn}</dt><dd>{t.days(ty.deliveryDays)}</dd></div>
+          {isPhysical(ty) && <div><dt>{t.shipH}</dt><dd>{shipping === "coordinate" ? t.shipCoordNote : t.fxShipPhysical(artistName)}</dd></div>}
+          <div><dt>{t.feeLabel}</dt><dd>{t.feeValue}</dd></div>
+        </dl>
+        <details className="artist-terms fx-full"><summary>{t.fxSeeFull}</summary><div className="terms-preview-body">{termsText.split(/\n\n+/).map((para, i) => <p key={i}>{para}</p>)}</div></details>
+      </section>
+      <section className="sheet letter fx-order" id="fx-pedido">
+        <h2 className="h">{t.fxYourIdea}</h2>
         <label className="typed">
           <span className="sr">{t.imagine}</span>
           <textarea value={text} onChange={(e) => setText(e.target.value)} rows={6} maxLength={400} placeholder={t.placeholder} />
         </label>
-        <p className="sign-off">{t.love}<br /><span className="sign-name">{signer ? (selfName(me || {}, signer) || t.yourSign) : t.yourSign}</span></p>
         {isPhysical(ty) && <ShipChoice t={t} value={shipping} onChange={setShipping} />}
-        <div className="ticket">
-          <p className="label">{t.whatYouSign}</p>
+        <div className="ticket fx-summary">
           <dl>
             <div><dt>{t.workValue}</dt><dd>{money(ty.priceUsdc)}</dd></div>
-            {(["budget", "sketches", "jpg", "finals"] as const).map((k) => <div key={k}><dt>{t.msWhen[k]}</dt><dd>25% · {money(q)}</dd></div>)}
+            {(["budget", "sketches", "jpg", "finals"] as const).map((k) => <div key={k}><dt>{t.fxStageNames[k]}</dt><dd>25% · {money(q)}</dd></div>)}
             <div><dt>{t.deliveryIn}</dt><dd>{t.days(ty.deliveryDays)}</dd></div>
-            {isPhysical(ty) && (shipping === "coordinate"
-              ? <div className="full"><dt>{t.shipH}</dt><dd>{t.shipCoordNote}</dd></div>
-              : <div><dt>{t.shipH}</dt><dd>{t.shipNo}</dd></div>)}
-            <div><dt><Tip t={t} id="roy-tip" label={t.royaltiesFor(artistName)} text={t.royaltyTip} link={["/terminos#regalias", t.royaltyMore]} /></dt><dd>{t.inResales(ty.royaltyPct)}</dd></div>
           </dl>
-          <p className="small">{t.refundNote}</p>
-          <p className="small fee-note" data-testid="fee-note">{t.feeLabel}: {t.feeValue} · <a href="/disputas" target="_blank" rel="noreferrer">{t.disputesLink}</a></p>
+          <p className="small">{t.fxTestMoney}</p>
         </div>
-        <ArtistTermsBox t={t} name={artistName} text={termsForLetter(renderTerms(a.terms, t === DICTS.en ? "en" : "es"), shipping, t.shipCoordNote)} />
+        <label className="fx-accept"><input type="checkbox" checked={accepted} onChange={(e) => { setAccepted(e.target.checked); if (e.target.checked) setAcceptErr(""); }} /> <span>{t.fxAccept} <a href="/terminos" target="_blank" rel="noreferrer">{t.termsLink}</a></span></label>
         {signer ? (
-          <><p className="small terms-ok">{t.bySigning} <a href="/terminos" target="_blank" rel="noreferrer">{t.termsLink}</a>.</p>
-          <button className="btn ink wide" disabled={!!busy} onClick={sign}>{t.signAndKeep(fmt(ty.priceUsdc))}</button>
+          <><button className="btn ink wide" disabled={!!busy} onClick={trySign}>{t.signAndKeep(fmt(ty.priceUsdc))}</button>
+          {acceptErr && <p className="fx-err" role="alert">{acceptErr}</p>}
           <ActionError toast={toast} /></>
         ) : (
           <div className="enter">
-            <p className="small">{t.toSign}</p>
             <button className="btn ink" disabled={!!busy} onClick={() => setEnterOpen(true)}>{t.login}</button>
             <ActionError toast={toast} />
           </div>
@@ -975,7 +1041,7 @@ function Ticket({ id, t, signer, run, setToast, toast, tick, busy, demo, nameOf,
             return (
               <li key={m.k} className={`ms ${done ? "done" : back ? "back" : ""}`}>
                 <span className="ms-n mono">{i + 1}</span>
-                <b>{t.ms[m.k]}</b>
+                <b>{t.fxStageNames[m.k]}</b>
                 <span className="small">25% · {usd(i === 3 ? c.total - quarter * 3n : quarter)}</span>
                 <span className="ms-stamp" aria-hidden={!done && !back}>{done ? t.msPaid : back ? t.msBack : ""}</span>
               </li>
@@ -1072,10 +1138,17 @@ function Ticket({ id, t, signer, run, setToast, toast, tick, busy, demo, nameOf,
   );
 }
 
+function CertQr({ url, label }: { url: string; label: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => { if (ref.current) drawQr(ref.current, url, 132); }, [url]);
+  return <canvas ref={ref} className="oc-qr" role="img" aria-label={label} />;
+}
+
 function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: any) {
   const [c, setC] = useState<S.Certificate | null | undefined>(undefined);
+  const [cm, setCm] = useState<S.Commission | null>(null);
   const [reg, setReg] = useState("");
-  useEffect(() => { escrow.certificate(id).then((x) => { setC(x); resolve(x.artist); }).catch(() => setC(null)); }, [id, tick]);
+  useEffect(() => { escrow.certificate(id).then((x) => { setC(x); resolve(x.artist); resolve(x.collector); escrow.get(x.commission_id).then(setCm).catch(() => {}); }).catch(() => setC(null)); }, [id, tick]);
   const [verifyOn, setVerifyOn] = useState(CONTRACT_ID);
   useEffect(() => { escrow.certContract(id).then(setVerifyOn).catch(() => {}); }, [id]);
   useEffect(() => { if (c && !c.registry) API.getJournal(c.commission_id).then((es) => { const r = es.filter((e) => e.kind === "registry").pop(); if (r) setReg((v) => v || r.text); }).catch(() => {}); }, [c?.commission_id]);
@@ -1083,30 +1156,52 @@ function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: 
   if (c === null) return <section className="sheet"><p>{t.notFoundCert(pad(id))}</p><a href="#/">{t.back}</a></section>;
   const d = new Date(Number(c.issued_at) * 1000);
   const isArtist = signer?.address === c.artist;
+  const parts = String(c.title || "").split(" · ");
+  const work = parts[0] || c.title;
+  const medium = parts.slice(1).join(" · ").trim();
+  const dims = (String(c.title).match(/(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(cm|cms|mm)?/i) || null);
+  const url = location.origin + location.pathname + "#/certificado/" + c.id;
+  const registry = c.registry || reg;
   return (
     <>
-      <a className="back" href={`#/encargo/${c.commission_id}`}>{t.backCommission}</a>
-      <section className="sheet cert">
-        <p className="label"><CenameMark className="seal-mark" />{t.certNo} {pad(c.id)}</p>
-        <h2 className="title">{c.title}</h2>
-        <p className="cert-text">{t.certText(nameOf(c.artist), nameOf(c.collector), fecha(d), usd(c.amount), c.royalty_bps / 100)}</p>
-        <WorkPreview url={c.work_url} alt={t.deliveredWork} />
-        <dl className="typed-list">
-          <div><dt>{t.artistLc}</dt><dd>{nameOf(c.artist)}</dd></div>
-          <div><dt>{t.belongsTo}</dt><dd>{nameOf(c.owner)}</dd></div>
-          <div className="full"><dt>{t.registry}</dt><dd>{c.registry || t.noRegistry}</dd></div>
-        </dl>
-        {P.isKatho ? <img className="seal" src="/katho/sello.webp" alt={t.stampAlt} width={120} height={120} /> : <span className="seal seal-text" aria-hidden>CENAME</span>}
-        <p className="small"><a href="/tokenizacion">{t.tokenLink}</a></p>
-        <details className="tech-details">
-          <summary>{t.techDetails}</summary>
-          <dl className="kv tech-kv">
-            <div className="full"><dt>{t.fingerprint}</dt><dd className="mono small wrap">{c.work_hash}</dd></div>
+      <a className="back no-print" href={"#/encargo/" + c.commission_id}>{t.backCommission}</a>
+      <article className="official-cert" aria-label={t.ocTitle}>
+        <div className="oc-head"><div className="oc-brand"><CenameMark className="logo-mark" />CENAME</div><div className="oc-id"><span>{t.ocCertNo}</span><b>{pad(c.id)}</b></div></div>
+        <h1 className="oc-title">{t.ocTitle}</h1>
+        <div className="oc-main">
+          <figure>{isImg(c.work_url) ? <img src={c.work_url} alt={work} /> : <a href={c.work_url} target="_blank" rel="noreferrer">{c.work_url}</a>}</figure>
+          <dl className="oc-registry">
+            <div><dt>{t.ocWork}</dt><dd>{work}</dd></div>
+            {medium && <div><dt>{t.ocMedium}</dt><dd>{medium}</dd></div>}
+            {dims && <div><dt>{t.ocDims}</dt><dd>{dims[1]} × {dims[2]}{dims[3] ? " " + dims[3].replace(/cms/i, "cm") : ""}</dd></div>}
+            <div><dt>{t.fxArtist}</dt><dd>{nameOf(c.artist)}</dd></div>
+            <div><dt>{t.ocCollector}</dt><dd>{nameOf(c.collector)}</dd></div>
+            <div><dt>{t.ocOwner}</dt><dd>{nameOf(c.owner)}</dd></div>
+            <div><dt>{t.ocCommission}</dt><dd>N.º {pad(c.commission_id)}</dd></div>
+            <div><dt>{t.ocIssued}</dt><dd>{fecha(d)}</dd></div>
+            <div><dt>{t.value}</dt><dd>{usd(c.amount)}</dd></div>
+            {c.royalty_bps > 0 && <div><dt>{t.ocRoyalty}</dt><dd>{c.royalty_bps / 100} %</dd></div>}
+            <div><dt>{t.ocCopyright}</dt><dd>{registry || t.ocNoRegistry}</dd></div>
           </dl>
-          <p className="small"><a href={accLink(verifyOn)} target="_blank" rel="noreferrer">{t.verify}</a></p>
-        </details>
-      </section>
-      <section className="sheet">
+        </div>
+        <div className="oc-bottom">
+          <div className="oc-record"><h2>{t.ocRecord}</h2>
+            <dl className="oc-registry">
+              <div><dt>{t.ocNetwork}</dt><dd>{t.ocTestnet}</dd></div>
+              <div><dt>{t.ocContract}</dt><dd><a className="oc-mono" href={accLink(verifyOn)} target="_blank" rel="noreferrer">{verifyOn}</a></dd></div>
+              <div><dt>{t.ocHash}</dt><dd><span className="oc-mono">{c.work_hash}</span></dd></div>
+              {cm?.escrow && <div><dt>{t.escrowAt}</dt><dd><a className="oc-mono" href={accLink(cm.escrow)} target="_blank" rel="noreferrer">{cm.escrow}</a></dd></div>}
+            </dl>
+          </div>
+          <div className="oc-verify"><CertQr url={url} label={t.ocQr} /><b>{t.ocVerify}</b><span className="oc-mono">{url.replace(/^https?:\/\//, "")}</span></div>
+        </div>
+        <div className="oc-foot"><span>{t.ocIssuedBy}</span><span>1 / 1</span></div>
+      </article>
+      <div className="oc-actions no-print">
+        <button type="button" className="btn ink" onClick={() => window.print()}>{t.ocDownload} <span aria-hidden>→</span></button>
+        <ShareButton t={t} name={t.ocTitle + " " + pad(c.id)} url={url} />
+      </div>
+      <section className="sheet no-print">
         <details>
           <summary>{t.howRegister}</summary>
           <ol className="howto"><li><a href="https://www.argentina.gob.ar/justicia/derechodeautor" target="_blank" rel="noreferrer">{t.reg1}</a></li><li>{t.reg2}</li><li>{t.reg3}</li></ol>
@@ -1117,7 +1212,7 @@ function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: 
             <label>{t.fileNo}<input value={reg} onChange={(e) => setReg(e.target.value)} placeholder="EX-2026-12345678" required /></label>
             <button className="btn wide" disabled={!!busy}>{t.joinCert}</button>
           </form>
-        ) : <p className="small">{t.onlyArtistReg}</p>}
+        ) : null}
       </section>
     </>
   );
@@ -2094,54 +2189,36 @@ function fitLandingHero(root: HTMLElement) {
 }
 
 function Landing(ctx: any) {
-  const { t } = ctx;
-  const heroRef = useRef<HTMLElement>(null);
+  const { t, lang } = ctx;
   useEffect(() => { document.title = t.landTitle; }, [t]);
-  useLayoutEffect(() => {
-    const hero = heroRef.current;
-    if (!hero) return;
-    const fit = () => fitLandingHero(hero);
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(hero);
-    document.fonts?.ready.then(fit);
-    addEventListener("resize", fit);
-    return () => { ro.disconnect(); removeEventListener("resize", fit); };
-  }, [t.landH1, t.landClaim]);
   return (
-    <>
-      <section className="hero landing-hero" ref={heroRef}>
-        <div className="sun" aria-hidden /><div className="band" aria-hidden /><div className="star" aria-hidden>★</div>
-        <h1>{t.landH1}</h1>
-        <p className="claim">{t.landClaim}</p>
-        <div className="cta-row">
-          <a className="btn ink" href="/artistas">{t.landCtaCommission}</a>
-          <a className="btn" href="/crear?artista=1">{t.landCtaArtist}</a>
+    <div className="land">
+      <section className="land-hero">
+        <div className="land-hero-copy">
+          <h1>{t.landHero1}<br />{t.landHero2}<br /><em>{t.landHero3}</em></h1>
+          <div className="land-hero-actions">
+            <a className="btn ink" href={EXPLORE}>{t.landExploreCta} <span aria-hidden>→</span></a>
+            <a className="ex-arrow under" href="#como-funciona">{t.howNav}</a>
+          </div>
+        </div>
+        <figure className="land-hero-art">
+          <a href="/@kathonejo"><img src="/katho/conejos-rojos.webp" alt={lang === "en" ? "Work by Kathonejo" : "Obra de Kathonejo"} width={900} height={1100} decoding="async" /></a>
+        </figure>
+      </section>
+      <CategoryIndex lang={lang} />
+      <MarketStrip t={t} lang={lang} />
+      <LandDemo t={t} lang={lang} />
+      <section className="ex home-section land-how" id="como-funciona">
+        <div className="ex-sechead"><h2>{t.landHowH}</h2></div>
+        <div className="land-process">
+          {t.landSteps.map(([h, p]: [string, string], i: number) => (<article key={i}><span className="land-step" aria-hidden>{String(i + 1).padStart(2, "0")}</span><div><h3>{h}</h3><p>{p}</p></div></article>))}
         </div>
       </section>
-      <section className="land-band steps">
-        <p className="label">{t.landStepsKicker}</p>
-        <ol className="steps-list">
-          {t.landSteps.map(([h, p]: [string, string], i: number) => (<li key={i}><span className="step-n" aria-hidden>{i + 1}</span><div><h3>{h}{(i === 1 || i === 2) && <CenameMark className="seal-mark" />}</h3><p>{p}</p></div></li>))}
-        </ol>
+      <section className="land-join">
+        <h2>{t.landJoinH}<br />{t.landJoinH2}</h2>
+        <a className="ex-arrow under" href="/crear?artista=1">{t.landCtaArtist} <span aria-hidden>→</span></a>
       </section>
-      <LandDemo t={t} lang={ctx.lang} />
-      <FeaturedArtists t={t} lang={ctx.lang} />
-      <MarketStrip t={t} lang={ctx.lang} />
-      <section className="land-band land-split">
-        <div className="land-ars" data-testid="land-ars">
-          <p className="label">{t.landArsKicker}</p>
-          <h2 className="h">{t.landArsH}</h2>
-          <p>{t.landArsP}</p>
-        </div>
-        <div className="land-artist">
-          <p className="label">{t.landArtistKicker}</p>
-          <h2 className="h">{t.landArtistH}</h2>
-          <p>{t.landArtistP}</p>
-          <div className="cta-row"><a className="btn ink" href="/crear?artista=1">{t.landCtaArtist}</a><a className="btn" href="/mis-encargos">{t.myCommissions}</a></div>
-        </div>
-      </section>
-    </>
+    </div>
   );
 }
 

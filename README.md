@@ -3,7 +3,7 @@
 CENAME is a platform for artists and illustrators in Latin America to sell art commissions to buyers abroad. The buyer pays in stages, and the finished piece comes with a certificate of origin.
 
 - Live app: [https://cename.com.ar](https://cename.com.ar)
-- Marketplace: [/mercado](https://cename.com.ar/mercado) ([/marketplace](https://cename.com.ar/marketplace) in English)
+- Explore: [/explorar](https://cename.com.ar/explorar) (the old `/mercado` and `/marketplace` redirect there)
 - Funds: [/fondos](https://cename.com.ar/fondos) ([/funds](https://cename.com.ar/funds) in English)
 - Disputes process: [https://cename.com.ar/disputas](https://cename.com.ar/disputas)
 - Network: Stellar testnet only. No real money is used.
@@ -101,7 +101,7 @@ CENAME started on November 28, 2026. Before Full Orbit, up to [`580e37c`](https:
 The following 20 commits were made between December 14 and December 28, 2026. [Compare all changes with the previous version](https://github.com/luloxi/cename/compare/580e37c...main).
 
 - **Funds (`/fondos`, `/funds`).** Available balance, totals for available, in-progress, collected and spent funds, a filterable history of sales and purchases, and a button to load test USDC.
-- **Marketplace (`/mercado`, `/marketplace`).** Commission offers from all artists, category filters, an artists tab and each artist's royalty.
+- **Explore (`/explorar`).** Commission offers from all artists, featured offers, rows by category, search and filters. `/mercado` and `/marketplace` redirect to `/explorar`, and their old artists tab redirects to `/artistas`. Each artist's royalty is shown in the list.
 - **Gaian sandbox cash-out.** Artists request an ARS quote from an Argentine QR code or a test QR, sign a testnet USDC payment and follow the order.
 - **Fees and disputes.** A paymaster sponsors network fees with fee-bump transactions. The Trustless Work fee was set to 4% plus 0.3%, and a public disputes page was added.
 - **Interface and reliability.** Updates to the landing page, English and Spanish copy, newsletter card, escrow error handling and static asset builds. The Soroban contract had only comments removed during this period.

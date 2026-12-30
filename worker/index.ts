@@ -603,13 +603,13 @@ async function profileHtml(req: Request, env: Env, url: URL): Promise<Response> 
   return new Response(out, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" } });
 }
 
-const MARKET_TITLE = "Mercado · CENAME";
+const MARKET_TITLE = "Explorar · CENAME";
 const MARKET_DESC = "Encargos de distintos artistas de CENAME, por categoría. Cada obra emitida lleva certificado de autoría y las regalías que definió el artista.";
 const DIR_TITLE = "Artistas · CENAME";
 const DIR_DESC = "Artistas visuales de CENAME. Buscá por nombre o por tipo de obra (retrato, ilustración, pintura, mural…) y encargá con pago por etapas.";
 async function directoryHtml(req: Request, env: Env, url: URL, market = false): Promise<Response> {
   const res = await env.ASSETS.fetch(new Request(new URL("/", url), req));
-  const origin = url.origin, page = `${origin}${market ? "/mercado" : "/artistas"}`, img = `${origin}/og-cename.jpg`;
+  const origin = url.origin, page = `${origin}${market ? "/explorar" : "/artistas"}`, img = `${origin}/og-cename.jpg`;
   const [title, desc] = market ? [MARKET_TITLE, MARKET_DESC] : [DIR_TITLE, DIR_DESC];
   const tags = `<link rel="canonical" href="${page}"/>
 <meta name="description" content="${esc(desc)}"/>
@@ -1012,7 +1012,13 @@ export default {
     if (url.pathname.startsWith("/media/")) return serveMedia(req, e, url.pathname);
     if (url.pathname.startsWith("/@") || url.pathname.startsWith("/%40")) return profileHtml(req, e, url);
     if (/^\/(artistas|artists)\/?$/.test(url.pathname)) return directoryHtml(req, e, url);
-    if (/^\/(mercado|marketplace)\/?$/.test(url.pathname)) return directoryHtml(req, e, url, true);
+    if (/^\/(mercado|marketplace)\/?$/.test(url.pathname)) {
+      const artists = url.searchParams.get("ver") === "artistas" || url.searchParams.get("view") === "artists";
+      const q = new URLSearchParams(url.search); q.delete("ver"); q.delete("view");
+      const qs = q.toString();
+      return Response.redirect(url.origin + (artists ? "/artistas" : "/explorar") + (qs ? "?" + qs : ""), 302);
+    }
+    if (/^\/(explorar|explore)\/?$/.test(url.pathname)) return directoryHtml(req, e, url, true);
     if (url.pathname === "/blog" || url.pathname.startsWith("/blog/")) return blogHtml(e, url, async () => (await e.ASSETS.fetch(new Request(new URL("/", url), req))).text());
     const res = await e.ASSETS.fetch(req);
     const base = baseUrl(env);
