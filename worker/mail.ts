@@ -1,5 +1,7 @@
-// Correos del encargo por Resend. Sin RESEND_API_KEY no se envía nada y la app sigue igual.
-export type MailEnv = { DB: D1Database; RESEND_API_KEY?: string; MAIL_DRY_RUN?: string; PUBLIC_BASE_URL?: string };
+// Correos del encargo por Resend. Salen por el service binding a Malito (mailtox, entrypoint CenameMail), que usa su cuenta de Resend.
+// Si no hay binding, se usa RESEND_API_KEY si existe. Sin ninguno de los dos no se envía nada y la app sigue igual.
+export type CenameMailBinding = { send: (m: { to: string; subject: string; html: string; text: string; idempotencyKey?: string }) => Promise<{ ok: boolean; id?: string; error?: string }> };
+export type MailEnv = { DB: D1Database; MALITO_MAIL?: CenameMailBinding; RESEND_API_KEY?: string; MAIL_DRY_RUN?: string; PUBLIC_BASE_URL?: string };
 
 export type MailKind = "commissioned" | "accepted" | "sketches" | "sketches_ok" | "jpg" | "finals" | "cert";
 export type MailData = {
@@ -111,8 +113,15 @@ async function mark(env: MailEnv, key: string, status: string) {
 }
 
 export async function sendResend(env: MailEnv, to: string, m: { subject: string; html: string; text: string }, idem: string): Promise<"sent" | "dry" | "failed" | "nokey"> {
-  if (!env.RESEND_API_KEY) return "nokey";
   if (env.MAIL_DRY_RUN === "1") { console.log("mail dry-run", idem, m.subject); return "dry"; }
+  if (env.MALITO_MAIL) {
+    try {
+      const r = await env.MALITO_MAIL.send({ to, subject: m.subject, html: m.html, text: m.text, idempotencyKey: idem });
+      if (!r?.ok) console.log("mail malito", idem, String(r?.error || "failed").slice(0, 80));
+      return r?.ok ? "sent" : "failed";
+    } catch (e) { console.log("mail malito", idem, String(e).slice(0, 80)); return "failed"; }
+  }
+  if (!env.RESEND_API_KEY) return "nokey";
   try {
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",

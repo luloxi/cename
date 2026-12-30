@@ -28,6 +28,7 @@
     "worker/blog.test.ts",
     "worker/gaian.test.ts",
     "worker/paymaster.test.ts",
-    "worker/storage.test.ts"
+    "worker/storage.test.ts",
+    "worker/mail.test.ts"
   ]
 }
