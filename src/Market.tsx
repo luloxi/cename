@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import * as API from "./api";
+import { Price, useRate } from "./Price";
+import { withRate } from "./currency";
 import { kindLabel, type DirCard } from "./directory";
 import { applyFilters, buildCatalog, categoriesOf, featuredOf, techniqueOf, type ListFilters, type MarketItem } from "./market";
 import type { Lang, T } from "./i18n";
 
 export const EXPLORE = "/explorar";
-const fmtPrice = (n: number, lang: Lang) => (lang === "en" ? `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}` : `US$ ${n.toLocaleString("es-AR", { maximumFractionDigits: 2 })}`);
+
 const pct = (n: number, lang: Lang) => `${n.toLocaleString(lang === "en" ? "en-US" : "es-AR", { maximumFractionDigits: 2 })}%`;
 const PAGE = 24;
 
@@ -27,7 +29,7 @@ function Art({ it, lang, eager }: { it: MarketItem; lang: Lang; eager?: boolean 
     <article className="ex-art">
       <a className="ex-pic" href={it.href} aria-hidden tabIndex={-1}><Pic src={it.img} alt="" fallback={it.title} eager={eager} /></a>
       <div className="ex-art-body">
-        <div className="ex-art-line"><h3><a href={it.href}>{it.title}</a></h3><span className="ex-price">{fmtPrice(it.priceUsdc, lang)}</span></div>
+        <div className="ex-art-line"><h3><a href={it.href}>{it.title}</a></h3><span className="ex-price"><Price offer={it} lang={lang} /></span></div>
         <p className="ex-by"><a href={it.profileHref}>{it.artist}</a>{it.medium && <span>{it.medium}</span>}</p>
       </div>
     </article>
@@ -77,7 +79,8 @@ export function Market({ t, lang }: { t: T; lang: Lang }) {
     setView(readView()); setLimit(PAGE);
     if (top) window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   };
-  const items = useMemo(() => buildCatalog(cards || []), [cards]);
+  const rate = useRate();
+  const items = useMemo(() => buildCatalog(cards || []).map((it) => withRate(it, rate)), [cards, rate]);
   const cats = useMemo(() => categoriesOf(items), [items]);
   const active = view.tipo && cats.some((c) => c.id === view.tipo) ? view.tipo : null;
   const listed = !!(active || view.q || view.all || view.tipo);
@@ -125,7 +128,7 @@ export function Market({ t, lang }: { t: T; lang: Lang }) {
                   <span className="ex-pic"><Pic src={it.img} alt={it.title} fallback={it.title} eager /></span>
                   <span className="ex-fcopy">
                     <h3>{it.title}</h3>
-                    <span className="ex-fbottom"><span>{it.artist}</span><span>{fmtPrice(it.priceUsdc, lang)}{it.medium ? ` · ${it.medium}` : ""}</span><span className="ex-fcta">{t.exCommission} <span aria-hidden>→</span></span></span>
+                    <span className="ex-fbottom"><span>{it.artist}</span><span><Price offer={it} lang={lang} />{it.medium ? ` · ${it.medium}` : ""}</span><span className="ex-fcta">{t.exCommission} <span aria-hidden>→</span></span></span>
                   </span>
                 </a>
               ) : <div key={it.key} className="ex-fside"><Art it={it} lang={lang} /></div>)}
@@ -185,7 +188,7 @@ export function Market({ t, lang }: { t: T; lang: Lang }) {
               <div className="ex-row-details"><h2><a href={it.href} onClick={savePos}>{it.title}</a></h2>{it.medium && <p className="ex-row-sub">{it.medium}</p>}</div>
               <p className="ex-row-artist"><a href={it.profileHref}>{it.artist}</a></p>
               <p className="ex-row-tech">{techniqueOf(it) === "digital" ? t.exTechDigital : t.exTechManual}{it.royaltyPct > 0 && <small>{t.mkRoyalty(pct(it.royaltyPct, lang))}</small>}</p>
-              <p className="ex-price">{fmtPrice(it.priceUsdc, lang)}</p>
+              <p className="ex-price"><Price offer={it} lang={lang} /></p>
               <a className="ex-go" href={it.href} aria-label={`${t.exCommission}: ${it.title}`} onClick={savePos}><span aria-hidden>→</span></a>
             </article>
           ))}

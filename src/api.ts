@@ -126,7 +126,11 @@ export async function putReview(slug: string, body: { commissionId: number; star
 export type Shipping = "none" | "coordinate";
 export type TermsSnap = { slug?: string; hash: string; text?: string; at?: number; shipping?: Shipping };
 export const getCommissionTerms = (id: number) => call<TermsSnap | null>(`/api/commissions/${id}/terms`);
-export async function saveCommissionTerms(id: number, body: { hash: string; text: string; slug: string; shipping?: Shipping }, signer?: Signer | null) {
+export type PriceQuote = import("./currency").SavedPrice & { id: string; total: string; royaltyBps: number };
+export const priceQuote = (body: { slug: string; typeId: string; artist: string; collector: string }) => call<PriceQuote>("/api/price-quote", put(body, "POST"));
+export const getCommissionPrice = (id: number) => call<{ price: import("./currency").SavedPrice | null }>(`/api/commissions/${id}/price`).then((r) => r.price).catch(() => null);
+
+export async function saveCommissionTerms(id: number, body: { hash: string; text: string; slug: string; shipping?: Shipping; quoteId?: string }, signer?: Signer | null) {
   const payload: any = { ...body };
   if (signer && (signer.kind !== "embedded" && signer.kind !== "passkey")) {
     payload.address = signer.address;

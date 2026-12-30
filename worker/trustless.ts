@@ -1,4 +1,6 @@
 import type { D1KV } from "./d1kv";
+import { getQuote, insertQuote, makeQuote, PriceError, QUOTE_TTL, savedPrice, type QuoteRow } from "./pricing";
+import type { SavedPrice } from "../src/currency";
 import { Account, Address, Contract, Keypair, Operation, xdr as xdrNs, Networks, StrKey, TransactionBuilder, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
 import { RPC_URL, USDC_ISSUER, USDC_SAC } from "../src/config";
 import { feeBump, sponsorKey, submitBump } from "./paymaster";
@@ -32,6 +34,7 @@ export type TrustlessDeps = {
   sessionAddress: (req: Request) => Promise<string | null>;
   verifyMessage: (address: string, message: string, signature: string) => boolean;
   priceOk: (artist: string, total: bigint, royaltyBps: number) => Promise<boolean>;
+  legacyPrice?: (artist: string, total: bigint, royaltyBps: number) => Promise<SavedPrice | null>;
 };
 
 export const trustlessConfigured = (env: TrustlessEnv) => !!env.TRUSTLESS_WORK_API_KEY && !!env.TW_RESOLVER_SECRET && !!env.CERT_CONTRACT_ID;
@@ -234,10 +237,7 @@ class TrustlessService {
     const collector = field.address(b, "signer"), artist = field.address(b, "artist");
     if (collector === artist) throw new EscrowError("bad_request", "artist");
     const title = field.text(b, "title", 120), brief = field.text(b, "brief", 400);
-    const total = field.stroops(b, "total"), royaltyBps = field.int(b, "royaltyBps", 0, 5000);
     const deadlineSecs = field.int(b, "deadlineSecs", 60, 366 * 86400), idem = field.text(b, "idem", 64, 8);
-    if (!(await this.deps.priceOk(artist, total, royaltyBps))) throw new EscrowError("bad_price");
-
     const idemKey = `tw:idem:${idem}`;
     let id = Number(await this.env.KV.get(idemKey)) || 0;
     let rec: TwRecord;
@@ -246,15 +246,57 @@ class TrustlessService {
       if (rec.collector !== collector) throw new EscrowError("forbidden");
       if (rec.txs.deploy) return { id, xdr: null };
     } else {
+      let total: bigint, royaltyBps: number;
+      let quote: QuoteRow | null = null;
+      let price: SavedPrice | null = null;
+      if (b.typeId !== undefined || b.quoteId !== undefined) {
+        try {
+          if (b.quoteId !== undefined) {
+            quote = await getQuote(this.env, b.quoteId);
+            if (!quote || quote.commission_id !== null || Date.now() - quote.created_at > QUOTE_TTL ||
+                quote.collector !== collector || quote.artist !== artist ||
+                (b.typeId !== undefined && b.typeId !== quote.type_id) ||
+                (b.slug !== undefined && b.slug !== quote.slug)) throw new EscrowError("bad_price");
+          } else {
+            quote = await makeQuote(this.env, { slug: b.slug, typeId: b.typeId, artist, collector });
+          }
+        } catch (e) {
+          if (e instanceof PriceError) throw new EscrowError(e.code === "rate_unavailable" ? "provider_unavailable" : e.code);
+          throw e;
+        }
+        total = BigInt(quote.total);
+        royaltyBps = quote.royalty_bps;
+        price = savedPrice(quote);
+      } else {
+        total = field.stroops(b, "total");
+        royaltyBps = field.int(b, "royaltyBps", 0, 5000);
+        if (!(await this.deps.priceOk(artist, total, royaltyBps))) throw new EscrowError("bad_price");
+        if (this.deps.legacyPrice) price = await this.deps.legacyPrice(artist, total, royaltyBps);
+      }
       id = TW_ID_BASE + (await nextCount(this.env));
+      if (quote) {
+        if (b.quoteId !== undefined) {
+          const claimed = await this.env.DB.prepare("UPDATE commission_prices SET commission_id = ? WHERE id = ? AND commission_id IS NULL RETURNING id").bind(id, quote.id).first();
+          if (!claimed) throw new EscrowError("bad_price");
+        } else {
+          await insertQuote(this.env, { ...quote, commission_id: id });
+        }
+      } else if (price) {
+        await insertQuote(this.env, {
+          id: crypto.randomUUID(), commission_id: id, collector, artist, slug: "", type_id: "",
+          currency: price.currency, price_ars: price.priceArs, total: total.toString(), royalty_bps: royaltyBps,
+          exchange_rate: price.exchangeRate, rate_source: price.rateSource, created_at: price.at,
+        });
+      }
       await this.env.KV.put(idemKey, String(id), { expirationTtl: 86400 });
       rec = {
         id, contractId: "", engagementId: `cename-${id}`, collector, artist, title, brief, total: total.toString(), royaltyBps,
+        ...(price ? { price } : {}),
         createdAt: now(), deadline: now() + deadlineSecs, extension: null, extensions: 0, certId: 0, txs: {},
       };
       await saveRecord(this.env, rec);
     }
-    const quarters = splitQuarters(total);
+    const quarters = splitQuarters(BigInt(rec.total));
     const xdr = await this.tw.build("/deployer/multi-release", {
       signer: collector, engagementId: rec.engagementId, title: rec.title, description: rec.brief,
       roles: {

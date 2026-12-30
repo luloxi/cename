@@ -30,6 +30,7 @@
     "worker/paymaster.test.ts",
     "worker/storage.test.ts",
     "worker/mail.test.ts",
-    "worker/mcp.test.ts"
+    "worker/mcp.test.ts",
+      "worker/pricing.test.ts"
   ]
 }

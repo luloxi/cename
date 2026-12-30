@@ -57,7 +57,7 @@ export function trustlessProvider(certContract: string): EscrowProvider {
     },
     create: async (s, p) => {
       const idem = crypto.randomUUID();
-      const body = { signer: s.address, artist: p.artist, title: p.title, brief: p.brief, total: p.total.toString(), royaltyBps: p.royaltyBps, deadlineSecs: p.deadlineSecs, idem };
+      const body = { signer: s.address, artist: p.artist, title: p.title, brief: p.brief, total: p.total.toString(), royaltyBps: p.royaltyBps, deadlineSecs: p.deadlineSecs, idem, ...(p.quoteId ? { slug: p.slug, typeId: p.typeId, quoteId: p.quoteId } : {}) };
       const { id, xdr } = await call<{ id: number; xdr: string | null }>("", body);
       if (xdr) await signAndSubmit(s, xdr);
       let last = "";

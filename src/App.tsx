@@ -22,9 +22,11 @@ import { BlogRoute, isBlogPath } from "./Blog";
 import { CashOut } from "./CashOut";
 import { Funds } from "./Funds";
 import { HowItWorks, LandingSteps } from "./HowItWorks";
+import { Price, RateLine, formatArs, formatUsdc, loadRate, setClientRate, setPriceLang, useRate, UsdcLogo } from "./Price";
+import { CURRENCY_TERMS, currentUsdc, toArs, toUsdc, validRate, withRate, type PriceCurrency } from "./currency";
 import { cleanTerms, hashTerms, renderTerms } from "./terms";
 import { describeProblem } from "./profileProblem";
-import { coverOf, filterCards, kindLabel, kindsInUse, orderCards, priceFrom, type DirCard } from "./directory";
+import { coverOf, filterCards, kindLabel, kindsInUse, orderCards, type DirCard } from "./directory";
 
 type Sub = { page: "perfil" } | { page: "encargar"; type: string } | { page: "encargo"; id: number } | { page: "cert"; id: number } | { page: "artista" };
 const parseSub = (): Sub => {
@@ -192,6 +194,7 @@ export default function App() {
   const prefs = usePrefs();
   const t: T = DICTS[prefs.lang];
   LOCALE = prefs.lang === "en" ? "en-US" : "es-AR";
+  setPriceLang(prefs.lang);
   const [sub, setSub] = useState<Sub>(parseSub());
   useEffect(() => {
     const f = () => {
@@ -404,6 +407,7 @@ export default function App() {
           <a href={CAL_URL} target="_blank" rel="noopener noreferrer" data-testid="footer-call">{t.nlCall} ↗</a>
           <a href="mailto:info@cename.com.ar" data-testid="footer-email">info@cename.com.ar</a>
           <SocialLinks t={t} hideEmail />
+          <RateLine />
           <div className="foot-prefs">
             <div className="foot-pref" role="group" aria-label={t.langLabel}>
               <button type="button" aria-pressed={prefs.lang === "es"} onClick={() => prefs.setLang("es")}>ES</button>
@@ -656,7 +660,7 @@ function Profile(ctx: any) {
                 <h3>{ty.name}</h3>
                 <p>{ty.blurb}</p>
                 <dl className="terms">
-                  <div><dt>{t.value}</dt><dd>{money(ty.priceUsdc)}</dd></div>
+                  <div><dt>{t.value}</dt><dd><Price offer={ty} lang={t === DICTS.en ? "en" : "es"} /></dd></div>
                   <div><dt>{t.payment}</dt><dd>{t.in4} <CenameMark className="seal-mark" /></dd></div>
                   <div><dt>{t.delivery}</dt><dd>{t.days(ty.deliveryDays)}</dd></div>
                 </dl>
@@ -847,7 +851,7 @@ function Letters({ mine, tick, nameOf, t, artistName }: any) {
           <li key={c.id}><a href={`#/encargo/${c.id}`}>
             <span className="mono small">N.º {pad(c.id)}</span>
             <b>{c.title}</b>
-            <span className="small">{t.from} {nameOf(c.collector)} {t.to} {nameOf(c.artist)} · {usd(c.total)}</span>
+            <span className="small">{t.from} {nameOf(c.collector)} {t.to} {nameOf(c.artist)} · <Price usdc={S.fromUnits(c.total)} lang={t === DICTS.en ? "en" : "es"} /></span>
             <span className={`stamp s${c.status}`}>{t.stamp(artistName)[c.status]}</span>
           </a></li>
         ))}
@@ -869,22 +873,33 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, toast, busy, setupD
   const ty: CommissionType | undefined = (P.published?.types || a.types).find((x: CommissionType) => x.id === typeId);
   const [text, setText] = useState("");
   const [shipping, setShipping] = useState<Shipping>("none");
+  const rate = useRate();
   if (!ty) return <section className="sheet"><p>{t.noType}</p><a href="#/">{t.backProfile}</a></section>;
-  const q = ty.priceUsdc / 4;
+  const priceNow = currentUsdc(ty, rate);
+  const pl = t === DICTS.en ? "en" : "es";
   const artistAddr = P.isKatho && demo ? demo.artist : a.address;
   const sign = () => {
     if (!text.trim()) return setToast({ msg: t.writeSomething(artistName), err: true });
     if (signer.address === artistAddr) return setToast({ msg: t.youAreArtist, err: true });
     run(t.signing, async () => {
+      const quote = await API.priceQuote({ slug: a.slug, typeId: ty.id, artist: artistAddr, collector: signer.address });
+      if (validRate(quote.exchangeRate)) setClientRate(quote.exchangeRate);
+      if (Math.abs(quote.priceUsdc - priceNow) > 0.0000001) {
+        if (!validRate(quote.exchangeRate) || ty.priceCurrency !== "ARS") throw new Error(err("bad_price"));
+        throw new Error(pl === "en"
+          ? `The price changed to ${formatUsdc(quote.priceUsdc, pl)} USDC. Sign again to confirm.`
+          : `El precio cambió a ${formatUsdc(quote.priceUsdc, pl)} USDC. Firmá de nuevo para confirmar.`);
+      }
       const r = await escrow.create(signer, {
-        artist: artistAddr, title: `${ty.name} · ${ty.medium}`, brief: text.trim(), total: S.toUnits(ty.priceUsdc),
-        deadlineSecs: DEMO ? 120 : Math.round(ty.deliveryDays * 86400), royaltyBps: Math.round(ty.royaltyPct * 100),
+        artist: artistAddr, title: `${ty.name} · ${ty.medium}`, brief: text.trim(), total: BigInt(quote.total),
+        deadlineSecs: DEMO ? 120 : Math.round(ty.deliveryDays * 86400), royaltyBps: quote.royaltyBps,
+        slug: a.slug, typeId: ty.id, quoteId: quote.id,
       });
       addLog(r.value, t.logCreated, r.hash);
       const lang = t === DICTS.en ? "en" : "es";
       const termsText = termsForLetter(renderTerms(a.terms, lang), shipping, t.shipCoordNote);
       const hash = await hashTerms(termsText);
-      await API.saveCommissionTerms(Number(r.value), { hash, text: termsText, slug: a.slug, shipping }, signer);
+      await API.saveCommissionTerms(Number(r.value), { hash, text: termsText, slug: a.slug, shipping, quoteId: quote.id }, signer);
       API.notifyCommission(Number(r.value));
       setToast({ msg: t.letterSent(artistName), hash: r.hash });
       go(`#/encargo/${r.value}`);
@@ -909,7 +924,7 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, toast, busy, setupD
         <div className="fx-info">
           <h1>{ty.name}</h1>
           {ty.medium && <p className="fx-medium">{ty.medium}</p>}
-          <p className="fx-price">{money(ty.priceUsdc)}</p>
+          <p className="fx-price"><Price offer={ty} lang={pl} /></p>
           {ty.blurb && <p className="fx-blurb">{ty.blurb}</p>}
           <dl className="fx-dl">
             <div><dt>{t.fxArtist}</dt><dd><a href="#/">{a.name}</a></dd></div>
@@ -924,7 +939,7 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, toast, busy, setupD
         <h2>{t.fxStages}</h2>
         <ol className="fx-stages">
           {(["budget", "sketches", "jpg", "finals"] as const).map((k, i) => (
-            <li key={k}><div className="fx-num"><span>{String(i + 1).padStart(2, "0")}</span><span>25 % · {money(q)}</span></div><h3>{t.fxStageNames[k]}</h3><p>{stageText[i]}</p></li>
+            <li key={k}><div className="fx-num"><span>{String(i + 1).padStart(2, "0")}</span><span>25 % · <Price offer={ty} part={4} lang={pl} /></span></div><h3>{t.fxStageNames[k]}</h3><p>{stageText[i]}</p></li>
           ))}
         </ol>
       </section>
@@ -947,8 +962,8 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, toast, busy, setupD
         {isPhysical(ty) && <ShipChoice t={t} value={shipping} onChange={setShipping} />}
         <div className="ticket fx-summary">
           <dl>
-            <div><dt>{t.workValue}</dt><dd>{money(ty.priceUsdc)}</dd></div>
-            {(["budget", "sketches", "jpg", "finals"] as const).map((k) => <div key={k}><dt>{t.fxStageNames[k]}</dt><dd>25% · {money(q)}</dd></div>)}
+            <div><dt>{t.workValue}</dt><dd><Price offer={ty} lang={pl} /></dd></div>
+            {(["budget", "sketches", "jpg", "finals"] as const).map((k) => <div key={k}><dt>{t.fxStageNames[k]}</dt><dd>25% · <Price offer={ty} part={4} lang={pl} /></dd></div>)}
             <div><dt>{t.deliveryIn}</dt><dd>{t.days(ty.deliveryDays)}</dd></div>
           </dl>
           <p className="small">{t.fxTestMoney}</p>
@@ -956,7 +971,7 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, toast, busy, setupD
         {signer && <ContactEmailField t={t} lang={t === DICTS.en ? "en" : "es"} me={me} compact />}
         <label className="fx-accept"><input type="checkbox" checked={accepted} onChange={(e) => { setAccepted(e.target.checked); if (e.target.checked) setAcceptErr(""); }} /> <span>{t.bySigning} <a href="/terminos" target="_blank" rel="noreferrer">{t.termsLink}</a>.</span></label>
         {signer ? (
-          <><button className="btn ink wide" disabled={!!busy} onClick={trySign}>{t.signAndKeep(fmt(ty.priceUsdc))}</button>
+          <><button className="btn ink wide" disabled={!!busy} onClick={trySign}>{pl === "en" ? "Sign and hold " : "Firmar y guardar "}{formatUsdc(priceNow, pl)} <UsdcLogo /> USDC</button>
           {acceptErr && <p className="fx-err" role="alert">{acceptErr}</p>}
           <ActionError toast={toast} /></>
         ) : (
@@ -1057,6 +1072,7 @@ function Ticket({ id, t, signer, run, setToast, toast, tick, busy, demo, nameOf,
   useEffect(() => { API.getCommissionTerms(id).then((v) => setSnap(v)).catch(() => setSnap(null)); }, [id, tick]);
   if (c === undefined) return <section className="sheet"><p className="mono">{t.loading}</p></section>;
   if (c === null) return <section className="sheet"><p>{t.notFoundCommission(pad(id))}</p><a href="#/">{t.back}</a></section>;
+  const cp = (u: bigint) => <Price usdc={S.fromUnits(u)} lang={t === DICTS.en ? "en" : "es"} />;
   const me = signer?.address;
   const isArtist = me === c.artist, isCollector = me === c.collector;
   const left = (Number(c.deadline) + 10) * 1000 - now;
@@ -1096,7 +1112,7 @@ function Ticket({ id, t, signer, run, setToast, toast, tick, busy, demo, nameOf,
               <li key={m.k} className={`ms ${done ? "done" : back ? "back" : ""}`}>
                 <span className="ms-n mono">{i + 1}</span>
                 <b>{t.fxStageNames[m.k]}</b>
-                <span className="small">25% · {usd(i === 3 ? c.total - quarter * 3n : quarter)}</span>
+                <span className="small">25% · {cp(i === 3 ? c.total - quarter * 3n : quarter)}</span>
                 <span className="ms-stamp" aria-hidden={!done && !back}>{done ? t.msPaid : back ? t.msBack : ""}</span>
               </li>
             );
@@ -1105,10 +1121,10 @@ function Ticket({ id, t, signer, run, setToast, toast, tick, busy, demo, nameOf,
         <dl className="typed-list">
           <div><dt>{t.from}</dt><dd>{nameOf(c.collector)}</dd></div>
           <div><dt>{t.to}</dt><dd>{aName}</dd></div>
-          <div><dt>{t.value}</dt><dd>{usd(c.total)}</dd></div>
-          <div><dt>{t.inEscrow}</dt><dd><b>{usd(inEscrow)}</b></dd></div>
-          <div><dt>{t.paidTo(aName)}</dt><dd>{usd(c.released)}</dd></div>
-          {c.refunded > 0n && <div><dt>{t.refunded}</dt><dd>{usd(c.refunded)}</dd></div>}
+          <div><dt>{t.value}</dt><dd><Price usdc={S.fromUnits(c.total)} lang={t === DICTS.en ? "en" : "es"} /></dd></div>
+          <div><dt>{t.inEscrow}</dt><dd><b>{cp(inEscrow)}</b></dd></div>
+          <div><dt>{t.paidTo(aName)}</dt><dd>{cp(c.released)}</dd></div>
+          {c.refunded > 0n && <div><dt>{t.refunded}</dt><dd>{cp(c.refunded)}</dd></div>}
           <div><dt>{t.deadline}</dt><dd>{st === 5 || st === 6 ? t.fulfilled : st === 7 || expired ? t.expiredLc : t.expiresIn(fmtLeft(t, left))}</dd></div>
           <div><dt>{t.royalties}</dt><dd>{c.royalty_bps / 100}%</dd></div>
           {c.escrow && <div><dt>{t.feeLabel}</dt><dd data-testid="fee-ticket">{t.feeValue}</dd></div>}
@@ -1295,6 +1311,8 @@ const clean = (p: Artist): Artist => ({
   works: p.works.filter((w) => w.src.trim()).map((w) => ({ ...w, src: w.src.startsWith("/") ? w.src : withHttps(w.src.trim()), title: w.title.trim() || "—" })),
   types: p.types.map((x, i) => {
     const ty = { ...x, id: x.id || `t${i}`, priceUsdc: +x.priceUsdc, deliveryDays: Math.max(1, Math.round(+x.deliveryDays)), royaltyPct: +x.royaltyPct };
+    if (ty.priceCurrency === "ARS") ty.priceArs = Math.round(+ty.priceArs!);
+    else delete ty.priceArs;
     if (ty.img && String(ty.img).trim()) ty.img = ty.img.startsWith("/") ? ty.img.trim() : withHttps(ty.img.trim());
     else delete ty.img;
     return ty;
@@ -1393,6 +1411,61 @@ function LinksWorksFields({ t, d, set, run, works = true }: any) {
   </>);
 }
 
+function PriceField({ t, x, i, d, set }: { t: T; x: CommissionType; i: number; d: Artist; set: (p: Partial<Artist>) => void }) {
+  const rate = useRate();
+  const en = t === DICTS.en;
+  const currency: PriceCurrency = x.priceCurrency === "ARS" ? "ARS" : "USDC";
+  const previous = useRef<{ original: CommissionType; converted: number } | null>(null);
+  const update = (v: Partial<CommissionType>) => set({ types: d.types.map((y: CommissionType, j: number) => (j === i ? { ...y, ...v } : y)) });
+  const choose = (next: PriceCurrency) => {
+    if (next === currency) return;
+    const prev = previous.current;
+    const valueNow = currency === "ARS" ? +x.priceArs! : +x.priceUsdc;
+    if (prev && prev.converted === valueNow && (prev.original.priceCurrency === "ARS" ? "ARS" : "USDC") === next) {
+      previous.current = null;
+      const { priceArs: _a, priceCurrency: _c, ...rest } = x;
+      const restored: CommissionType = { ...rest, priceUsdc: prev.original.priceUsdc };
+      if (prev.original.priceCurrency) restored.priceCurrency = prev.original.priceCurrency;
+      if (prev.original.priceCurrency === "ARS") restored.priceArs = prev.original.priceArs;
+      set({ types: d.types.map((y: CommissionType, j: number) => (j === i ? restored : y)) });
+      return;
+    }
+    if (validRate(rate)) previous.current = { original: { ...x }, converted: next === "ARS" ? toArs(+x.priceUsdc || 0, rate) : toUsdc(+(x.priceArs || 0), rate) };
+    if (next === "ARS") {
+      if (!validRate(rate)) return;
+      update({ priceCurrency: "ARS", priceArs: toArs(+x.priceUsdc || 0, rate) });
+    } else {
+      const { priceArs, ...rest } = x;
+      const value = validRate(rate) ? toUsdc(+(priceArs || 0), rate) : +x.priceUsdc;
+      set({ types: d.types.map((y: CommissionType, j: number) => (j === i ? { ...rest, priceCurrency: "USDC", priceUsdc: value } : y)) });
+    }
+  };
+  const max = currency === "ARS" ? (LIMITS.priceMax !== null && validRate(rate) ? Math.floor(LIMITS.priceMax * rate) : undefined) : LIMITS.priceMax ?? undefined;
+  return (
+    <div className="price-field">
+      <div className="price-currency" role="group" aria-label={en ? "Currency" : "Moneda"}>
+        {(["ARS", "USDC"] as const).map((c) => (
+          <button key={c} type="button" aria-pressed={currency === c} disabled={c === "ARS" && currency !== "ARS" && !validRate(rate)} onClick={() => choose(c)}>{c}</button>
+        ))}
+      </div>
+      <label>{en ? "Price" : "Valor"} ({currency})
+        <input data-path={`types.${i}.priceUsdc`} type="number" inputMode={currency === "ARS" ? "numeric" : "decimal"} min={currency === "ARS" ? "1" : "0.1"} max={max} step={currency === "ARS" ? "1" : "any"}
+          value={currency === "ARS" ? x.priceArs ?? "" : x.priceUsdc}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (currency === "ARS") update({ priceArs: (v === "" ? "" : v) as any, priceUsdc: validRate(rate) ? toUsdc(+v, rate) : x.priceUsdc });
+            else update({ priceUsdc: v as any });
+          }} />
+      </label>
+      {currency === "ARS" && validRate(rate) && +x.priceUsdc > 0 && <span className="price-equiv"><Price offer={withRate(x, rate)} lang={en ? "en" : "es"} /></span>}
+      {currency === "USDC" && validRate(rate) && +x.priceUsdc > 0 && <span className="price-equiv">{formatArs(toArs(+x.priceUsdc, rate), en ? "en" : "es")}</span>}
+      <p className="price-legal">{en
+        ? "Payment is held and released in USDC. Pesos are converted at the rate when the commission is signed, and their value is subject to exchange rate changes."
+        : "El pago queda guardado y se libera en USDC. Los pesos se convierten con la cotización del momento de la firma y su valor queda sujeto al tipo de cambio."} <a href="/legal#moneda" target="_blank" rel="noreferrer">Legal</a></p>
+    </div>
+  );
+}
+
 function TypesFields({ t, d, set, run }: any) {
   const setType = (i: number, k: keyof CommissionType, v: any) => set({ types: d.types.map((x: CommissionType, j: number) => (j === i ? { ...x, [k]: v } : x)) });
   return (<>
@@ -1409,8 +1482,8 @@ function TypesFields({ t, d, set, run }: any) {
         <label>{t.name}<input data-path={`types.${i}.name`} value={x.name} onChange={(e) => setType(i, "name", e.target.value)} maxLength={LIMITS.typeName} /></label>
         <label>{t.technique}<input data-path={`types.${i}.medium`} value={x.medium} onChange={(e) => setType(i, "medium", e.target.value)} maxLength={LIMITS.typeMedium} /></label>
         <label>{t.oneLine}<input data-path={`types.${i}.blurb`} value={x.blurb} onChange={(e) => setType(i, "blurb", e.target.value)} maxLength={LIMITS.typeBlurb} /></label>
+        <PriceField t={t} x={x} i={i} d={d} set={set} />
         <div className="grid3">
-          <label>{t.valueUsdc}<input data-path={`types.${i}.priceUsdc`} type="number" inputMode="decimal" min="0.1" max={LIMITS.priceMax ?? undefined} step="any" value={x.priceUsdc} onChange={(e) => setType(i, "priceUsdc", e.target.value)} /></label>
           <label>{t.deliveryDays}<input data-path={`types.${i}.deliveryDays`} type="number" inputMode="numeric" min="1" max={LIMITS.daysMax} step="1" value={x.deliveryDays} onChange={(e) => setType(i, "deliveryDays", e.target.value)} /></label>
           <label>{t.royaltiesPct}<input data-path={`types.${i}.royaltyPct`} type="number" inputMode="decimal" min="0" max={LIMITS.royaltyMax} step="any" value={x.royaltyPct} onChange={(e) => setType(i, "royaltyPct", e.target.value)} /></label>
         </div>
@@ -1471,6 +1544,10 @@ function Editor({ t, P, signer, run, setToast, busy, me, signIn }: any) {
   const save = async () => {
     setProblem("");
     const c = clean(d);
+    if (c.types.some((x) => x.priceCurrency === "ARS")) {
+      const r = await loadRate();
+      if (validRate(r)) c.types = c.types.map((x) => withRate(x, r));
+    }
     const pr = checkProfile({ ...c, slug });
     if (pr) return fail(pr, describeProblem(pr, c, lang));
     await run(t.saving, async () => {
@@ -1775,13 +1852,13 @@ function Legal({ t }: any) {
 
 function Terms({ t, embedded }: any) {
   useEffect(() => { document.title = `${t.termsTitle} · CENAME`; }, [t]);
-  useEffect(() => { if (location.hash === "#regalias") document.getElementById("regalias")?.scrollIntoView(); }, []);
+  useEffect(() => { if (location.hash === "#regalias" || location.hash === "#moneda") document.getElementById(location.hash.slice(1))?.scrollIntoView(); }, []);
   return (
     <>
       {!embedded && <a className="back" href="/">{t.back}</a>}
       <section className="sheet terms">
         <h1 className="h"><CenameMark className="seal-mark" />{t.termsTitle}</h1>
-        {t.termsBody.map(([h, p]: [string, string]) => (<div key={h} className="term" id={/^(Regal|Royal)/.test(h) ? "regalias" : undefined}><h2>{h}</h2><p>{p}</p></div>))}
+        {t.termsBody.map(([h, p]: [string, string]) => (<div key={h} className="term" id={h === CURRENCY_TERMS.es[0] || h === CURRENCY_TERMS.en[0] ? "moneda" : /^(Regal|Royal)/.test(h) ? "regalias" : undefined}><h2>{h}</h2><p>{p}</p></div>))}
         <p className="small">{t.termsUpdated}</p>
       </section>
     </>
@@ -1858,7 +1935,7 @@ function Mine(ctx: any) {
             <li key={c.id}><a href={ticketHref(c)}>
               <span className="mono small">N.º {pad(c.id)}</span>
               <b>{c.title}</b>
-              <span className="small">{tab === "sent" ? <>{t.to} {nameOf(c.artist) === t.aCollector && c.slug ? `@${c.slug}` : nameOf(c.artist)}</> : <>{t.from} {nameOf(c.collector)}</>} · {usd(c.total)}</span>
+              <span className="small">{tab === "sent" ? <>{t.to} {nameOf(c.artist) === t.aCollector && c.slug ? `@${c.slug}` : nameOf(c.artist)}</> : <>{t.from} {nameOf(c.collector)}</>} · <Price usdc={S.fromUnits(c.total)} lang={t === DICTS.en ? "en" : "es"} /></span>
               <span className="small mono">{t.msProgress(Number(c.released * 100n / (c.total || 1n)))}</span>
               <span className={`stamp s${c.status}`}>{t.stamp(nameOf(c.artist))[c.status]}</span>
             </a></li>))}</ul>}
@@ -1882,7 +1959,9 @@ function Mine(ctx: any) {
 }
 function ArtistCard(props: any) {
   const { p, t } = props;
-  const from = p.types.length ? Math.min(...p.types.map((x: any) => x.priceUsdc)) : null;
+  const rate = useRate();
+  const types = p.types.map((x: any) => withRate(x, rate));
+  const from = types.length ? Math.min(...types.map((x: any) => x.priceUsdc)) : null;
   return (
     <div className="acard">
       <a href={`/@${p.slug}`} className="acard-top">
@@ -1890,7 +1969,7 @@ function ArtistCard(props: any) {
         <span><b>{p.name}</b><span className="small">{[p.tagline, p.place].filter(Boolean).join(" · ")}</span></span>
       </a>
       <div className="row">
-        <a className="chip" href={`/@${p.slug}#encargar`}>{from !== null ? t.commissionFrom(fmt(from)) : t.commissionCta}</a>
+        <a className="chip" href={`/@${p.slug}#encargar`}>{from !== null ? <>{t === DICTS.en ? "Commission from " : "Encargar desde "}<Price offer={types.find((x: any) => x.priceUsdc === from)} lang={t === DICTS.en ? "en" : "es"} /></> : t.commissionCta}</a>
         <FollowButton {...props} slug={p.slug} />
       </div>
     </div>
@@ -1906,7 +1985,10 @@ function useDirectory(): { cards: DirCard[] | null; failed: boolean } {
 }
 
 function DirCardView({ c, t, lang }: { c: DirCard; t: T; lang: Lang }) {
-  const cover = coverOf(c), from = priceFrom(c);
+  const rate = useRate();
+  const types = c.types.map((x) => withRate(x, rate));
+  const cover = coverOf(c), lowest = types.length ? types.reduce((m, x) => (x.priceUsdc < m.priceUsdc ? x : m), types[0]) : null;
+  const from = lowest ? lowest.priceUsdc : null;
   return (
     <a className="dcard" href={`/@${c.slug}`}>
       {cover ? <img className="dcard-cover" src={cover} alt="" loading="lazy" /> : <span className="dcard-cover none" aria-hidden>{c.name.charAt(0)}</span>}
@@ -1916,7 +1998,7 @@ function DirCardView({ c, t, lang }: { c: DirCard; t: T; lang: Lang }) {
           <span><b>{c.name}</b><span className="small">{[c.tagline, c.place].filter(Boolean).join(" · ")}</span></span>
         </span>
         {c.kinds.length > 0 && <span className="dcard-kinds">{c.kinds.map((k) => <span key={k} className="tag">{kindLabel(k, lang)}</span>)}</span>}
-        {from !== null && <span className="dcard-from">{t.dirFrom(money(from))}</span>}
+        {lowest && <span className="dcard-from">{lang === "en" ? "from " : "desde "}<Price offer={lowest} lang={lang} /></span>}
       </span>
     </a>
   );

@@ -1,7 +1,7 @@
 import type { Certificate, Commission, Signer } from "../stellar";
 
 export type TxResult<T = null> = { hash: string; value: T };
-export type CreateParams = { artist: string; title: string; brief: string; total: bigint; deadlineSecs: number; royaltyBps: number };
+export type CreateParams = { artist: string; title: string; brief: string; total: bigint; deadlineSecs: number; royaltyBps: number; slug?: string; typeId?: string; quoteId?: string };
 
 export interface EscrowProvider {
   readonly name: "own" | "trustless";

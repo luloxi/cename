@@ -1,8 +1,9 @@
 import { KINDS, KIND_IDS, fold, kindsOf } from "./kinds.ts";
+import { priceFields, type PriceFields } from "./currency.ts";
 
 export const MAX_ROYALTY_BPS = 5000;
 
-export type MarketType = { id: string; name: string; medium?: string; priceUsdc: number; color?: string; img?: string; royaltyPct?: number };
+export type MarketType = PriceFields & { id: string; name: string; medium?: string; priceUsdc: number; color?: string; img?: string; royaltyPct?: number };
 export type MarketCard = {
   slug: string; name: string; avatar: string; tagline?: string; place?: string;
   works: { src: string; title: string }[];
@@ -10,7 +11,7 @@ export type MarketCard = {
   kinds: string[];
 };
 
-export type MarketItem = {
+export type MarketItem = PriceFields & {
   key: string; slug: string; artist: string; avatar: string;
   typeId: string; title: string; medium: string; priceUsdc: number;
   royaltyPct: number; royaltyBps: number;
@@ -41,7 +42,7 @@ export function buildCatalog(cards: MarketCard[]): MarketItem[] {
       return c.types.filter((ty) => ty.id && !seen.has(ty.id) && seen.add(ty.id) && Number.isFinite(ty.priceUsdc) && ty.priceUsdc > 0).map((ty): MarketItem => ({
         key: `${c.slug}/${ty.id}`, slug: c.slug, artist: cleanTitle(c.name) || c.slug, avatar: c.avatar || "",
         typeId: ty.id, title: cleanTitle(ty.name) || cleanTitle(ty.medium || ""), medium: cleanTitle(ty.medium || ""),
-        priceUsdc: ty.priceUsdc, ...royaltyOf(ty.royaltyPct),
+        priceUsdc: ty.priceUsdc, ...priceFields(ty), ...royaltyOf(ty.royaltyPct),
         img: ty.img || c.works?.[0]?.src || "",
         kinds: itemKinds(ty, c.kinds || []),
         href: `/@${c.slug}#/encargar/${encodeURIComponent(ty.id)}`,

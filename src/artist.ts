@@ -1,8 +1,9 @@
 import { validateTerms, type ArtistTerms } from "./terms.ts";
+import type { PriceFields } from "./currency.ts";
 import { MAX_DONATION_USDC, MAX_PRICE_USDC } from "./config.ts";
 import { KIND_IDS, MAX_KINDS } from "./kinds.ts";
 export { KINDS, KIND_IDS, MAX_KINDS, fold, kindsOf } from "./kinds.ts";
-export type CommissionType = {
+export type CommissionType = PriceFields & {
   id: string; name: string; medium: string; blurb: string;
   priceUsdc: number; advancePct?: number; deliveryDays: number; royaltyPct: number; color: "sol" | "rosa" | "cielo";
   physical?: boolean;
@@ -148,6 +149,8 @@ export function checkProfile(p: any, caps: { priceMax: number | null; donationMa
     const t = p.types[i] || {}, k = `types.${i}.`;
     if (!str(t.id, 24)) return P(k + "id", "format");
     if ((r = first(len(t.name, LIMITS.typeName, k + "name", true), len(t.medium, LIMITS.typeMedium, k + "medium"), len(t.blurb, LIMITS.typeBlurb, k + "blurb")))) return r;
+    if (t.priceCurrency !== undefined && t.priceCurrency !== "USDC" && t.priceCurrency !== "ARS") return P(k + "priceUsdc", "format");
+    if (t.priceCurrency === "ARS" && !(typeof t.priceArs === "number" && Number.isFinite(t.priceArs) && t.priceArs > 0)) return P(k + "priceUsdc", "range");
     if (!(Number.isFinite(t.priceUsdc) && t.priceUsdc > 0 && (caps.priceMax === null || t.priceUsdc <= caps.priceMax))) return P(k + "priceUsdc", "range", caps.priceMax ?? undefined);
     if (!(Number.isInteger(t.deliveryDays) && t.deliveryDays >= 1 && t.deliveryDays <= LIMITS.daysMax)) return P(k + "deliveryDays", "range", LIMITS.daysMax);
     if (!(t.royaltyPct >= 0 && t.royaltyPct <= LIMITS.royaltyMax)) return P(k + "royaltyPct", "range", LIMITS.royaltyMax);

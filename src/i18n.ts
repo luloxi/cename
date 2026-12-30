@@ -1,3 +1,4 @@
+import { CURRENCY_TERMS } from "./currency.ts";
 import { FAUCET_LOAD_USDC } from "./config.ts";
 export type Lang = "es" | "en";
 const es = {
@@ -38,6 +39,7 @@ const es = {
     ["Regalías y certificado", "Al aprobar los finales nace un certificado de origen digital a nombre de quien encargó, con verificación pública. Las regalías son un porcentaje sugerido por el artista para cuando alguien revende ese certificado digital: no son obligatorias ni se pueden exigir por fuera de esa verificación. No van atadas a la reventa de la obra física: si vendés el cuadro, el dibujo o el objeto, CENAME no cobra ni reclama regalías por esa venta."],
     ["Bitácora", "Las notas, bocetos y avances de la bitácora son informativos: no liberan plata. Lo que se entrega como hito queda en el historial del encargo."],
     ["Todo queda a la vista", "Los encargos y certificados quedan en un registro público verificable. El título, el monto, las fechas, las cuentas de quien encarga y del artista, el link de la obra y su huella los puede ver cualquiera, y no se pueden borrar ni cambiar después. Por eso acá no hay encargos privados ni confidenciales: si una obra o un dato tiene que quedar reservado, no la encargues por esta plataforma. No pongas en el título ni en la descripción nada que no quieras hacer público."],
+    [CURRENCY_TERMS.es[0], CURRENCY_TERMS.es[1]],
   ] as [string, string][],
   extTitle: "prórroga", extAsk: "Pedir una prórroga oficial", extDays: "Días extra", extReason: "Motivo", extReasonPh: "Por ejemplo: el lienzo necesita más días de secado",
   extSend: "Pedir la prórroga", extSending: "Pidiendo la prórroga…", extSent: "Pediste una prórroga. Ahora decide quien encargó",
@@ -499,6 +501,7 @@ const en: Dict = {
     ["Royalties and certificate", "When the finals are approved, a digital certificate of origin is issued to whoever commissioned, with public verification. Royalties are a percentage suggested by the artist for when someone resells that digital certificate: they are not mandatory and can't be enforced outside that verification. They are not tied to reselling the physical piece: if you sell the painting, drawing or object, CENAME neither charges nor claims royalties on that sale."],
     ["Studio journal", "Notes, sketches and progress marks in the journal are informative: they release no money. What is delivered as a milestone stays in the commission history."],
     ["Everything stays in view", "Commissions and certificates sit in a public, verifiable record. The title, the amount, the dates, the accounts of whoever commissions and of the artist, the link to the work and its fingerprint can be seen by anyone, and cannot be deleted or changed afterwards. So there are no private or confidential commissions here: if a work or a detail has to stay private, do not commission it through this platform. Do not put anything in the title or description that you do not want to make public."],
+    [CURRENCY_TERMS.en[0], CURRENCY_TERMS.en[1]],
   ],
   extTitle: "extension", extAsk: "Ask for an official extension", extDays: "Extra days", extReason: "Reason", extReasonPh: "For example: the canvas needs more days to dry",
   extSend: "Ask for the extension", extSending: "Asking for the extension…", extSent: "You asked for an extension. Now the collector decides",

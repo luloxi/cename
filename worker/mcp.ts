@@ -7,6 +7,8 @@ import { PLATFORM_FEE_PCT, PROTOCOL_FEE_PCT, TW_ID_BASE, splitQuarters, type TwR
 import { DICTS } from "../src/i18n.ts";
 import { contractRules } from "../src/terms.ts";
 import type { D1KV, D1Like } from "./d1kv.ts";
+import { getRate } from "./pricing.ts";
+import { CURRENCY_TERMS, toArs, validRate, withRate, type ExchangeRate } from "../src/currency.ts";
 
 export interface McpEnv {
   DB: D1Like;
@@ -84,6 +86,13 @@ export function llmsText(): string {
     "## Fee",
     "",
     feeText(),
+    "",
+    "## Prices and currencies",
+    "",
+    "Artists set each offer's price in ARS (Argentine pesos) or USDC. " + CURRENCY_TERMS.en[1],
+    "",
+    "- Current exchange rate: " + BASE + "/api/rate",
+    "- MCP search results include the original listing currency, the price in USDC and ARS, and the exchange rate.",
     "",
     "## Certificate of origin",
     "",
@@ -237,14 +246,19 @@ function offers(p: Artist) {
   return buildCatalog([card]);
 }
 
-function milestoneList(price: number) {
+function milestoneList(price: number, rate: ExchangeRate | null) {
   const total = BigInt(Math.round(price * 1e7));
   const parts = total > 0n ? splitQuarters(total) : [0n, 0n, 0n, 0n];
-  return ["Budget", "Sketches", "JPG", "Finals"].map((name, i) => ({ step: i + 1, name, percent: 25, amount_usd: Number(parts[i]) / 1e7 }));
+  return ["Budget", "Sketches", "JPG", "Finals"].map((name, i) => ({
+    step: i + 1, name, percent: 25, amount_usd: Number(parts[i]) / 1e7,
+    amount_usdc: Number(parts[i]) / 1e7, amount_ars: rate ? toArs(Number(parts[i]) / 1e7, rate.rate) : null, currency: "USDC",
+  }));
 }
 
-function describeOffer(item: ReturnType<typeof buildCatalog>[number], p: Artist) {
-  const type = arr(p.types).find((x) => x.id === item.typeId);
+function describeOffer(original: ReturnType<typeof buildCatalog>[number], p: Artist, rate: ExchangeRate | null) {
+  const type = arr(p.types).find((x) => x.id === original.typeId);
+  const item = withRate(original, rate?.rate);
+  const listingCurrency = type?.priceCurrency === "ARS" ? "ARS" : "USDC";
   return {
     id: item.key,
     title: item.title,
@@ -252,9 +266,15 @@ function describeOffer(item: ReturnType<typeof buildCatalog>[number], p: Artist)
     description: text(type?.blurb),
     medium: item.medium,
     categories: item.kinds,
-    price: { amount: item.priceUsdc, currency: "USD", payment: "test USDC" },
+    price: {
+      amount: item.priceUsdc, currency: "USD", payment: "test USDC",
+      listing_currency: listingCurrency,
+      listing_amount: listingCurrency === "ARS" ? type?.priceArs ?? null : item.priceUsdc,
+      usdc: item.priceUsdc,
+      ars: listingCurrency === "ARS" && validRate(type?.priceArs) ? Math.round(type!.priceArs!) : rate ? toArs(item.priceUsdc, rate.rate) : null,
+    },
     delivery_days: typeof type?.deliveryDays === "number" ? type.deliveryDays : null,
-    milestones: milestoneList(item.priceUsdc),
+    milestones: milestoneList(item.priceUsdc, rate),
     commission_url: BASE + item.href,
   };
 }
@@ -274,12 +294,14 @@ async function searchCommissions(env: McpEnv, deps: McpDeps, a: Record<string, a
     types: arr(p.types), kinds: kindsOf({ kinds: p.kinds, types: arr(p.types) }),
   }));
   const bySlug = new Map(profiles.map((p) => [p.slug, p]));
-  const items = applyFilters(buildCatalog(cards), { kind, query: a.query || "" }).filter((it) =>
+  const rate = await getRate(env);
+  const items = applyFilters(buildCatalog(cards).map((it) => withRate(it, rate?.rate)), { kind, query: a.query || "" }).filter((it) =>
     (a.min_price === undefined || it.priceUsdc >= a.min_price) &&
     (a.max_price === undefined || it.priceUsdc <= a.max_price));
   const limit = Math.min(MAX, a.limit ?? MAX);
   return {
-    commissions: items.slice(0, limit).map((it) => describeOffer(it, bySlug.get(it.slug)!)),
+    commissions: items.slice(0, limit).map((it) => describeOffer(it, bySlug.get(it.slug)!, rate)),
+    exchange_rate: rateInfo(rate),
     total: items.length,
     ...(truncated ? { catalog_truncated: true } : {}),
     note: ORDER_NOTE,
@@ -289,7 +311,7 @@ async function searchCommissions(env: McpEnv, deps: McpDeps, a: Record<string, a
 async function getArtist(env: McpEnv, deps: McpDeps, a: Record<string, any>) {
   const handle = String(a.handle).trim().replace(/^@/, "").toLowerCase();
   if (!SLUG_RE.test(handle)) throw new ToolError("Invalid artist handle. Use a handle such as kathonejo.");
-  return cached(env, "artist:" + handle, async () => {
+  const artistInfo = await cached(env, "artist:" + handle, async () => {
     const p = await deps.getProfile(handle);
     if (!p) throw new ToolError("Artist not found.");
     return {
@@ -307,10 +329,18 @@ async function getArtist(env: McpEnv, deps: McpDeps, a: Record<string, any>) {
         works: arr(p.works).slice(0, MAX).map((w) => ({ title: text(w.title), detail: text(w.detail), image: publicUrl(w.src) })),
         url: profileUrl(p.slug),
       },
-      commissions: offers(p).slice(0, MAX).map((it) => describeOffer(it, p)),
+      commissions: offers(p).slice(0, MAX).map((it) => describeOffer(it, p, null)),
       note: ORDER_NOTE,
+      profileData: p,
     };
   });
+  const { profileData, ...rest } = artistInfo;
+  const rate = await getRate(env);
+  return { ...rest, commissions: offers(profileData).slice(0, MAX).map((it) => describeOffer(it, profileData, rate)), exchange_rate: rateInfo(rate) };
+}
+
+function rateInfo(rate: ExchangeRate | null) {
+  return rate ? { pair: "USDC/ARS", rate: rate.rate, source: rate.source, updated_at: rate.updatedAt } : null;
 }
 
 async function soroban(method: string, params: Record<string, unknown>): Promise<any> {
@@ -567,7 +597,7 @@ export const MCP_TOOLS = [
   {
     name: "search_commissions",
     title: "Search art commissions",
-    description: "Search public art commission offers by text, category and price in USD. Returns links to commission and sign on CENAME.",
+    description: "Search public art commission offers by text, category and price in USDC. Offers are listed by artists in USDC or ARS and are always paid in USDC. Returns links to commission and sign on CENAME.",
     inputSchema: schema({
       query: { type: "string", maxLength: 200, description: "Text to search in the title, technique, artist or category." },
       category: { type: "string", maxLength: 60, description: "Category in English or Spanish: " + KINDS.map((k) => k.id).join(", ") + "." },

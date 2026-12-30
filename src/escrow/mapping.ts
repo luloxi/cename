@@ -22,6 +22,7 @@ export type TwRecord = {
   title: string;
   brief: string;
   total: string;
+  price?: import("../currency.ts").SavedPrice;
   royaltyBps: number;
   createdAt: number;
   deadline: number;

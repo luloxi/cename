@@ -62,6 +62,7 @@ beforeEach(() => {
   resetMcpCache();
   chainHash = "sha256:" + originalHash;
   globalThis.fetch = async (_input, init) => {
+    if (String(_input).startsWith("https://dolarapi.com/")) return Response.json({ venta: 1500, fechaActualizacion: "2026-12-30T21:02:00.000Z" });
     const req = JSON.parse(String(init?.body));
     let result: any;
     if (req.method === "simulateTransaction") {
@@ -188,6 +189,9 @@ test("search_commissions filters public offers by text, category and price", asy
   assert.equal(c.title, "Retrato");
   assert.equal(c.artist.handle, "kathonejo");
   assert.equal(c.price.amount, 20);
+  assert.equal(c.price.listing_currency, "USDC");
+  assert.equal(c.price.ars, 30000);
+  assert.equal(r.structuredContent.exchange_rate.rate, 1500);
   assert.equal(c.milestones.length, 4);
   assert.deepEqual(c.milestones.map((m: any) => m.amount_usd), [5, 5, 5, 5]);
   assert.equal(c.commission_url, "https://cename.com.ar/@kathonejo#/encargar/retrato");

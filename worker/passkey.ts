@@ -116,7 +116,7 @@ async function throttled(req: Request, env: PasskeyEnv, bucket: string, max: num
 
 const rand = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
 
-export async function passkeyApi(req: Request, env: PasskeyEnv, p: string, newSession: (s: any) => Promise<string>): Promise<Response | null> {
+export async function passkeyApi(req: Request, env: PasskeyEnv, p: string, newSession: (s: any) => Promise<string>, badPrice?: (func: string) => Promise<boolean>): Promise<Response | null> {
   if (!p.startsWith("/api/passkey/")) return null;
   if (!passkeysOn(req, env)) return json({ error: "passkeys_off" }, 404);
   const method = req.method;
@@ -146,6 +146,7 @@ export async function passkeyApi(req: Request, env: PasskeyEnv, p: string, newSe
     let body: any = null;
     try { body = JSON.parse(text); } catch { return json({ error: "bad_request" }, 400); }
     if (typeof body?.func !== "string" || !Array.isArray(body?.auth)) return json({ error: "bad_request" }, 400);
+    if (badPrice && await badPrice(body.func)) return json({ error: "bad_price" }, 400);
     const r = await fetch(RELAYER, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ func: body.func, auth: body.auth.map(String) }) });
     const t = await r.text();
     let ok = false;

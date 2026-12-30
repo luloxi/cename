@@ -9,9 +9,12 @@ import { builtFor, handleTrustless, trustlessConfigured, trustlessEnabled, trust
 import { isTrustlessId } from "../src/escrow/mapping";
 import { askOwnListed } from "../src/newsletter";
 import { blogApi, blogHtml, isBlogAdmin } from "./blog";
+import { isBlogAdminEmail } from "../src/blog.ts";
 import { getContact, sendEventMails, setContact } from "./mail";
 import { gaianApi, isGaianOrderXdr } from "./gaian";
 import { handleMcp, serveLlms } from "./mcp";
+import { attachQuote, badPasskeyCreate, badSponsoredCreate, commissionPrice, currentPriceMatches, getRate, insertQuote, legacyPrice, makeQuote, normalizeProfilePrices, priceError, rateApi, saveOfferPrices, savedPrice } from "./pricing";
+import { priceFields, validRate, withRate } from "../src/currency";
 import { certificateStorage, ipfsPreview, prepareOwnFinals, settleOwnCertificate, storeOriginal, ORIGINAL_MAX_BYTES, type StorageEnv } from "./storage";
 
 interface Env extends TrustlessEnv { ASSETS: Fetcher; FAUCET_SECRET: string; DB: D1Database; KV: D1KV; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; PUBLIC_BASE_URL?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; NEWSLETTER_SITE_SECRET?: string; RESEND_API_KEY?: string; MAIL_DRY_RUN?: string; GAIAN_KEY?: string; GAIAN_SECRET?: string; GAIAN_BASE_URL?: string; PINATA_JWT?: string; PASSKEYS?: string; STORAGE_ENV?: string; }
@@ -246,14 +249,37 @@ async function checkCreate(env: Env, ops: any[]): Promise<string | null> {
     if (fn !== "create") continue;
     const a = (val.call(f, f.args) as any[]).map((x: any) => scValToNative(x));
     const artist = String(a[1]), total = BigInt(a[5]), royaltyBps = Number(a[7]);
-    if (!(await priceMatches(env, artist, total, royaltyBps))) return "bad_price";
+    if (!(await currentPriceMatches(env, artist, total, royaltyBps, String(a[0])))) return "bad_price";
   }
   return null;
 }
 async function priceMatches(env: Env, artist: string, total: bigint, royaltyBps: number): Promise<boolean> {
-  const slug = await slugByAddress(env, artist);
-  const prof = slug ? await getProfile(env, slug) : null;
-  return !prof || prof.types.some((t) => BigInt(Math.round(t.priceUsdc * 1e7)) === total && Math.round(t.royaltyPct * 100) === royaltyBps);
+  return currentPriceMatches(env, artist, total, royaltyBps);
+}
+
+async function normalizedProfileError(env: Env, p: Artist): Promise<Response | null> {
+  try { await normalizeProfilePrices(env, p); return null; }
+  catch (e) { const r = priceError(e); if (r) return r; throw e; }
+}
+
+async function quoteApi(req: Request, env: Env): Promise<Response> {
+  if (req.method !== "POST") return json({ error: "method" }, 405);
+  const s = await getSession(req, env);
+  if (!isBlogAdmin(s as any) && !(s?.email && isBlogAdminEmail(s.email))) {
+    const ip = req.headers.get("cf-connecting-ip") || "local";
+    const minute = Math.floor(Date.now() / 60_000);
+    const row = await env.DB.prepare(
+      "INSERT INTO kv (key, value, expires_at, metadata) VALUES (?, '1', ?, NULL) ON CONFLICT(key) DO UPDATE SET value = CAST(kv.value AS INTEGER) + 1 RETURNING value",
+    ).bind("rl:quote:" + minute + ":" + ip, (minute + 2) * 60).first<{ value: string }>();
+    if (Number(row?.value || 0) > 30) return json({ error: "too_many" }, 429);
+  }
+  const b = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!b || typeof b !== "object" || Array.isArray(b)) return json({ error: "bad_request" }, 400);
+  try {
+    const q = await makeQuote(env, { slug: b.slug, typeId: b.typeId, artist: b.artist, collector: b.collector });
+    await insertQuote(env, q);
+    return json({ id: q.id, total: q.total, royaltyBps: q.royalty_bps, ...savedPrice(q) });
+  } catch (e) { const r = priceError(e); if (r) return r; throw e; }
 }
 const sha256hex = async (t: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((x) => x.toString(16).padStart(2, "0")).join("");
 function rejectProfile(p: Artist, slug = p?.slug): Response | null {
@@ -579,7 +605,7 @@ async function follows(req: Request, env: Env, slug?: string): Promise<Response>
   const profiles = (await Promise.all(list.map((s) => getProfile(env, s)))).filter(Boolean) as Artist[];
   return json({ slugs: list, session: true, profiles: profiles.map(card) });
 }
-const card = (p: Artist) => ({ slug: p.slug, name: p.name, avatar: p.avatar, tagline: p.tagline, place: p.place, works: p.works.slice(0, 4), kinds: kindsOf(p), types: p.types.map((t) => ({ id: t.id, name: t.name, medium: t.medium, priceUsdc: t.priceUsdc, color: t.color, royaltyPct: t.royaltyPct, ...(t.img ? { img: t.img } : {}) })) });
+const card = (p: Artist) => ({ slug: p.slug, name: p.name, avatar: p.avatar, tagline: p.tagline, place: p.place, works: p.works.slice(0, 4), kinds: kindsOf(p), types: p.types.map((t) => ({ id: t.id, name: t.name, medium: t.medium, priceUsdc: t.priceUsdc, ...priceFields(t), color: t.color, royaltyPct: t.royaltyPct, ...(t.img ? { img: t.img } : {}) })) });
 const DIRECTORY_MAX = 500;
 async function directory(env: Env): Promise<Response> {
   const names: string[] = [];
@@ -591,7 +617,11 @@ async function directory(env: Env): Promise<Response> {
   } while (cursor && names.length < DIRECTORY_MAX);
   const ps = (await Promise.all(names.map((k) => env.KV.get(k, "json")))).filter(Boolean) as Artist[];
   if (!ps.some((p) => p.slug === KATHO_SLUG)) ps.unshift(KATHO);
-  return json({ profiles: ps.filter((p) => !/^(prueba|e2e)/i.test(p.slug) && p.kind !== "collector" && p.types?.length).map(card) }, 200, { "cache-control": "public, max-age=30" });
+  const listed = ps.filter((p) => !/^(prueba|e2e)/i.test(p.slug) && p.kind !== "collector" && p.types?.length);
+  const rate = listed.some((p) => p.types.some((t) => t.priceCurrency === "ARS")) ? (await getRate(env))?.rate : null;
+  const cards = listed.map(card);
+  if (validRate(rate)) for (const c of cards) c.types = c.types.map((t) => withRate(t, rate));
+  return json({ profiles: cards }, 200, { "cache-control": "public, max-age=30" });
 }
 
 function okImg(u: string) {
@@ -665,7 +695,7 @@ async function commissionTerms(req: Request, env: Env, id: number): Promise<Resp
   if (existing?.hash) return json({ ok: true, ...existing });
   const parties = await commissionParties(env, id);
   if (!parties) return json({ error: "not_found" }, 404);
-  const b = (await req.json().catch(() => null)) as { hash?: string; text?: string; slug?: string; address?: string; signature?: string; shipping?: string } | null;
+  const b = (await req.json().catch(() => null)) as { hash?: string; text?: string; slug?: string; address?: string; signature?: string; shipping?: string; quoteId?: string } | null;
   const text = String(b?.text || "").slice(0, 8000);
   const hash = String(b?.hash || "").toLowerCase().replace(/[^0-9a-f]/g, "");
   const slug = String(b?.slug || "").toLowerCase();
@@ -677,6 +707,7 @@ async function commissionTerms(req: Request, env: Env, id: number): Promise<Resp
     ok = verifySep53(parties.collector, `CENAME terms\n${id}\n${hash}`, b.signature);
   }
   if (!ok) return json({ error: "not_collector" }, 403);
+  if (b?.quoteId !== undefined) await attachQuote(env, b.quoteId, id, parties);
   const shipping = b?.shipping === "coordinate" || b?.shipping === "none" ? b.shipping : undefined;
   const rec = { slug, hash, text, at: Date.now(), ...(shipping ? { shipping } : {}) };
   await env.KV.put(key, JSON.stringify(rec));
@@ -889,16 +920,20 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   const p = url.pathname, method = req.method;
   const rm = p.match(/^\/api\/reviews\/([a-z0-9_]{3,24})$/);
   if (rm) return reviews(req, env, rm[1]);
+  if (p === "/api/rate") return rateApi(req, env);
+  if (p === "/api/price-quote") return quoteApi(req, env);
+  const pm = p.match(/^\/api\/commissions\/(\d+)\/price$/);
+  if (pm && method === "GET") return json({ price: await commissionPrice(env, Number(pm[1])) });
   const tm = p.match(/^\/api\/commissions\/(\d+)\/terms$/);
   if (tm) return commissionTerms(req, env, Number(tm[1]));
-  if (p === "/api/paymaster") return paymasterApi(req, env, await getSession(req, env));
+  if (p === "/api/paymaster") return paymasterApi(req, env, await getSession(req, env), (tx) => badSponsoredCreate(env, tx));
   if (p === "/api/passkey/flag") {
     const on = url.searchParams.get("on") !== "0";
     return json({ passkeys: on || env.PASSKEYS === "on" }, 200, { "set-cookie": `cename_passkeys=${on ? "1" : "0"}; Path=/; Secure; SameSite=Lax; Max-Age=${on ? 86400 : 0}` });
   }
   if (p === "/api/passkey/migrate" && method === "POST") return migratePasskey(req, env);
   if (p.startsWith("/api/passkey/")) {
-    const r = await passkeyApi(req, env, p, (sess) => newSession(env, sess));
+    const r = await passkeyApi(req, env, p, (sess) => newSession(env, sess), (func) => badPasskeyCreate(env, func));
     if (r) return r;
   }
   if (p.startsWith("/api/gaian/")) return gaianApi(req, env, url, await getSession(req, env));
@@ -918,6 +953,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     sessionAddress: async (r) => (await getSession(r, env))?.address ?? null,
     verifyMessage: (a, m, sig) => { try { return verifySep53(a, m, sig); } catch { return false; } },
     priceOk: (artist, total, bps) => priceMatches(env, artist, total, bps),
+    legacyPrice: (artist, total, bps) => legacyPrice(env, artist, total, bps),
   });
   if (p === "/api/notify/commission" && method === "POST") return notifyCommission(req, env, url);
   if (p === "/api/notify/event" && method === "POST") return notifyEvent(req, env);
@@ -1009,10 +1045,13 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const pr = await profileProof(req, env, s, String(prof.slug), body);
     if (!pr.ok) return json({ error: "bad_signature" }, 403);
     prof.address = s.address;
+    const priceBad = await normalizedProfileError(env, prof);
+    if (priceBad) return priceBad;
     const bad = rejectProfile(prof);
     if (bad) return bad;
     if (RESERVED.has(prof.slug) || (await getProfile(env, prof.slug))) return json({ error: "slug_taken" }, 409);
     if (await slugByAddress(env, s.address)) return json({ error: "has_profile" }, 409);
+    await saveOfferPrices(env, prof);
     await env.KV.put(`profile:${prof.slug}`, JSON.stringify(prof));
     await saveTerms(env, prof.slug, prof.terms);
     await env.KV.put(`addr:${s.address}`, prof.slug);
@@ -1039,6 +1078,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       if (!pr.ok) return json({ error: "bad_signature" }, 403);
       next.slug = slug;
       next.address = cur.address;
+      const priceBad = await normalizedProfileError(env, next);
+      if (priceBad) return priceBad;
       const bad = rejectProfile(next, slug);
       if (bad) return bad;
       const was = (cur.googleEmail || "").toLowerCase(), now = (next.googleEmail || "").toLowerCase();
@@ -1046,6 +1087,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
         if (was) await env.KV.delete(`email:${was}`);
         if (now) await env.KV.put(`email:${now}`, slug);
       }
+      await saveOfferPrices(env, next);
       await env.KV.put(`profile:${slug}`, JSON.stringify(next));
       await saveTerms(env, slug, next.terms);
       await env.KV.put(`proof:${slug}`, JSON.stringify(pr.proof));

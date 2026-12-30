@@ -601,3 +601,31 @@ html .ex .ex-grid { padding-top: var(--space-2); }
   html main .legal-part .token-page .lede-plain { font-size: 17px; line-height: 1.5; }
 }
 @media print { html main .legal-back { display: none; } }
+
+.price-dual { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-1); max-width: 100%; font-variant-numeric: tabular-nums; white-space: normal; }
+.price-usdc { display: inline-flex; align-items: center; white-space: nowrap; }
+.usdc-logo { display: inline-block; width: .9em; height: .9em; margin: 0 .2em .05em .05em; vertical-align: -.08em; flex: none; }
+.price-ars { white-space: nowrap; color: var(--soft); font-weight: 400; }
+.price-ars::before { content: "·"; margin-right: var(--space-1); }
+.rate-line { font-size: 14px; white-space: nowrap; }
+.ex-art-line { flex-wrap: wrap; gap: var(--space-1); }
+.ex-price, .fx-price { white-space: normal; }
+.fx-price .price-ars { font-size: .7em; letter-spacing: 0; }
+.ex-row .ex-price .price-dual, .fx-num .price-dual { justify-content: flex-start; }
+.fx-num { flex-wrap: wrap; }
+.price-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); min-width: 0; }
+.price-currency { display: flex; width: 100%; max-width: 240px; border: 1px solid var(--ink); }
+.price-currency button { flex: 1; min-height: 40px; padding: var(--space-1) var(--space-2); border: 0; border-radius: 0; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.price-currency button + button { border-left: 1px solid var(--ink); }
+.price-currency button[aria-pressed="true"] { background: var(--ink); color: var(--paper, var(--bg)); }
+.price-currency button:disabled { cursor: not-allowed; opacity: .5; }
+.price-currency button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.price-field input { scroll-margin-block: 96px 40vh; }
+.price-equiv { color: var(--soft); font-size: 14px; }
+.price-legal { margin: 0; font-size: 14px; line-height: 1.4; color: var(--soft); }
+.btn .usdc-logo { margin-inline: .2em; }
+@media (min-width: 1100px) {
+  .ex-row { grid-template-columns: 240px minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) minmax(150px, auto) 40px; }
+  .ex-row .ex-price { font-size: 16px; }
+  .ex-row .ex-price .price-dual { justify-content: flex-end; }
+}

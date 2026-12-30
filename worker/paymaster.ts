@@ -114,7 +114,7 @@ function twContracts(xdrStr: string): string[] {
   return (t.operations as any[]).map((o) => (o.type === "invokeHostFunction" ? invoked(o)?.contract : null)).filter(Boolean) as string[];
 }
 
-export async function paymasterApi(req: Request, env: PaymasterEnv, session: Session): Promise<Response> {
+export async function paymasterApi(req: Request, env: PaymasterEnv, session: Session, badPrice?: (tx: Transaction) => Promise<boolean>): Promise<Response> {
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const sponsor = sponsorKey(env);
   if (!sponsor) return json({ error: "paymaster_off" }, 503);
@@ -124,6 +124,7 @@ export async function paymasterApi(req: Request, env: PaymasterEnv, session: Ses
   if (!xdrStr || xdrStr.length > MAX_XDR) return json({ error: "bad_xdr" }, 400);
   const c = await validateForSponsor(env, xdrStr);
   if (!c.ok) return json({ error: "not_sponsored", why: c.why }, 400);
+  if (badPrice && await badPrice(c.tx)) return json({ error: "bad_price" }, 400);
   const fb = feeBump(sponsor, c.tx);
   try {
     const r = await submitBump(fb);
