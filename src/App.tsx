@@ -1182,7 +1182,7 @@ function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: 
   const [c, setC] = useState<S.Certificate | null | undefined>(undefined);
   const [cm, setCm] = useState<S.Commission | null>(null);
   const [reg, setReg] = useState("");
-  useEffect(() => { escrow.certificate(id).then((x) => { setC(x); resolve(x.artist); resolve(x.collector); escrow.get(x.commission_id).then(setCm).catch(() => {}); }).catch(() => setC(null)); }, [id, tick]);
+  useEffect(() => { escrow.certificate(id).then((x) => { setC(x); resolve(x.artist); resolve(x.collector); resolve(x.owner); escrow.get(x.commission_id).then(setCm).catch(() => {}); }).catch(() => setC(null)); }, [id, tick]);
   const [verifyOn, setVerifyOn] = useState(CONTRACT_ID);
   useEffect(() => { escrow.certContract(id).then(setVerifyOn).catch(() => {}); }, [id]);
   const [escrowId, setEscrowId] = useState("");
