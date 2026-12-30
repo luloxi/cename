@@ -1,6 +1,7 @@
 import { Account, Contract, Networks, TransactionBuilder, nativeToScVal, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { CONTRACT_ID, EXPERT, RPC_URL, txLink } from "../src/config.ts";
 import { KATHO, KATHO_SLUG, SLUG_RE, kindsOf, type Artist } from "../src/artist.ts";
+import { isDemoProfile, PUBLIC_PROFILE_FILTER, publicProfiles } from "./demo.ts";
 import { KINDS, fold } from "../src/kinds.ts";
 import { applyFilters, buildCatalog, type MarketCard } from "../src/market.ts";
 import { PLATFORM_FEE_PCT, PROTOCOL_FEE_PCT, TW_ID_BASE, splitQuarters, type TwRecord } from "../src/escrow/mapping.ts";
@@ -100,7 +101,6 @@ export function llmsText(): string {
     "",
     "When the finals are approved, CENAME mints the certificate on Stellar testnet. The certificate records the SHA-256 of the original work and, when available, the IPFS CID of its metadata. The original work and the metadata are stored on IPFS.",
     "",
-    "- Example certificate: " + BASE + "/@demo_coleccion_ipfs#/certificado/100006",
     "",
     "## Links",
     "",
@@ -217,7 +217,7 @@ async function catalog(env: McpEnv, deps: McpDeps): Promise<{ profiles: Artist[]
     // Indexed primary-key range. Each query reads at most 20 profiles.
     for (let page = 0; page < 5; page++) {
       const { results } = await env.DB.prepare(
-        "SELECT key, value FROM kv WHERE key > ? AND key < ? AND (expires_at IS NULL OR expires_at > ?) ORDER BY key LIMIT 20",
+        "SELECT kv.key, kv.value FROM kv WHERE kv.key > ? AND kv.key < ? AND (kv.expires_at IS NULL OR kv.expires_at > ?) AND " + PUBLIC_PROFILE_FILTER + " ORDER BY kv.key LIMIT 20",
       ).bind(after, "profile:\uFFFF", Math.floor(Date.now() / 1000)).all<{ key: string; value: string }>();
       const rows = results || [];
       for (const row of rows) {
@@ -228,11 +228,13 @@ async function catalog(env: McpEnv, deps: McpDeps): Promise<{ profiles: Artist[]
       truncated = true;
     }
     if (!profiles.some((p) => p.slug === KATHO_SLUG)) {
-      const katho = truncated ? await deps.getProfile(KATHO_SLUG) : KATHO;
-      if (katho) profiles.unshift(katho);
+      if (truncated || !(await env.KV.get("profile:" + KATHO_SLUG))) {
+        const katho = truncated ? await deps.getProfile(KATHO_SLUG) : KATHO;
+        if (katho) profiles.unshift(katho);
+      }
     }
     return {
-      profiles: profiles.filter((p) => !/^(prueba|e2e)/i.test(p.slug) && p.kind !== "collector" && arr(p.types).length),
+      profiles: (await publicProfiles(env, profiles)).filter((p) => p.kind !== "collector" && arr(p.types).length),
       truncated,
     };
   });
@@ -317,6 +319,7 @@ async function getArtist(env: McpEnv, deps: McpDeps, a: Record<string, any>) {
     return {
       artist: {
         handle: p.slug,
+        ...(await isDemoProfile(env, p) ? { label: "Example" } : {}),
         name: text(p.name),
         tagline: text(p.tagline),
         bio: text(p.bio),

@@ -31,6 +31,6 @@
     "worker/storage.test.ts",
     "worker/mail.test.ts",
     "worker/mcp.test.ts",
-      "worker/pricing.test.ts"
+      "worker/pricing.test.ts", "worker/demo.test.ts"
   ]
 }

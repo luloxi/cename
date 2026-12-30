@@ -199,7 +199,13 @@ test("search_commissions filters public offers by text, category and price", asy
 
   const plan = f.db.prepare("EXPLAIN QUERY PLAN SELECT key, value FROM kv WHERE key > ? AND key < ? AND (expires_at IS NULL OR expires_at > ?) ORDER BY key LIMIT 20").all("profile:", "profile:\uFFFF", 0);
   assert.match(JSON.stringify(plan), /SEARCH kv USING INDEX/);
-  for (const q of f.queries.filter((q) => /^\s*SELECT/i.test(q))) assert.match(q, /LIMIT (1|20)\b/);
+    for (const q of f.queries.filter((q) => /^\s*SELECT/i.test(q))) {
+    if (q.startsWith("SELECT key FROM demo_data")) {
+      const plan = f.db.prepare("EXPLAIN QUERY PLAN " + q).all('["profile:kathonejo"]', 1);
+      assert.match(JSON.stringify(plan), /SEARCH demo_data USING/);
+      assert.match(q, /LIMIT \?/);
+    } else assert.match(q, /LIMIT (1|20)\b/);
+  }
 });
 
 test("get_artist returns only the public profile and its offers", async () => {

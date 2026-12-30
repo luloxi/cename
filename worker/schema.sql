@@ -70,3 +70,8 @@ CREATE TABLE IF NOT EXISTS exchange_rates (
   updated_at TEXT NOT NULL,
   fetched_at INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS demo_data (
+  key TEXT PRIMARY KEY,
+  is_demo INTEGER NOT NULL DEFAULT 1 CHECK (is_demo IN (0, 1))
+);

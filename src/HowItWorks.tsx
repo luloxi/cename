@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ExampleTag } from "./ExampleLabel";
 import type { Lang } from "./i18n";
 import { CenameMark } from "./CenameMark";
 import "./howto.css";
@@ -226,7 +227,7 @@ function Certificate({ lang }: { lang: Lang }) {
       </a>
       <dl className="hw-cert-verify">
         <div>
-          <dt>{en ? "Certificate" : "Certificado"}</dt>
+          <dt>{en ? "Certificate" : "Certificado"} <ExampleTag lang={lang} /></dt>
           <dd><a href={page}>{en ? "No. 100006" : "N.º 100006"}</a></dd>
         </div>
         <div>
@@ -239,6 +240,24 @@ function Certificate({ lang }: { lang: Lang }) {
         </div>
       </dl>
     </div>
+  );
+}
+
+function ExampleCommissions({ lang }: { lang: Lang }) {
+  const en = lang === "en";
+  const examples = [
+    { id: 100017, slug: "kathonejo", tx: "4a0ec0ef6e90fec074e191290f2aa4ad7848b549727fb6c0035e9943f8f384c4" },
+    { id: 100019, slug: "demo_coleccion_ipfs", tx: "143a1123f8a575336da329e9bb178fca3fd2d6d149357a09097a87ce9f2c1520" },
+  ];
+  return (
+    <dl className="hw-cert-verify hw-examples" aria-label={en ? "Example transactions" : "Transacciones de ejemplo"}>
+      {examples.map((e) => (
+        <div key={e.id}>
+          <dt><a href={"/@" + e.slug + "#/encargo/" + e.id}>{en ? "Commission" : "Encargo"} {en ? "No." : "N.º"} {e.id}</a> <ExampleTag lang={lang} /></dt>
+          <dd><a href={"https://stellar.expert/explorer/testnet/tx/" + e.tx} target="_blank" rel="noreferrer">Testnet · {e.tx.slice(0, 8)}…{e.tx.slice(-4)}</a></dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -295,6 +314,7 @@ export function HowItWorks({ lang }: { lang: Lang }) {
               <h2><CenameMark className="seal-mark hw-mark" /><span className="hw-num" aria-hidden>{String(i + 1).padStart(2, "0")}</span><span className="hw-h">{s.title}</span></h2>
               {B[i].map((p) => <p key={p}>{p}</p>)}
               {legal[i].map((p) => <p key={p} className="hw-legal">{p}</p>)}
+              {s.id === "encargo" && <ExampleCommissions lang={lang} />}
               {s.id === "etapas" && <Stages lang={lang} />}
               {s.id === "reembolsos" && <Fork lang={lang} />}
               {s.id === "certificado" && <Certificate lang={lang} />}

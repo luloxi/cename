@@ -629,3 +629,9 @@ html .ex .ex-grid { padding-top: var(--space-2); }
   .ex-row .ex-price { font-size: 16px; }
   .ex-row .ex-price .price-dual { justify-content: flex-end; }
 }
+
+.example-tag { display: inline-block; vertical-align: middle; border: 1px solid currentColor; border-radius: 0; padding: 0 var(--space-1); font-size: 13px; line-height: 1.6; font-weight: 400; white-space: nowrap; }
+.hero-in .example-tag { margin-bottom: var(--space-1); }
+.example-slot:empty { display: none; }
+.example-slot { margin-bottom: var(--space-1); }
+.hw-examples { margin-top: var(--space-2); }

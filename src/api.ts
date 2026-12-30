@@ -4,7 +4,7 @@ import { err } from "./i18n";
 import type { AdminCard, AdminPost, Post, PostCard, PostFields } from "./blog";
 
 export type Me = { session: { address?: string; email?: string; username?: string; name?: string; kind?: "wallet" | "google" | "password" | "passkey" } | null; profile: { slug: string; name: string; avatar: string } | null; blogAdmin?: boolean };
-export type ProfileView = Artist & { canEdit: boolean; hasGoogle: boolean };
+export type ProfileView = Artist & { canEdit: boolean; hasGoogle: boolean; isDemo?: boolean };
 
 export class ApiError extends Error {
   constructor(message: string, readonly code: string, readonly problem?: Problem) { super(message); }
@@ -21,6 +21,12 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 const put = (body: unknown, method = "PUT"): RequestInit => ({ method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
+const guestPut = (body: unknown, signer?: Signer | null, method = "PUT"): RequestInit => {
+  const init = put(body, method);
+  if (signer?.kind === "local") init.headers = { ...init.headers, "x-cename-demo": "1" };
+  return init;
+};
+
 export const me = () => call<Me>("/api/me");
 export const config = () => call<{ google: string | null; embedded: boolean; email: boolean; vapid: string | null }>("/api/config");
 export const logout = () => call("/api/auth/logout", { method: "POST" });
@@ -28,14 +34,18 @@ export async function loginWallet(s: Signer) {
   const c = await call<{ nonce: string; message: string }>(`/api/auth/challenge?address=${s.address}`);
   let signature: string;
   try { signature = await s.signMessage(c.message); } catch { throw new Error(err("login")); }
-  return call("/api/auth/wallet", put({ address: s.address, nonce: c.nonce, signature }, "POST"));
+  return call("/api/auth/wallet", put({ address: s.address, nonce: c.nonce, signature, ...(s.kind === "local" ? { demo: true } : {}) }, "POST"));
+}
+export async function registerGuests(signers: Signer[]) {
+  const guests = await Promise.all(signers.map(async (s) => ({ address: s.address, signature: await s.signMessage("CENAME guest demo" + String.fromCharCode(10) + s.address) })));
+  return call("/api/demo", put({ guests }, "POST"));
 }
 export const loginGoogle = (credential: string) => call("/api/auth/google", put({ credential }, "POST"));
 export const getProfile = (slug: string) => call<ProfileView>(`/api/profiles/${slug}`);
 export const checkSlug = (slug: string) => call<{ available: boolean }>(`/api/profiles/check/${slug}`);
 async function signed(p: Artist, signer: Signer | null, method: string): Promise<RequestInit> {
   const body = JSON.stringify(p);
-  const headers: Record<string, string> = { "content-type": "application/json" };
+  const headers: Record<string, string> = { "content-type": "application/json", ...(signer?.kind === "local" ? { "x-cename-demo": "1" } : {}) };
   if (signer && (signer.kind !== "embedded" && signer.kind !== "passkey")) {
     const d = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body)))].map((x) => x.toString(16).padStart(2, "0")).join("");
     try { headers["x-cename-sig"] = await signer.signMessage(`CENAME profile\n${p.slug}\n${d}`); } catch { throw new Error(err("login")); }
@@ -121,7 +131,7 @@ export async function putReview(slug: string, body: { commissionId: number; star
     payload.address = signer.address;
     try { payload.signature = await signer.signMessage(`CENAME review\n${slug}\n${body.commissionId}\n${body.stars}\n${d}`); } catch { }
   }
-  return call(`/api/reviews/${slug}`, put(payload));
+  return call(`/api/reviews/${slug}`, guestPut(payload, signer));
 }
 export type Shipping = "none" | "coordinate";
 export type TermsSnap = { slug?: string; hash: string; text?: string; at?: number; shipping?: Shipping };
@@ -136,7 +146,7 @@ export async function saveCommissionTerms(id: number, body: { hash: string; text
     payload.address = signer.address;
     try { payload.signature = await signer.signMessage(`CENAME terms\n${id}\n${body.hash}`); } catch {}
   }
-  return call(`/api/commissions/${id}/terms`, put(payload, "POST")).catch(() => null);
+  return call(`/api/commissions/${id}/terms`, guestPut(payload, signer, "POST")).catch(() => null);
 }
 
 export type Donor = { rank: number; amount: number; name?: string; slug?: string; address: string; hash: string };

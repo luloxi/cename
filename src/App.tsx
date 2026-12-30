@@ -22,6 +22,7 @@ import { BlogRoute, isBlogPath } from "./Blog";
 import { CashOut } from "./CashOut";
 import { Funds } from "./Funds";
 import { HowItWorks, LandingSteps } from "./HowItWorks";
+import { ExampleLabel, ExampleTag } from "./ExampleLabel";
 import { Price, RateLine, formatArs, formatUsdc, loadRate, setClientRate, setPriceLang, useRate, UsdcLogo } from "./Price";
 import { CURRENCY_TERMS, currentUsdc, toArs, toUsdc, validRate, withRate, type PriceCurrency } from "./currency";
 import { cleanTerms, hashTerms, renderTerms } from "./terms";
@@ -333,6 +334,10 @@ export default function App() {
     API.loginWallet(signer).then(() => API.me()).then((m) => { if (!cancel) setMe(m); }).catch(() => {});
     return () => { cancel = true; };
   }, [demo, signer?.address, role]);
+  useEffect(() => {
+    if (!demo) return;
+    API.registerGuests([S.localSigner(demo.collector), S.localSigner(demo.artist)]).catch(() => {});
+  }, [demo?.collector, demo?.artist]);
   const signOut = () => run("…", async () => { await API.logout(); setWallet(null); localStorage.removeItem("cename.wallet"); PK.forgetPasskey(); setMe({ session: null, profile: null }); });
   const readyEmbedded = async (address: string) => {
     const sg = API.embeddedSigner(address);
@@ -600,6 +605,7 @@ function Profile(ctx: any) {
         <div className="hero-in">
           {a.avatar ? <img className="avatar" src={a.avatar} alt={a.name} width={168} height={168} /> : <span className="avatar initial" aria-hidden>{a.name.charAt(0)}</span>}
           <div>
+            {(base as API.ProfileView).isDemo && <div><ExampleTag lang={lang} /></div>}
             <h1>{a.name}</h1>
             <p className="sub">{[a.tagline, a.place].filter(Boolean).join(" · ")}</p>
           </div>
@@ -922,6 +928,7 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, toast, busy, setupD
       <section className="fx-ficha">
         <figure className="fx-img">{img ? <img src={img} alt={ty.name} decoding="async" /> : <span className="ex-none" aria-hidden>{ty.name.charAt(0)}</span>}</figure>
         <div className="fx-info">
+          <div className="example-slot">{(P.published as API.ProfileView | null)?.isDemo ? <ExampleTag lang={en ? "en" : "es"} /> : <ExampleLabel lang={en ? "en" : "es"} profile={a.slug} offer={ty.id} />}</div>
           <h1>{ty.name}</h1>
           {ty.medium && <p className="fx-medium">{ty.medium}</p>}
           <p className="fx-price"><Price offer={ty} lang={pl} /></p>
@@ -1099,7 +1106,7 @@ function Ticket({ id, t, signer, run, setToast, toast, tick, busy, demo, nameOf,
     <>
       <a className="back" href="#/">{t.backTo(artistName)}</a>
       <section className="sheet ticket-sheet">
-        <div className="between"><p className="mono">{t.commissionNo} {pad(c.id)}</p><span className={`stamp s${st}`}>{t.stamp(aName)[st]}</span></div>
+        <div className="between"><p className="mono">{t.commissionNo} {pad(c.id)} <ExampleLabel lang={t === DICTS.en ? "en" : "es"} commission={c.id} addresses={[c.artist, c.collector]} /></p><span className={`stamp s${st}`}>{t.stamp(aName)[st]}</span></div>
         <p className="date">{fecha(created)}</p>
         <h2 className="h">{c.title}</h2>
         <blockquote>«{c.brief}»</blockquote>
@@ -1248,6 +1255,7 @@ function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: 
       <a className="back no-print" href={"#/encargo/" + c.commission_id}>{t.backCommission}</a>
       <article className="official-cert" aria-label={t.ocTitle}>
         <div className="oc-head"><div className="oc-brand"><CenameMark className="logo-mark" />CENAME</div><div className="oc-id"><span>{t.ocCertNo}</span><b>{pad(c.id)}</b></div></div>
+        <div className="example-slot"><ExampleLabel lang={t === DICTS.en ? "en" : "es"} certificate={c.id} commission={c.commission_id} addresses={[c.artist, c.collector, c.owner]} /></div>
         <h1 className="oc-title">{t.ocTitle}</h1>
         <p className="oc-cert-text">{t.certText(nameOf(c.artist), nameOf(c.collector), fecha(d), usd(c.amount), c.royalty_bps / 100)}</p>
         <div className="oc-main">
@@ -1282,7 +1290,7 @@ function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: 
         <div className="oc-foot"><span>{t.ocIssuedBy}</span><span>1 / 1</span></div>
       </article>
       <div className="oc-actions no-print">
-        <button type="button" className="btn ink" onClick={() => { const fig = document.querySelector<HTMLImageElement>(".official-cert figure img"); const esc = escrowId || (cm?.escrow && cm.artist === c.artist && cm.collector === c.collector ? cm.escrow : ""); const ipfs = [ipfsCid(c.work_url) ? c.work_url : "", stored?.original && stored.original !== c.work_url ? stored.original : ""].filter(Boolean); downloadCertificatePdf({ certNo: t.ocCertNo + " " + pad(c.id), title: t.ocTitle, statement: t.certText(nameOf(c.artist), nameOf(c.collector), fecha(d), usd(c.amount), c.royalty_bps / 100), image: fig?.src || null, rows: [[t.ocWork, work], ...(medium ? [[t.ocMedium, medium] as [string, string]] : []), ...(dims ? [[t.ocDims, dims[1] + " × " + dims[2] + (dims[3] ? " " + dims[3] : "")] as [string, string]] : []), [t.fxArtist, nameOf(c.artist)], [t.ocCollector, nameOf(c.collector)], [t.ocOwner, nameOf(c.owner)], [t.ocCommission, "N.º " + pad(c.commission_id)], [t.ocIssued, fecha(d)], [t.value, usd(c.amount)]], bottom: [[t.royalties, c.royalty_bps / 100 + "%"], [t.registry, registry || t.noRegistry]], recordTitle: t.ocRecord, record: [[t.ocNetwork, t.ocTestnet], [t.ocContract, verifyOn], [t.ocHash, c.work_hash.replace(/cename\.lulox\.com\.ar/gi, "cename.com.ar")]], escrow: esc ? [t.ocEscrow, esc] : null, ipfs, verifyLabel: t.ocVerify, verifyUrl: url.replace(/^https?:\/\//, ""), qrUrl: url, issuedBy: t.ocIssuedBy }, "certificado-cename-" + pad(c.id) + ".pdf").catch(() => window.print()); }}>{t.ocDownload} <span aria-hidden>→</span></button>
+        <button type="button" className="btn ink" onClick={() => { const fig = document.querySelector<HTMLImageElement>(".official-cert figure img"); const esc = escrowId || (cm?.escrow && cm.artist === c.artist && cm.collector === c.collector ? cm.escrow : ""); const ipfs = [ipfsCid(c.work_url) ? c.work_url : "", stored?.original && stored.original !== c.work_url ? stored.original : ""].filter(Boolean); downloadCertificatePdf({ certNo: t.ocCertNo + " " + pad(c.id), title: (() => { const label = document.querySelector(".official-cert .example-tag")?.textContent; return label ? t.ocTitle + " · " + label : t.ocTitle; })(), statement: t.certText(nameOf(c.artist), nameOf(c.collector), fecha(d), usd(c.amount), c.royalty_bps / 100), image: fig?.src || null, rows: [[t.ocWork, work], ...(medium ? [[t.ocMedium, medium] as [string, string]] : []), ...(dims ? [[t.ocDims, dims[1] + " × " + dims[2] + (dims[3] ? " " + dims[3] : "")] as [string, string]] : []), [t.fxArtist, nameOf(c.artist)], [t.ocCollector, nameOf(c.collector)], [t.ocOwner, nameOf(c.owner)], [t.ocCommission, "N.º " + pad(c.commission_id)], [t.ocIssued, fecha(d)], [t.value, usd(c.amount)]], bottom: [[t.royalties, c.royalty_bps / 100 + "%"], [t.registry, registry || t.noRegistry]], recordTitle: t.ocRecord, record: [[t.ocNetwork, t.ocTestnet], [t.ocContract, verifyOn], [t.ocHash, c.work_hash.replace(/cename\.lulox\.com\.ar/gi, "cename.com.ar")]], escrow: esc ? [t.ocEscrow, esc] : null, ipfs, verifyLabel: t.ocVerify, verifyUrl: url.replace(/^https?:\/\//, ""), qrUrl: url, issuedBy: t.ocIssuedBy }, "certificado-cename-" + pad(c.id) + ".pdf").catch(() => window.print()); }}>{t.ocDownload} <span aria-hidden>→</span></button>
         <ShareButton t={t} name={t.ocTitle + " " + pad(c.id)} url={url} />
       </div>
       <section className="sheet no-print">

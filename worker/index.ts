@@ -3,6 +3,7 @@ import { CONTRACT_ID, FAUCET_LOAD_USDC, FAUCET_MAX_BALANCE_USDC, HORIZON_URL, RP
 import { IMAGE_TYPES, KATHO, KATHO_SLUG, LIMITS, RESERVED, SLUG_RE, checkProfile, kindsOf, validateProfile, type Artist } from "../src/artist";
 import { KATHO_EXAMPLES, type StoredReview } from "../src/reviews";
 import { bindKV, type D1KV } from "./d1kv";
+import { demoMarks, isDemoProfile, markDemo, namedDemoItem, offerKey, PUBLIC_PROFILE_FILTER, publicProfiles, recordProfileDemo } from "./demo";
 import { paymasterApi } from "./paymaster";
 import { migrateStep, newMigration, passkeyApi, passkeysOn, readSmartSigner, verifyAssertion, type MigrationProgress } from "./passkey";
 import { builtFor, handleTrustless, trustlessConfigured, trustlessEnabled, trustlessParties, type TrustlessEnv } from "./trustless";
@@ -65,6 +66,7 @@ async function slugByAddress(env: Env, address: string) {
   return env.KV.get(`addr:${address}`);
 }
 const canEdit = (s: Session | null, p: Artist) => !!s && ((!!s.address && s.address === p.address) || (!!s.email && !!p.googleEmail && s.email.toLowerCase() === p.googleEmail.toLowerCase()));
+type APIProfileFields = Artist & { isDemo?: boolean };
 const publicProfile = (p: Artist) => { const { googleEmail, ...rest } = p; return { ...rest, hasGoogle: !!googleEmail }; };
 
 /** Test USDC for a passkey smart account: SAC transfer, since a C address has no classic account or trustline. */
@@ -603,21 +605,22 @@ async function follows(req: Request, env: Env, slug?: string): Promise<Response>
     await env.KV.put(key, JSON.stringify(list));
   }
   const profiles = (await Promise.all(list.map((s) => getProfile(env, s)))).filter(Boolean) as Artist[];
-  return json({ slugs: list, session: true, profiles: profiles.map(card) });
+  const visible = await publicProfiles(env, profiles);
+  const visibleSlugs = new Set(visible.map((p) => p.slug));
+  return json({ slugs: list.filter((s) => visibleSlugs.has(s)), session: true, profiles: visible.map(card) });
 }
 const card = (p: Artist) => ({ slug: p.slug, name: p.name, avatar: p.avatar, tagline: p.tagline, place: p.place, works: p.works.slice(0, 4), kinds: kindsOf(p), types: p.types.map((t) => ({ id: t.id, name: t.name, medium: t.medium, priceUsdc: t.priceUsdc, ...priceFields(t), color: t.color, royaltyPct: t.royaltyPct, ...(t.img ? { img: t.img } : {}) })) });
 const DIRECTORY_MAX = 500;
 async function directory(env: Env): Promise<Response> {
-  const names: string[] = [];
-  let cursor: string | undefined;
-  do {
-    const l = await env.KV.list({ prefix: "profile:", limit: 100, ...(cursor ? { cursor } : {}) });
-    names.push(...l.keys.map((k) => k.name));
-    cursor = l.list_complete ? undefined : l.cursor;
-  } while (cursor && names.length < DIRECTORY_MAX);
-  const ps = (await Promise.all(names.map((k) => env.KV.get(k, "json")))).filter(Boolean) as Artist[];
-  if (!ps.some((p) => p.slug === KATHO_SLUG)) ps.unshift(KATHO);
-  const listed = ps.filter((p) => !/^(prueba|e2e)/i.test(p.slug) && p.kind !== "collector" && p.types?.length);
+  const { results } = await env.DB.prepare(
+    "SELECT kv.key, kv.value FROM kv WHERE kv.key >= ? AND kv.key < ? AND (kv.expires_at IS NULL OR kv.expires_at > ?) AND " + PUBLIC_PROFILE_FILTER + " ORDER BY kv.key LIMIT ?",
+  ).bind("profile:", "profile:" + "\uFFFF", Math.floor(Date.now() / 1000), DIRECTORY_MAX).all<{ key: string; value: string }>();
+  const ps: Artist[] = [];
+  for (const row of results || []) {
+    try { const p = JSON.parse(row.value) as Artist; if (p) ps.push(p); } catch {}
+  }
+  if (!ps.some((p) => p.slug === KATHO_SLUG) && !(await env.KV.get("profile:" + KATHO_SLUG))) ps.unshift(KATHO);
+  const listed = (await publicProfiles(env, ps)).filter((p) => p.kind !== "collector" && p.types?.length);
   const rate = listed.some((p) => p.types.some((t) => t.priceCurrency === "ARS")) ? (await getRate(env))?.rate : null;
   const cards = listed.map(card);
   if (validRate(rate)) for (const c of cards) c.types = c.types.map((t) => withRate(t, rate));
@@ -649,9 +652,13 @@ async function reviews(req: Request, env: Env, slug: string): Promise<Response> 
   const prof = await getProfile(env, slug);
   if (!prof) return json({ error: "not_found" }, 404);
   const stored = ((await env.KV.get(`reviews:${slug}`, "json")) as StoredReview[] | null) || [];
-  const examples = slug === KATHO_SLUG ? KATHO_EXAMPLES.map(mapExample) : [];
-  const reals = stored.map((r) => ({
-    id: `c:${r.commissionId}`, name: r.name, type: r.type, typeEn: r.type, img: r.img || "", date: r.date, stars: r.stars, text: r.text, textEn: r.text, commissionId: r.commissionId,
+  const marks = await demoMarks(env, [
+    ...stored.flatMap((r) => ["commission:" + r.commissionId, "review:" + slug + ":c:" + r.commissionId]),
+    ...(slug === KATHO_SLUG ? KATHO_EXAMPLES.map((e) => "review:" + slug + ":" + e.id) : []),
+  ]);
+  const examples = (slug === KATHO_SLUG ? KATHO_EXAMPLES : []).filter((e) => !e.sample && !marks.has("review:" + slug + ":" + e.id)).map(mapExample);
+  const reals = stored.filter((r) => !marks.has("commission:" + r.commissionId) && !marks.has("review:" + slug + ":c:" + r.commissionId)).map((r) => ({
+    id: "c:" + r.commissionId, name: r.name, type: r.type, typeEn: r.type, img: r.img || "", date: r.date, stars: r.stars, text: r.text, textEn: r.text, commissionId: r.commissionId,
   }));
   if (req.method === "GET") return json({ items: [...reals, ...examples] });
   if (req.method !== "PUT") return json({ error: "method" }, 405);
@@ -680,6 +687,9 @@ async function reviews(req: Request, env: Env, slug: string): Promise<Response> 
   const next: StoredReview = { commissionId: id, stars, text, name, type, date, ...(img ? { img } : {}) };
   const list = stored.filter((r) => r.commissionId !== id);
   list.unshift(next);
+  const reviewDemo = req.headers.get("x-cename-demo") === "1" ||
+    (await demoMarks(env, ["commission:" + id, "address:" + parties.collector, "address:" + parties.artist])).size > 0;
+  if (reviewDemo) await markDemo(env, ["commission:" + id, ...(req.headers.get("x-cename-demo") === "1" ? ["address:" + collector] : [])]);
   await env.KV.put(`reviews:${slug}`, JSON.stringify(list.slice(0, 200)));
   try { await postAlert(env, "review", id, parties); } catch {}
   return json({ ok: true });
@@ -709,6 +719,7 @@ async function commissionTerms(req: Request, env: Env, id: number): Promise<Resp
   if (!ok) return json({ error: "not_collector" }, 403);
   if (b?.quoteId !== undefined) await attachQuote(env, b.quoteId, id, parties);
   const shipping = b?.shipping === "coordinate" || b?.shipping === "none" ? b.shipping : undefined;
+  if (req.headers.get("x-cename-demo") === "1") await markDemo(env, ["commission:" + id, "address:" + parties.collector]);
   const rec = { slug, hash, text, at: Date.now(), ...(shipping ? { shipping } : {}) };
   await env.KV.put(key, JSON.stringify(rec));
   return json({ ok: true, hash, slug, ...(shipping ? { shipping } : {}) });
@@ -896,12 +907,14 @@ async function donationBoard(env: Env, slug: string): Promise<Response> {
   if (!SLUG_RE.test(slug)) return json({ error: "not_found" }, 404);
   const prof = await getProfile(env, slug);
   if (!prof) return json({ error: "not_found" }, 404);
-  const cacheKey = `donateboard:${prof.address}`;
-  const cached = (await env.KV.get(cacheKey, "json")) as { donors: DonorRow[] } | null;
-  if (cached?.donors) return json(cached);
-  const donors = await buildBoard(env, prof.address);
-  await env.KV.put(cacheKey, JSON.stringify({ donors }), { expirationTtl: BOARD_TTL });
-  return json({ donors });
+  const cacheKey = "donateboard:" + prof.address;
+  let board = (await env.KV.get(cacheKey, "json")) as { donors: DonorRow[] } | null;
+  if (!board?.donors) {
+    board = { donors: await buildBoard(env, prof.address) };
+    await env.KV.put(cacheKey, JSON.stringify(board), { expirationTtl: BOARD_TTL });
+  }
+  const marks = await demoMarks(env, board.donors.flatMap((d) => ["address:" + d.address, d.slug && "profile:" + d.slug]));
+  return json({ ...board, donors: board.donors.filter((d) => !marks.has("address:" + d.address) && !(d.slug && marks.has("profile:" + d.slug))) });
 }
 
 async function recordDonation(req: Request, env: Env): Promise<Response> {
@@ -916,8 +929,88 @@ async function recordDonation(req: Request, env: Env): Promise<Response> {
   return json({ ok: true });
 }
 
+const GUEST_DEMO_MESSAGE = (address: string) => "CENAME guest demo" + String.fromCharCode(10) + address;
+
+async function markGuestAddress(env: Env, address: string, already: Set<string>) {
+  const keys: string[] = [];
+  if (!already.has("address:" + address)) keys.push("address:" + address);
+  const slug = await slugByAddress(env, address);
+  if (slug && !(await demoMarks(env, ["profile:" + slug])).size) keys.push("profile:" + slug);
+  await markDemo(env, keys);
+}
+
+async function demoApi(req: Request, env: Env, url: URL): Promise<Response> {
+  if (req.method === "GET") {
+    const q = url.searchParams;
+    const keys: string[] = [];
+    const add = (prefix: string, value: string | null | undefined) => {
+      if (value && value.length <= 200) keys.push(prefix + value);
+    };
+    const profile = q.get("profile");
+    if (profile && SLUG_RE.test(profile)) {
+      add("profile:", profile);
+      const prof = await getProfile(env, profile);
+      if (prof) {
+        add("address:", prof.address);
+        if (await isDemoProfile(env, prof)) return json({ isDemo: true });
+        const offer = q.get("offer");
+        const t = offer ? prof.types?.find((x) => x.id === offer) : null;
+        if (t) {
+          if (namedDemoItem(t)) return json({ isDemo: true });
+          keys.push(offerKey(profile, t));
+        }
+      }
+    }
+    for (const field of ["commission", "certificate"]) {
+      const id = q.get(field);
+      if (id && /^[0-9]{1,10}$/.test(id)) {
+        add(field + ":", String(Number(id)));
+        if (field === "commission") {
+          const rec = (await env.KV.get("tw:c:" + Number(id), "json")) as { artist?: string; collector?: string } | null;
+          add("address:", rec?.artist);
+          add("address:", rec?.collector);
+        }
+      }
+    }
+    for (const address of q.getAll("address").slice(0, 3)) {
+      if (StrKey.isValidEd25519PublicKey(address) || StrKey.isValidContract(address)) {
+        add("address:", address);
+        const slug = await slugByAddress(env, address);
+        add("profile:", slug);
+      }
+    }
+    return json({ isDemo: (await demoMarks(env, keys)).size > 0 });
+  }
+  if (req.method !== "POST") return json({ error: "method" }, 405);
+  const b = (await req.json().catch(() => null)) as { guests?: { address?: string; signature?: string }[] } | null;
+  if (!b || !Array.isArray(b.guests) || !b.guests.length || b.guests.length > 2) return json({ error: "bad_request" }, 400);
+  const addresses: string[] = [];
+  for (const g of b.guests) {
+    if (!g || typeof g.address !== "string" || typeof g.signature !== "string" || !StrKey.isValidEd25519PublicKey(g.address)) return json({ error: "bad_request" }, 400);
+    let ok = false;
+    try { ok = verifySep53(g.address, GUEST_DEMO_MESSAGE(g.address), g.signature); } catch {}
+    if (!ok) return json({ error: "bad_signature" }, 403);
+    addresses.push(g.address);
+  }
+  const known = await demoMarks(env, addresses.map((a) => "address:" + a));
+  if (addresses.some((a) => !known.has("address:" + a))) {
+    const sess = await getSession(req, env);
+    if (!isBlogAdmin(sess as any) && !(sess?.email && isBlogAdminEmail(sess.email))) {
+      const ip = req.headers.get("cf-connecting-ip") || "local";
+      const minute = Math.floor(Date.now() / 60_000);
+      const row = await env.DB.prepare(
+        "INSERT INTO kv (key, value, expires_at, metadata) VALUES (?, '1', ?, NULL) ON CONFLICT(key) DO UPDATE SET value = CAST(kv.value AS INTEGER) + 1 RETURNING value",
+      ).bind("rl:demo:" + minute + ":" + ip, (minute + 2) * 60).first<{ value: string }>();
+      if (Number(row?.value || 0) > 20) return json({ error: "too_many" }, 429);
+    }
+  }
+  for (const address of addresses) await markGuestAddress(env, address, known);
+  return json({ ok: true });
+}
+
 async function api(req: Request, env: Env, url: URL): Promise<Response> {
   const p = url.pathname, method = req.method;
+  if (p === "/api/demo") return demoApi(req, env, url);
   const rm = p.match(/^\/api\/reviews\/([a-z0-9_]{3,24})$/);
   if (rm) return reviews(req, env, rm[1]);
   if (p === "/api/rate") return rateApi(req, env);
@@ -971,7 +1064,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     return json({ nonce, message: `CENAME login\n${address}\n${nonce}` });
   }
   if (p === "/api/auth/wallet" && method === "POST") {
-    const b = (await req.json().catch(() => null)) as { address?: string; nonce?: string; signature?: string } | null;
+    const b = (await req.json().catch(() => null)) as { address?: string; nonce?: string; signature?: string; demo?: boolean } | null;
     if (!b?.address || !b.nonce || !b.signature) return json({ error: "bad_request" }, 400);
     const stored = await env.KV.get(`chal:${b.nonce}`);
     if (!stored || stored !== b.address) return json({ error: "challenge_expired" }, 400);
@@ -979,6 +1072,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     try { ok = verifySep53(b.address, `CENAME login\n${b.address}\n${b.nonce}`, b.signature); } catch {}
     if (!ok) return json({ error: "bad_signature" }, 403);
     await env.KV.delete(`chal:${b.nonce}`);
+    if (b.demo === true) await markGuestAddress(env, b.address, new Set());
     return json({ ok: true, address: b.address }, 200, { "set-cookie": await newSession(env, { kind: "wallet", address: b.address }) });
   }
   if (p === "/api/auth/google" && method === "POST") {
@@ -1051,6 +1145,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     if (bad) return bad;
     if (RESERVED.has(prof.slug) || (await getProfile(env, prof.slug))) return json({ error: "slug_taken" }, 409);
     if (await slugByAddress(env, s.address)) return json({ error: "has_profile" }, 409);
+    await recordProfileDemo(env, prof, req.headers.get("x-cename-demo") === "1");
+    delete (prof as APIProfileFields).isDemo;
     await saveOfferPrices(env, prof);
     await env.KV.put(`profile:${prof.slug}`, JSON.stringify(prof));
     await saveTerms(env, prof.slug, prof.terms);
@@ -1065,7 +1161,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     if (method === "GET") {
       if (!cur) return json({ error: "not_found" }, 404);
       const s = await getSession(req, env);
-      return json({ ...publicProfile(cur), canEdit: canEdit(s, cur), googleEmail: canEdit(s, cur) ? cur.googleEmail || "" : undefined });
+      const isDemo = await isDemoProfile(env, cur);
+      return json({ ...publicProfile(cur), isDemo, canEdit: canEdit(s, cur), googleEmail: canEdit(s, cur) ? cur.googleEmail || "" : undefined });
     }
     if (method === "PUT") {
       if (!cur) return json({ error: "not_found" }, 404);
@@ -1087,6 +1184,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
         if (was) await env.KV.delete(`email:${was}`);
         if (now) await env.KV.put(`email:${now}`, slug);
       }
+      await recordProfileDemo(env, next, req.headers.get("x-cename-demo") === "1");
+      delete (next as APIProfileFields).isDemo;
       await saveOfferPrices(env, next);
       await env.KV.put(`profile:${slug}`, JSON.stringify(next));
       await saveTerms(env, slug, next.terms);
