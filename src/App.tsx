@@ -587,7 +587,6 @@ function Profile(ctx: any) {
           <a className="commission-go" href="#encargar">
             <span>
               <b>{cp("commissionTitle")}</b>
-              <span className="small">{cp("commissionSub")}</span>
             </span>
             <span className="arrow" aria-hidden>↓</span>
           </a>
@@ -610,7 +609,6 @@ function Profile(ctx: any) {
 
       {a.works.length > 0 && <section className="block">
         <h2 className="h">{collector ? (a.copy?.featuredTitle?.trim() || t.collectionTitle) : cp("featuredTitle")}</h2>
-        {!collector && a.works.some((w) => w.certified) && <p className="lede">{cp("featuredLede")}</p>}
         <div className="gallery">
           {a.works.map((w, i) => (
             <button key={w.src + i} className="work" onClick={() => setZoom(i)} aria-label={t.see(w.title)}>
@@ -623,7 +621,6 @@ function Profile(ctx: any) {
 
       {!collector && <section className="block" id="encargar">
         <h2 className="h">{cp("commissionTitle")}</h2>
-        <p className="lede">{cp("commissionLede")} {t.certBornA}<CertTip t={t} />.</p>
         <div className="types">
           {a.types.map((ty: CommissionType) => (
             <a key={ty.id} className={`type ${ty.color}`} href={`#/encargar/${ty.id}`}>
@@ -1908,7 +1905,6 @@ function LongPage({ page, t }: { page: Page; t: T }) {
     <>
       <a className="back" href="/">{t.back}</a>
       <article className="sheet longpage">
-        <p className="label">{page.kicker}</p>
         <h1 className="h">{page.title}</h1>
         <p className="lede-big">{page.lede}</p>
         {page.secs.map((sec) => (
@@ -1940,7 +1936,6 @@ function Tokenization({ t }: any) {
     <>
       <a className="back" href="/">{t.back}</a>
       <article className="sheet longpage token-page">
-        <p className="label">{page.kicker}</p>
         <h1 className="h">{page.title}</h1>
         <p className="lede-plain">{page.ledePlain || page.lede}</p>
         {page.ledePlain && legal([page.lede])}
@@ -2273,7 +2268,6 @@ function LandDemo({ t, lang }: { t: T; lang: Lang }) {
     <section className="land-band land-demo">
       <div className="land-demo-head">
         <div>
-          <p className="label">{t.landDemoKicker}</p>
           <h2 className="h">{t.landDemoH}</h2>
         </div>
         <div className="land-demo-cc" role="group" aria-label={t.landDemoCc}>
