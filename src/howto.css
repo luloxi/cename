@@ -109,7 +109,7 @@
   .hw-step#certificado .hw-cert { width: calc(200% + 64px); }
 }
 
-html .hw-land-strip img { aspect-ratio: 480 / 540; object-fit: contain; border: 0; border-radius: 0; }
+html .hw-land-strip img { aspect-ratio: 480 / 540; object-fit: cover; object-position: center top; border: 0; border-radius: 0; }
 html .hw-land-strip img.hw-land-dark { display: none; }
 html.dark .hw-land-strip img.hw-land-light { display: none; }
 html.dark .hw-land-strip img.hw-land-dark { display: block; }

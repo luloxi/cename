@@ -317,7 +317,7 @@ export function LandingSteps({ lang, title }: { lang: Lang; title: string }) {
   const steps = lang === "en"
     ? ["You commission", "You pay, and the money stays held", "It is delivered in stages", "You approve", "You get the piece and the certificate"]
     : ["Encargás", "Pagás y el dinero queda resguardado", "Se entrega por etapas", "Aprobás", "Recibís la obra y el certificado"];
-  const imgs = ["1-encargas", "2-pago", "3-hitos", "4-aprobar", "5-certificado"];
+  const imgs = ["1-encargas-v2", "2-pago", "3-hitos", "4-aprobar", "5-certificado"];
   return (
     <section className="ex home-section land-how hw-land" id="como-funciona">
       <div className="ex-sechead"><h2 className="hw-land-h"><CenameMark className="seal-mark hw-mark" />{title}</h2><a className="ex-arrow under" href={lang === "en" ? "/how-it-works" : "/como-funciona"}>{lang === "en" ? "How it works" : "Cómo funciona"} <span aria-hidden>→</span></a></div>

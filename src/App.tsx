@@ -1765,15 +1765,15 @@ function Legal({ t }: any) {
   }, []);
   return (
     <>
-      <a className="back" href="/">{t.back}</a>
+      <a className="back legal-back" href="/">{t.back}</a>
       <nav className="legal-index" aria-label="Legal">
         <a href="#terminos">{t.termsTitle}</a>
-        <a href="#tokenizacion">{t.footToken}</a>
         <a href="#disputas">{t.disputesTitle}</a>
+        <a href="#tokenizacion">{t.footToken}</a>
       </nav>
       <div id="terminos" className="legal-part"><Terms t={t} embedded /></div>
-      <div id="tokenizacion" className="legal-part"><Tokenization t={t} embedded /></div>
       <div id="disputas" className="legal-part"><Disputes t={t} embedded /></div>
+      <div id="tokenizacion" className="legal-part"><Tokenization t={t} embedded /></div>
     </>
   );
 }
@@ -1947,7 +1947,6 @@ function Directory({ t, lang }: any) {
     <>
       <section className="sheet dir-head">
         <h1 className="h">{t.dirTitle}</h1>
-        <p className="dir-lede">{t.dirLede}</p>
         <input className="dir-search" type="search" enterKeyHint="search" autoComplete="off" aria-label={t.dirSearchLabel} placeholder={t.dirSearch} value={q} onChange={(e) => setQ(e.target.value)} />
         {kinds.length > 0 && (
           <div className="dir-chips" role="group" aria-label={t.dirKindsLabel}>
@@ -1961,7 +1960,6 @@ function Directory({ t, lang }: any) {
           : failed ? <p className="mono">{t.dirLoadFail}</p>
           : !cards.length ? <div className="dir-empty"><h2 className="h">{t.dirEmptyH}</h2></div>
           : (<>
-            <p className="small dir-count" role="status">{t.dirCount(shown.length)}</p>
             {shown.length ? <div className="dir-grid">{shown.map((c) => <DirCardView key={c.slug} c={c} t={t} lang={lang} />)}</div>
               : <div className="dir-empty"><p>{t.dirNoMatch}</p><button type="button" className="chip" onClick={clear}>{t.dirClear}</button></div>}
           </>)}
@@ -2041,6 +2039,9 @@ function Tokenization({ t, embedded }: any) {
       <article className="sheet longpage token-page">
         <h1 className="h">{page.title}</h1>
         <p className="lede-plain">{page.ledePlain || page.lede}</p>
+        <p className="lede-plain token-payment">{t === DICTS.en
+          ? "The USDC payment stays in a contract on Stellar and is released in stages directly to the person who created the work. This currently runs on the test network, and the changes to accounts and payments will be made before moving to mainnet."
+          : "El pago en USDC queda en un contrato en Stellar y se libera por etapas directo a quien creó la obra. Hoy esto funciona en la red de prueba, y los cambios en las cuentas y los pagos se hacen antes de pasar a mainnet."}</p>
         {page.ledePlain && legal([page.lede])}
         {page.secs.map((sec) => (
           <details key={sec.h} className="acc">

@@ -536,3 +536,68 @@ html.dark header.top .top-login-m { background: transparent; border: 0; box-shad
 .foot p.foot-word { position: relative; z-index: 0; isolation: isolate; margin: var(--space-3) 0 0; line-height: .84; padding-top: var(--space-1); padding-bottom: var(--space-1); overflow: hidden; pointer-events: none; user-select: none; -webkit-user-select: none; }
 .foot p.foot-word::before, .foot p.foot-word::after { pointer-events: none; user-select: none; -webkit-user-select: none; }
 .foot p.foot-word::selection { background: transparent; }
+
+/* Listados compactos y lectura legal en una columna */
+html main .sheet.dir-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); max-width: none; width: 100%; margin: 0; padding: var(--space-3) 0 var(--space-2); border: 0; border-bottom: 1px solid var(--line); box-sizing: border-box; }
+html main .dir-head h1.h { margin: 0; }
+html .dir-head .dir-search { min-width: 0; box-sizing: border-box; height: var(--space-6); min-height: var(--space-6); margin: 0; padding: var(--space-1) var(--space-2); scroll-margin-top: var(--space-4); scroll-margin-bottom: var(--space-4); }
+html .dir-head .dir-chips { display: flex; flex-wrap: nowrap; gap: var(--space-1); overflow-x: auto; scrollbar-width: none; }
+html .dir-head .dir-chips .chip { flex: none; min-height: 40px; padding: var(--space-1) var(--space-2); border-radius: 0; cursor: pointer; }
+html main .block.dir-list { max-width: none; width: 100%; margin: 0; padding: var(--space-3) 0 var(--space-6); border-top: 0; }
+html .dir-list .dir-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+
+html .ex .ex-head { padding: var(--space-3) 0 var(--space-2); gap: var(--space-2); align-items: center; }
+html .ex .ex-head h1 { font-size: clamp(40px, 11vw, 56px); }
+html .ex .ex-listhead { padding-top: var(--space-1); }
+html .ex .ex-crumbs { padding-top: var(--space-2); }
+html .ex .ex-catnav a { padding: var(--space-1) 0; }
+html .ex .ex-filters { padding: var(--space-2) 0; row-gap: var(--space-2); }
+html .ex .ex-resultbar { padding: var(--space-1) 0; }
+html .ex .ex-grid { padding-top: var(--space-2); }
+
+@media (min-width: 760px) {
+  html .dir-list .dir-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+}
+@media (min-width: 761px) {
+  html main .sheet.dir-head { grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2) var(--space-4); align-items: center; padding-top: var(--space-4); }
+  html .dir-head .dir-search { width: min(100%, 560px); justify-self: end; }
+  html .dir-head .dir-chips { grid-column: 1 / -1; }
+  html .dir-list .dir-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html .ex .ex-head { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: var(--space-4); padding-top: var(--space-4); }
+  html .ex .ex-listhead { padding-top: var(--space-1); }
+  html .ex .ex-head h1, html .ex .ex-listhead h1 { font-size: clamp(40px, 4vw, 56px); }
+  html .ex .ex-head .ex-search { min-height: var(--space-6); }
+  html .ex .ex-head .ex-search input { height: var(--space-6); }
+  html .ex .ex-cat { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); padding: var(--space-3) 0; }
+  html .ex .ex-cat-side { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+  html .ex .ex-cat-side h2 { margin: 0; font-size: 32px; }
+}
+
+@media print, screen {
+  html main .legal-back { display: block; width: fit-content; margin: var(--space-3) 0 var(--space-1); }
+  html main .legal-index { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: 0 0 var(--space-3); padding: 0 0 var(--space-2); width: 100%; box-sizing: border-box; }
+  html main .legal-index a { cursor: pointer; }
+  html main .legal-part { scroll-margin-top: var(--space-3); padding: 0; font-size: 20px; line-height: 1.55; }
+  html main .legal-part + .legal-part { border-top: 1px solid var(--line); margin-top: var(--space-6); padding-top: var(--space-6); }
+  html main .legal-part .sheet,
+  html main .legal-part .longpage,
+  html main .legal-part .terms { display: block; box-sizing: border-box; width: 100%; max-width: 664px; margin: 0; padding: 0; columns: auto; }
+  html main .legal-part .terms > div,
+  html main .legal-part .term { display: block; padding: var(--space-2) 0; margin: 0; border: 0; border-top: 1px solid var(--line); }
+  html main .legal-part .term h2 { margin: 0 0 var(--space-1); padding: 0; }
+  html main .legal-part .sheet p,
+  html main .legal-part .token-page .lede-plain { max-width: none; overflow-wrap: break-word; }
+  html main .legal-part .term p,
+  html main .legal-part .token-page p:not(.small),
+  html main .legal-part .disputes > p,
+  html main .legal-part .token-page .lede-plain { font-size: 20px; line-height: 1.55; }
+  html main .legal-part .term p { margin: 0; }
+  html main .legal-part .sheet > h1 { margin: 0 0 var(--space-3); }
+}
+@media (max-width: 760px) {
+  html main .legal-part .term p,
+  html main .legal-part .token-page p:not(.small),
+  html main .legal-part .disputes > p,
+  html main .legal-part .token-page .lede-plain { font-size: 17px; line-height: 1.5; }
+}
+@media print { html main .legal-back { display: none; } }
