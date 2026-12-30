@@ -1,0 +1,77 @@
+# Copy to .dev.vars (git-ignored) and fill in only what you need.
+# Never commit real secrets. Use Stellar testnet keys only.
+
+# Secret key of the testnet faucet, fee sponsor and CENAME operator account
+FAUCET_SECRET=
+
+# Random secret used to encrypt embedded testnet wallets
+WALLET_KEY=
+
+# Trustless Work test API key
+TRUSTLESS_WORK_API_KEY=
+
+# Testnet secret key used by CENAME to resolve Trustless Work disputes and refunds
+TW_RESOLVER_SECRET=
+
+# Gaian sandbox API key
+GAIAN_KEY=
+
+# Gaian sandbox secret for signing API requests
+GAIAN_SECRET=
+
+# Optional override for the Gaian API, which defaults to the sandbox
+GAIAN_BASE_URL=
+
+# Secret for checking whether a signed-in user is subscribed to the newsletter
+NEWSLETTER_SITE_SECRET=
+
+# Private JWK (P-256) for sending web push notifications, as single-quoted JSON
+VAPID_JWK=
+
+# Sender address for email notifications
+EMAIL_FROM=
+
+# The following are already set in wrangler.jsonc. Uncomment only to override locally.
+
+# Public base URL, defaults to https://cename.com.ar
+# PUBLIC_BASE_URL=
+
+# Google OAuth client ID
+# GOOGLE_CLIENT_ID=
+
+# Public web push key matching VAPID_JWK
+# VAPID_PUBLIC=
+
+# Set to trustless to use Trustless Work for new commissions
+# ESCROW_PROVIDER=
+
+# CENAME v4 certificate contract used by Trustless Work commissions
+# CERT_CONTRACT_ID=
+
+# Configure Cloudflare bindings in wrangler.jsonc, not here:
+# DB           D1 database
+# MEDIA        R2 storage for uploaded files
+# ASSETS       Built frontend files
+# EMAIL        Optional email sending binding, not configured by default
+
+# Optional variables for scripts/. Pass them on the command line, not in .dev.vars.
+# SECRET            Testnet secret key for scripts/get-usdc.mjs
+# BASE              App URL for browser and end-to-end scripts
+# OUT               Output directory or file for screenshots
+# W                 Browser viewport width
+# THEME             Browser color theme
+# LANG_             Interface language
+# REFUND            Run the refund scenario in scripts/e2e.mjs
+# TYPE              Commission type in scripts/e2e.mjs
+# SKIP_DONATE       Skip the donation step in scripts/e2e.mjs
+# TOPUP             Fund the account in scripts/e2e.mjs
+# SKIP_UI           Skip UI steps in scripts/shots-lote.mjs
+# FULL              Take full-page screenshots in scripts/shots-v5.mjs when set to 1
+# SHOTS             Enable screenshots in scripts/overlap-check.mjs
+# SLUG              Artist profile for scripts/shots-v4.mjs
+# CID               Commission ID for scripts/shots-v4.mjs
+# CERT              Certificate ID for scripts/shots-v4.mjs
+# PHASE             Phase of scripts/e2e-profile.mjs
+# COLLECTOR_NAME    Collector name for scripts/ensayo-resena.mjs
+# COLLECTOR_SLUG    Collector profile slug for scripts/ensayo-resena.mjs
+# USDC_SAC          USDC contract ID for scripts/price-check.mjs
