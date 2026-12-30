@@ -33,10 +33,10 @@ function XIcon() {
   );
 }
 
-export function SocialLinks({ t }: { t: T }) {
+export function SocialLinks({ t, hideEmail }: { t: T; hideEmail?: boolean }) {
   return (
     <nav className="foot-social" aria-label={t.socialLabel}>
-      <a href={CENAME_EMAIL} aria-label={t.socialEmail} title={t.socialEmail} data-testid="social-email"><MailIcon /></a>
+      {!hideEmail && <a href={CENAME_EMAIL} aria-label={t.socialEmail} title={t.socialEmail} data-testid="social-email"><MailIcon /></a>}
       <a href={CENAME_INSTAGRAM} target="_blank" rel="noopener noreferrer" aria-label={t.socialInstagram} title={t.socialInstagram} data-testid="social-instagram"><InstagramIcon /></a>
       <a href={CENAME_X} target="_blank" rel="noopener noreferrer" aria-label={t.socialX} title={t.socialX} data-testid="social-x"><XIcon /></a>
     </nav>

@@ -1094,6 +1094,11 @@ export default {
     if (url.pathname.startsWith("/media/")) return serveMedia(req, e, url.pathname);
     if (url.pathname.startsWith("/@") || url.pathname.startsWith("/%40")) return profileHtml(req, e, url);
     if (/^\/(artistas|artists)\/?$/.test(url.pathname)) return directoryHtml(req, e, url);
+    {
+      const p = url.pathname.replace(/\/$/, "");
+      const legacy: Record<string, string> = { "/terminos": "terminos", "/terms": "terminos", "/tokenizacion": "tokenizacion", "/disputas": "disputas", "/disputes": "disputas" };
+      if (legacy[p]) { const lq = new URLSearchParams(url.search); lq.set("desde", legacy[p]); return Response.redirect(url.origin + "/legal?" + lq.toString(), 301); }
+    }
     if (/^\/(mercado|marketplace)\/?$/.test(url.pathname)) {
       const artists = url.searchParams.get("ver") === "artistas" || url.searchParams.get("view") === "artists";
       const q = new URLSearchParams(url.search); q.delete("ver"); q.delete("view");

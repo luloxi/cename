@@ -10,6 +10,7 @@ import { DICTS, err, setLangGlobal, type Lang, type T } from "./i18n";
 import { DNDA, TOKEN, type Page } from "./content";
 import { ShareButton } from "./Share";
 import { drawQr } from "./qr";
+import { downloadCertificatePdf } from "./certPdf";
 import { PastCommissions } from "./PastCommissions";
 import { ArtistTermsBox, TermsFields } from "./TermsFields";
 import { CenameMark } from "./CenameMark";
@@ -37,7 +38,12 @@ const isCreate = () => /^\/(crear|create)\/?$/.test(location.pathname);
 const isDirectory = () => /^\/(artistas|artists)\/?$/.test(location.pathname);
 const isMarket = () => /^\/(explorar|explore)\/?$/.test(location.pathname);
 if (/^\/(mercado|marketplace)\/?$/.test(location.pathname)) { const q = new URLSearchParams(location.search); const artists = q.get("ver") === "artistas" || q.get("view") === "artists"; q.delete("ver"); q.delete("view"); const qs = q.toString(); location.replace((artists ? "/artistas" : "/explorar") + (qs ? "?" + qs : "") + location.hash); }
-const isTerms = () => /^\/(terminos|terms)\/?$/.test(location.pathname);
+{
+  const p = location.pathname.replace(/\/$/, "");
+  const legacy: Record<string, string> = { "/terminos": "terminos", "/terms": "terminos", "/tokenizacion": "tokenizacion", "/disputas": "disputas", "/disputes": "disputas" };
+  if (legacy[p]) location.replace("/legal" + location.search + (location.hash && location.hash !== "#" ? location.hash : "#" + legacy[p]));
+}
+const isTerms = () => /^\/legal\/?$/.test(location.pathname);
 const infoPage = (): "dnda" | "token" | "mine" | "settings" | "funds" | "about" | "disputes" | null => {
   if (/^\/(fondos|funds)\/?$/.test(location.pathname)) return "funds"; const p = location.pathname.replace(/\/$/, ""); return p === "/disputas" || p === "/disputes" ? "disputes" : p === "/manual-dnda" ? "dnda" : p === "/tokenizacion" ? "token" : p === "/mis-encargos" ? "mine" : p === "/configuracion" || p === "/settings" ? "settings" : p === "/sobre" || p === "/about" || p === "/sobre-cename" ? "about" : null; };
 const scrollTop = () => window.scrollTo({ top: 0, left: 0, behavior: "instant" });
@@ -360,7 +366,7 @@ export default function App() {
       )}
       {busy && <div className="note busy" role="status"><span className="dots" />{busy}</div>}
       <main>
-        {landing ? <Landing {...ctx} /> : blog ? <BlogRoute {...ctx} /> : market ? <Market t={t} lang={ctx.lang} /> : dir ? <Directory {...ctx} /> : terms ? <Terms t={t} /> : info === "about" ? <About t={t} /> : info === "disputes" ? <Disputes t={t} /> : info === "settings" ? <Settings {...ctx} /> : info === "funds" ? <Funds {...ctx} /> : info === "dnda" ? <DndaManual t={t} /> : info === "token" ? <Tokenization t={t} /> : info === "mine" ? <Mine {...ctx} /> : create ? <Create {...ctx} /> : !P.artist ? (
+        {landing ? <Landing {...ctx} /> : blog ? <BlogRoute {...ctx} /> : market ? <Market t={t} lang={ctx.lang} /> : dir ? <Directory {...ctx} /> : terms ? <Legal t={t} /> : info === "about" ? <About t={t} /> : info === "disputes" ? <Disputes t={t} /> : info === "settings" ? <Settings {...ctx} /> : info === "funds" ? <Funds {...ctx} /> : info === "dnda" ? <DndaManual t={t} /> : info === "token" ? <Tokenization t={t} /> : info === "mine" ? <Mine {...ctx} /> : create ? <Create {...ctx} /> : !P.artist ? (
           <section className="sheet"><p className="mono">{P.loading ? t.loading : t.notFoundProfile}</p>{!P.loading && <a href="/">{t.back}</a>}</section>
         ) : (<>
           {sub.page === "perfil" && <Profile {...ctx} />}
@@ -376,31 +382,30 @@ export default function App() {
         <p className="foot-contact">
           <span>{t.contactLabel}</span>
           <a href={CAL_URL} target="_blank" rel="noopener noreferrer" data-testid="footer-call">{t.nlCall} ↗</a>
-          <SocialLinks t={t} />
+          <a href="mailto:info@cename.com.ar" data-testid="footer-email">info@cename.com.ar</a>
+          <SocialLinks t={t} hideEmail />
+          <div className="foot-prefs">
+            <div className="foot-pref" role="group" aria-label={t.langLabel}>
+              <button type="button" aria-pressed={prefs.lang === "es"} onClick={() => prefs.setLang("es")}>ES</button>
+              <span aria-hidden>/</span>
+              <button type="button" aria-pressed={prefs.lang === "en"} onClick={() => prefs.setLang("en")}>EN</button>
+            </div>
+            <div className="foot-pref" role="group" aria-label={t.themeLabel}>
+              <button type="button" aria-pressed={prefs.theme === "light"} onClick={() => prefs.setTheme("light")}>{t.light}</button>
+              <span aria-hidden>/</span>
+              <button type="button" aria-pressed={prefs.theme === "dark"} onClick={() => prefs.setTheme("dark")}>{t.dark}</button>
+            </div>
+          </div>
         </p>
-        <div className="foot-prefs">
-          <div className="foot-pref" role="group" aria-label={t.langLabel}><span>{t.langLabel}</span>
-            <button type="button" aria-pressed={prefs.lang === "es"} onClick={() => prefs.setLang("es")}>Español</button>
-            <button type="button" aria-pressed={prefs.lang === "en"} onClick={() => prefs.setLang("en")}>English</button>
-          </div>
-          <div className="foot-pref" role="group" aria-label={t.themeLabel}><span>{t.themeLabel}</span>
-            <button type="button" aria-pressed={prefs.theme === "light"} onClick={() => prefs.setTheme("light")}>{t.light}</button>
-            <button type="button" aria-pressed={prefs.theme === "dark"} onClick={() => prefs.setTheme("dark")}>{t.dark}</button>
-          </div>
-        </div>
         <div className="foot-line">
           <nav className="foot-info" aria-label={t.footProject}>
             <a href="/sobre">{t.aboutLink}</a>
-            <a href="https://github.com/luloxi/cename" target="_blank" rel="noreferrer">{t.code} ↗</a>
-            <a href="/blog">{t.blogNav}</a>
-            <a href="/terminos">{t.termsLink}</a>
-            <a href="/disputas">{t.disputesLink}</a>
-            <a href="/tokenizacion">{t.footToken}</a>
-          </nav>
-          <nav className="foot-actions" aria-label={t.footAccount}>
             <a href="/artistas">{t.dirNav}</a>
             <a href="/crear">{t.createProfile}</a>
             <a href="/mis-encargos">{t.myCommissions}</a>
+            <a href="/blog">{t.blogNav}</a>
+            <a href="/legal">Legal</a>
+            <a href="https://github.com/luloxi/cename" target="_blank" rel="noreferrer">{t.code} ↗</a>
           </nav>
         </div>
       </footer>
@@ -1240,7 +1245,7 @@ function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: 
         <div className="oc-foot"><span>{t.ocIssuedBy}</span><span>1 / 1</span></div>
       </article>
       <div className="oc-actions no-print">
-        <button type="button" className="btn ink" onClick={() => window.print()}>{t.ocDownload} <span aria-hidden>→</span></button>
+        <button type="button" className="btn ink" onClick={() => { const fig = document.querySelector<HTMLImageElement>(".official-cert figure img"); const esc = escrowId || (cm?.escrow && cm.artist === c.artist && cm.collector === c.collector ? cm.escrow : ""); const ipfs = [ipfsCid(c.work_url) ? c.work_url : "", stored?.original && stored.original !== c.work_url ? stored.original : ""].filter(Boolean); downloadCertificatePdf({ certNo: t.ocCertNo + " " + pad(c.id), title: t.ocTitle, statement: t.certText(nameOf(c.artist), nameOf(c.collector), fecha(d), usd(c.amount), c.royalty_bps / 100), image: fig?.src || null, rows: [[t.ocWork, work], ...(medium ? [[t.ocMedium, medium] as [string, string]] : []), ...(dims ? [[t.ocDims, dims[1] + " × " + dims[2] + (dims[3] ? " " + dims[3] : "")] as [string, string]] : []), [t.fxArtist, nameOf(c.artist)], [t.ocCollector, nameOf(c.collector)], [t.ocOwner, nameOf(c.owner)], [t.ocCommission, "N.º " + pad(c.commission_id)], [t.ocIssued, fecha(d)], [t.value, usd(c.amount)]], bottom: [[t.royalties, c.royalty_bps / 100 + "%"], [t.registry, registry || t.noRegistry]], recordTitle: t.ocRecord, record: [[t.ocNetwork, t.ocTestnet], [t.ocContract, verifyOn], [t.ocHash, c.work_hash.replace(/cename\.lulox\.com\.ar/gi, "cename.com.ar")]], escrow: esc ? [t.ocEscrow, esc] : null, ipfs, verifyLabel: t.ocVerify, verifyUrl: url.replace(/^https?:\/\//, ""), qrUrl: url, issuedBy: t.ocIssuedBy }, "certificado-cename-" + pad(c.id) + ".pdf").catch(() => window.print()); }}>{t.ocDownload} <span aria-hidden>→</span></button>
         <ShareButton t={t} name={t.ocTitle + " " + pad(c.id)} url={url} />
       </div>
       <section className="sheet no-print">
@@ -1701,11 +1706,11 @@ function About({ t }: any) {
   );
 }
 
-function Disputes({ t }: any) {
+function Disputes({ t, embedded }: any) {
   useEffect(() => { document.title = t.disputesTitle + " · CENAME"; }, [t]);
   return (
     <>
-      <a className="back" href="/">{t.back}</a>
+      {!embedded && <a className="back" href="/">{t.back}</a>}
       <section className="sheet longpage disputes">
         <h1 className="h"><CenameMark className="seal-mark" />{t.disputesTitle}</h1>
         <p>{t.disputesLede}</p>
@@ -1715,12 +1720,45 @@ function Disputes({ t }: any) {
   );
 }
 
-function Terms({ t }: any) {
+function Legal({ t }: any) {
+  useEffect(() => { document.title = "Legal · CENAME"; }, []);
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    const desde = q.get("desde");
+    if (desde) {
+      q.delete("desde");
+      const qs = q.toString();
+      const hash = location.hash && location.hash !== "#" ? location.hash : "#" + desde;
+      history.replaceState(null, "", "/legal" + (qs ? "?" + qs : "") + hash);
+    }
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (!id) return;
+    const f = () => document.getElementById(id)?.scrollIntoView({ block: "start", behavior: "instant" });
+    f();
+    const timer = window.setTimeout(f, 400);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return (
+    <>
+      <a className="back" href="/">{t.back}</a>
+      <nav className="legal-index" aria-label="Legal">
+        <a href="#terminos">{t.termsTitle}</a>
+        <a href="#tokenizacion">{t.footToken}</a>
+        <a href="#disputas">{t.disputesTitle}</a>
+      </nav>
+      <div id="terminos" className="legal-part"><Terms t={t} embedded /></div>
+      <div id="tokenizacion" className="legal-part"><Tokenization t={t} embedded /></div>
+      <div id="disputas" className="legal-part"><Disputes t={t} embedded /></div>
+    </>
+  );
+}
+
+function Terms({ t, embedded }: any) {
   useEffect(() => { document.title = `${t.termsTitle} · CENAME`; }, [t]);
   useEffect(() => { if (location.hash === "#regalias") document.getElementById("regalias")?.scrollIntoView(); }, []);
   return (
     <>
-      <a className="back" href="/">{t.back}</a>
+      {!embedded && <a className="back" href="/">{t.back}</a>}
       <section className="sheet terms">
         <h1 className="h"><CenameMark className="seal-mark" />{t.termsTitle}</h1>
         {t.termsBody.map(([h, p]: [string, string]) => (<div key={h} className="term" id={/^(Regal|Royal)/.test(h) ? "regalias" : undefined}><h2>{h}</h2><p>{p}</p></div>))}
@@ -1962,7 +2000,7 @@ function LongPage({ page, t }: { page: Page; t: T }) {
   );
 }
 const DndaManual = ({ t }: any) => <LongPage t={t} page={DNDA[t === DICTS.en ? "en" : "es"]} />;
-function Tokenization({ t }: any) {
+function Tokenization({ t, embedded }: any) {
   const page = TOKEN[t === DICTS.en ? "en" : "es"];
   useEffect(() => { document.title = `${page.title} · CENAME`; }, [page.title]);
   const legal = (paras: string[], src?: { label: string; url: string }[]) => (
@@ -1976,7 +2014,7 @@ function Tokenization({ t }: any) {
   );
   return (
     <>
-      <a className="back" href="/">{t.back}</a>
+      {!embedded && <a className="back" href="/">{t.back}</a>}
       <article className="sheet longpage token-page">
         <h1 className="h">{page.title}</h1>
         <p className="lede-plain">{page.ledePlain || page.lede}</p>
