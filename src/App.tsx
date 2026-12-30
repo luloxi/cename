@@ -2123,6 +2123,7 @@ function LoginModal({ t, busy, onClose, loginPassword, loginGoogle, loginFreight
         {pk && <div className="wallet-opts passkey-opts">
           <button type="button" className="btn wide" disabled={!!busy} onClick={() => loginPasskey(true)}>{t.passkeyCreate}</button>
           <button type="button" className="btn wide" disabled={!!busy} onClick={() => loginPasskey(false)}>{t.passkeyEnter}</button>
+          <p className="passkey-note">{t.passkeyNote}</p>
           {err && <p className="login-err" role="alert">{err}</p>}
         </div>}
         <p className="or" aria-hidden><span>{t.or}</span></p>

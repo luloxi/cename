@@ -381,6 +381,7 @@ main { padding-top:6px; }
 .login-form input { min-height:46px; }
 .login-err { margin:0; font-size:14px; color:#B3261E; }
 html.dark .login-err { color:#FFB4AB; }
+.passkey-note { margin:0; font-size:13px; opacity:.7; }
 .login-busy { margin:0; font-size:14px; color:var(--soft); }
 .ghost-btn { box-shadow:none; background:transparent; }
 .wallet-opts { display:grid; gap:8px; }
