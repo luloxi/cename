@@ -11,6 +11,7 @@ import { askOwnListed } from "../src/newsletter";
 import { blogApi, blogHtml, isBlogAdmin } from "./blog";
 import { getContact, sendEventMails, setContact } from "./mail";
 import { gaianApi, isGaianOrderXdr } from "./gaian";
+import { handleMcp, serveLlms } from "./mcp";
 import { certificateStorage, ipfsPreview, prepareOwnFinals, settleOwnCertificate, storeOriginal, ORIGINAL_MAX_BYTES, type StorageEnv } from "./storage";
 
 interface Env extends TrustlessEnv { ASSETS: Fetcher; FAUCET_SECRET: string; DB: D1Database; KV: D1KV; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; PUBLIC_BASE_URL?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; NEWSLETTER_SITE_SECRET?: string; RESEND_API_KEY?: string; MAIL_DRY_RUN?: string; GAIAN_KEY?: string; GAIAN_SECRET?: string; GAIAN_BASE_URL?: string; PINATA_JWT?: string; PASSKEYS?: string; STORAGE_ENV?: string; }
@@ -1179,6 +1180,12 @@ export default {
     const e = bindKV(env);
     const url = new URL(req.url);
     if (url.hostname === "www.cename.com.ar") { url.hostname = "cename.com.ar"; return Response.redirect(url.toString(), 301); }
+    if (url.pathname === "/llms.txt") return serveLlms(req);
+    if (url.pathname === "/mcp" || url.pathname === "/mcp/") return handleMcp(req, e, {
+      getProfile: (slug) => getProfile(e, slug),
+      slugByAddress: (address) => slugByAddress(e, address),
+      exempt: async (r) => isBlogAdmin(await getSession(r, e) as any),
+    });
     if (url.pathname.startsWith("/api/")) return api(req, e, url);
     if (url.pathname.startsWith("/media/")) return serveMedia(req, e, url.pathname);
     if (url.pathname.startsWith("/@") || url.pathname.startsWith("/%40")) return profileHtml(req, e, url);

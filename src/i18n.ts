@@ -1,4 +1,4 @@
-import { FAUCET_LOAD_USDC } from "./config";
+import { FAUCET_LOAD_USDC } from "./config.ts";
 export type Lang = "es" | "en";
 const es = {
   commissionLedeA: "Elegí el tipo de obra y contale qué imaginás. Tu pago se libera por etapas y lo que todavía no se liberó es reembolsable, menos la comisión del 4,3 %. La obra nace con su ", certWord: "certificado de origen",

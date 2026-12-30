@@ -160,6 +160,29 @@ Earlier transactions, before Full Orbit (November 28, 2026):
 - **Embedded wallets are custodial.** For Google and password accounts, the Worker creates and stores testnet wallet keys in D1, encrypted with `WALLET_KEY`, and signs transactions for the user. Users can connect their own wallet instead.
 - **Royalties are informational.** The contract stores the suggested royalty as `royalty_bps`, and `royalty_info` only calculates an amount. Transferring a certificate does not collect a royalty. Secondary resale has not been built, and the marketplace only lists primary commissions.
 
+## For AI agents
+
+An English overview is available at [https://cename.com.ar/llms.txt](https://cename.com.ar/llms.txt).
+
+CENAME has a public, read-only MCP server at [https://cename.com.ar/mcp](https://cename.com.ar/mcp). It uses Streamable HTTP and needs no authentication.
+
+```json
+{
+  "mcpServers": {
+    "cename": {
+      "url": "https://cename.com.ar/mcp"
+    }
+  }
+}
+```
+
+- `search_commissions`: search commission offers by text, category and price in USD.
+- `get_artist`: get an artist's public profile and commission offers by handle.
+- `verify_certificate`: get a certificate, its IPFS files and transactions, and compare it with Stellar testnet.
+- `how_it_works`: get the commission steps, fees and dispute process.
+
+To commission a piece, open the commission link returned by the tool and sign on CENAME. The MCP never signs transactions or moves funds.
+
 ## Roadmap
 
 **Roadmap: non-custodial accounts.** Today, Google sign-in creates an embedded wallet managed by CENAME. Next, we are moving to passkey-based OpenZeppelin Smart Accounts on Soroban, so every user holds their own keys, while Varial and other Stellar wallets keep working. Existing accounts will be migrated: each user signs in once, creates a passkey, and their funds and certificates move to their own smart account.
