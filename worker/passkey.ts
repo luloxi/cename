@@ -245,36 +245,65 @@ async function readCall(server: rpc.Server, contract: string, method: string, ar
 
 export type MigrationResult = { to: string; usdc: string | null; xlm: string | null; certificates: { id: number; hash: string | null }[]; xlmLeft: string };
 
+export type MigrationProgress = MigrationResult & {
+  stage: "usdc" | "certs" | "xlm" | "done";
+  certIndex: number;
+  certId: number;
+  certs: string[];
+};
+
 /**
  * One-time migration of a custodial testnet account to the user's passkey smart account.
  * The old key signs only these moves, after the user proved control of the new smart account.
+ * Work is split across requests: scanning every certificate in one request exceeds the subrequest limit,
+ * and a failure after the funds moved used to leave the destination unrecorded.
  */
-export async function migrateCustodial(old: Keypair, to: string, usdcSac: string, certContracts: string[]): Promise<MigrationResult> {
+export function newMigration(to: string, certContracts: string[]): MigrationProgress {
+  return { to, usdc: null, xlm: null, certificates: [], xlmLeft: "0", stage: "usdc", certIndex: 0, certId: 1, certs: [...new Set(certContracts.filter(Boolean))] };
+}
+
+export async function migrateStep(old: Keypair, state: MigrationProgress, usdcSac: string): Promise<MigrationProgress> {
   const server = new rpc.Server(RPC_URL);
   const from = old.publicKey();
-  const out: MigrationResult = { to, usdc: null, xlm: null, certificates: [], xlmLeft: "0" };
-  const usdc = await sacBal(server, usdcSac, from);
-  if (usdc > 0n) out.usdc = await callAs(server, old, usdcSac, "transfer", [new Address(from).toScVal(), new Address(to).toScVal(), nativeToScVal(usdc, { type: "i128" })]);
-  for (const cert of [...new Set(certContracts.filter(Boolean))]) {
-    const n = Number((await readCall(server, cert, "cert_count", [])) ?? 0);
-    for (let id = 1; id <= Math.min(n, 500); id++) {
+  const to = state.to;
+  if (state.stage === "usdc") {
+    const usdc = await sacBal(server, usdcSac, from);
+    if (usdc > 0n) state.usdc = await callAs(server, old, usdcSac, "transfer", [new Address(from).toScVal(), new Address(to).toScVal(), nativeToScVal(usdc, { type: "i128" })]);
+    state.stage = "certs";
+    return state;
+  }
+  if (state.stage === "certs") {
+    let budget = 8;
+    while (budget > 0 && state.certIndex < state.certs.length) {
+      const cert = state.certs[state.certIndex];
+      const n = Number((await readCall(server, cert, "cert_count", [])) ?? 0);
+      budget--;
+      if (state.certId > Math.min(n, 500)) { state.certIndex++; state.certId = 1; continue; }
+      const id = state.certId;
       const owner = await readCall(server, cert, "owner_of", [nativeToScVal(id, { type: "u32" })]);
+      budget--;
+      state.certId++;
       if (String(owner) !== from) continue;
       const h = await callAs(server, old, cert, "transfer", [new Address(from).toScVal(), new Address(to).toScVal(), nativeToScVal(id, { type: "u32" })]);
-      out.certificates.push({ id, hash: h });
+      state.certificates.push({ id, hash: h });
+      budget -= 6;
     }
+    if (state.certIndex >= state.certs.length) state.stage = "xlm";
+    return state;
   }
-  // XLM last: keep the base reserve and fees for the moves above.
-  const hz = await fetch(`https://horizon-testnet.stellar.org/accounts/${from}`).then((r) => r.json() as any).catch(() => null);
-  const native = hz?.balances?.find((b: any) => b.asset_type === "native");
-  const stroops = native ? BigInt(Math.round(Number(native.balance) * 1e7)) : 0n;
-  const entries = BigInt((hz?.subentry_count ?? 0) + 2);
-  const reserve = entries * 5_000_000n + 20_000_000n;
-  if (stroops > reserve) {
-    const amount = stroops - reserve;
-    out.xlm = await callAs(server, old, NATIVE_SAC, "transfer", [new Address(from).toScVal(), new Address(to).toScVal(), nativeToScVal(amount, { type: "i128" })]);
+  if (state.stage === "xlm") {
+    const hz = await fetch(`https://horizon-testnet.stellar.org/accounts/${from}`).then((r) => r.json() as any).catch(() => null);
+    const native = hz?.balances?.find((b: any) => b.asset_type === "native");
+    const stroops = native ? BigInt(Math.round(Number(native.balance) * 1e7)) : 0n;
+    const entries = BigInt((hz?.subentry_count ?? 0) + 2);
+    const reserve = entries * 5_000_000n + 20_000_000n;
+    if (stroops > reserve) {
+      const amount = stroops - reserve;
+      state.xlm = await callAs(server, old, NATIVE_SAC, "transfer", [new Address(from).toScVal(), new Address(to).toScVal(), nativeToScVal(amount, { type: "i128" })]);
+    }
+    const left = await sacBal(server, NATIVE_SAC, from);
+    state.xlmLeft = (Number(left) / 1e7).toFixed(7);
+    state.stage = "done";
   }
-  const left = await sacBal(server, NATIVE_SAC, from);
-  out.xlmLeft = (Number(left) / 1e7).toFixed(7);
-  return out;
+  return state;
 }

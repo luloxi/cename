@@ -178,9 +178,13 @@ export function forgetPasskey() { localStorage.removeItem(STORE); }
 
 /** Creates a passkey smart account and moves the custodial account's funds and certificates to it. Keeps the old session until the move succeeds. */
 export async function migrateToPasskey(): Promise<any> {
-  const k = await kit();
-  const w = await k.createWallet("CENAME", "CENAME", { autoSubmit: true, authenticatorSelection: { residentKey: "required", userVerification: "required" } });
-  if (!w?.contractId) throw new Error("passkey");
+  const saved = localStorage.getItem(STORE);
+  let w = saved ? JSON.parse(saved) as { contractId?: string; credentialId?: string } : null;
+  if (!w?.contractId || !w?.credentialId) {
+    const k = await kit();
+    w = await k.createWallet("CENAME", "CENAME", { autoSubmit: true, authenticatorSelection: { residentKey: "required", userVerification: "required" } });
+  }
+  if (!w?.contractId || !w?.credentialId) throw new Error("passkey");
   const { nonce } = await post("/api/passkey/challenge");
   const cred = (await navigator.credentials.get({
     publicKey: {
@@ -193,10 +197,12 @@ export async function migrateToPasskey(): Promise<any> {
   })) as PublicKeyCredential | null;
   if (!cred) throw new Error("passkey");
   const res = cred.response as AuthenticatorAssertionResponse;
-  const r = await post("/api/passkey/migrate", {
+  localStorage.setItem(STORE, JSON.stringify({ contractId: w.contractId, credentialId: w.credentialId }));
+  const body = {
     contractId: w.contractId, nonce, credentialId: b64u(cred.rawId),
     clientDataJSON: b64u(res.clientDataJSON), authenticatorData: b64u(res.authenticatorData), signature: b64u(res.signature),
-  });
-  localStorage.setItem(STORE, JSON.stringify({ contractId: w.contractId, credentialId: w.credentialId }));
+  };
+  let r = await post("/api/passkey/migrate", body);
+  for (let i = 0; i < 20 && r?.pending; i++) r = await post("/api/passkey/migrate", { contractId: w.contractId });
   return { ...r, signer: passkeySigner(w.contractId) };
 }

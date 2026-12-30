@@ -4,7 +4,7 @@ import { IMAGE_TYPES, KATHO, KATHO_SLUG, LIMITS, RESERVED, SLUG_RE, checkProfile
 import { KATHO_EXAMPLES, type StoredReview } from "../src/reviews";
 import { bindKV, type D1KV } from "./d1kv";
 import { paymasterApi } from "./paymaster";
-import { migrateCustodial, passkeyApi, passkeysOn, readSmartSigner, verifyAssertion } from "./passkey";
+import { migrateStep, newMigration, passkeyApi, passkeysOn, readSmartSigner, verifyAssertion, type MigrationProgress } from "./passkey";
 import { builtFor, handleTrustless, trustlessConfigured, trustlessEnabled, trustlessParties, type TrustlessEnv } from "./trustless";
 import { isTrustlessId } from "../src/escrow/mapping";
 import { askOwnListed } from "../src/newsletter";
@@ -99,28 +99,40 @@ async function migratePasskey(req: Request, env: Env): Promise<Response> {
   const owner = s && ownerOf(s);
   if (!s || !owner) return json({ error: "no_embedded" }, 401);
   const b = (await req.json().catch(() => null)) as any;
-  if (!b?.contractId || !b?.nonce || !b?.clientDataJSON || !b?.authenticatorData || !b?.signature || !b?.credentialId) return json({ error: "bad_request" }, 400);
-  if ((await env.KV.get(`pkchal:${b.nonce}`)) !== "1") return json({ error: "challenge_expired" }, 400);
-  const signer = await readSmartSigner(String(b.contractId)).catch(() => null);
-  if (!signer) return json({ error: "not_smart_account" }, 400);
-  const bad = await verifyAssertion(b, String(b.nonce), signer);
-  if (bad) return json({ error: "bad_signature", why: bad }, 403);
-  await env.KV.delete(`pkchal:${b.nonce}`);
+  if (!b?.contractId) return json({ error: "bad_request" }, 400);
   if (await env.KV.get(`migrated:${owner}`)) return json({ error: "already_migrated" }, 409);
+  let state = (await env.KV.get(`migrating:${owner}`, "json")) as MigrationProgress | null;
+  if (!state) {
+    if (!b?.nonce || !b?.clientDataJSON || !b?.authenticatorData || !b?.signature || !b?.credentialId) return json({ error: "bad_request" }, 400);
+    if ((await env.KV.get(`pkchal:${b.nonce}`)) !== "1") return json({ error: "challenge_expired" }, 400);
+    const signer = await readSmartSigner(String(b.contractId)).catch(() => null);
+    if (!signer) return json({ error: "not_smart_account" }, 400);
+    const bad = await verifyAssertion(b, String(b.nonce), signer);
+    if (bad) return json({ error: "bad_signature", why: bad }, 403);
+    await env.KV.delete(`pkchal:${b.nonce}`);
+    state = newMigration(String(b.contractId), [CONTRACT_ID, env.CERT_CONTRACT_ID || ""]);
+    await env.KV.put(`migrating:${owner}`, JSON.stringify(state));
+  } else if (state.to !== String(b.contractId)) {
+    return json({ error: "migration_pending", to: state.to }, 409);
+  }
   const w = await walletFor(env, owner);
   const old = await w.kp();
-  const result = await migrateCustodial(old, String(b.contractId), USDC_SAC, [CONTRACT_ID, env.CERT_CONTRACT_ID || ""]);
+  state = await migrateStep(old, state, USDC_SAC);
+  await env.KV.put(`migrating:${owner}`, JSON.stringify(state));
+  if (state.stage !== "done") return json({ ok: false, pending: true, to: state.to, stage: state.stage });
+  const result = { to: state.to, usdc: state.usdc, xlm: state.xlm, certificates: state.certificates, xlmLeft: state.xlmLeft };
   const slug = await env.KV.get(`addr:${w.address}`);
   if (slug) {
     const prof = (await env.KV.get(`profile:${slug}`, "json")) as Artist | null;
     if (prof && prof.address === w.address) {
-      prof.address = String(b.contractId);
+      prof.address = state.to;
       await env.KV.put(`profile:${slug}`, JSON.stringify(prof));
       await env.KV.put(`addr:${prof.address}`, slug);
     }
   }
-  await env.KV.put(`migrated:${owner}`, JSON.stringify({ from: w.address, to: b.contractId, at: Date.now(), result }));
-  const cookie = await newSession(env, { kind: "passkey", address: String(b.contractId), email: s.email, name: s.name });
+  await env.KV.put(`migrated:${owner}`, JSON.stringify({ from: w.address, to: state.to, at: Date.now(), result }));
+  await env.KV.delete(`migrating:${owner}`);
+  const cookie = await newSession(env, { kind: "passkey", address: state.to, email: s.email, name: s.name });
   return json({ ok: true, from: w.address, ...result }, 200, { "set-cookie": cookie });
 }
 
