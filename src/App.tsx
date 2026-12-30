@@ -48,6 +48,10 @@ const isTerms = () => /^\/legal\/?$/.test(location.pathname);
 const infoPage = (): "dnda" | "token" | "mine" | "settings" | "funds" | "about" | "disputes" | null => {
   if (/^\/(fondos|funds)\/?$/.test(location.pathname)) return "funds"; const p = location.pathname.replace(/\/$/, ""); return p === "/disputas" || p === "/disputes" ? "disputes" : p === "/manual-dnda" ? "dnda" : p === "/tokenizacion" ? "token" : p === "/mis-encargos" ? "mine" : p === "/configuracion" || p === "/settings" ? "settings" : p === "/sobre" || p === "/about" || p === "/sobre-cename" ? "about" : null; };
 const scrollTop = () => window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+const scrollToSection = (el: HTMLElement) => {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  el.scrollIntoView({ block: "start", behavior: reduce ? "instant" : "smooth" });
+};
 const go = (h: string) => { location.hash = h; scrollTop(); };
 
 const RETURN_KEY = "cename.return";
@@ -228,12 +232,26 @@ export default function App() {
   const goHow = (e: any) => {
     if (!landing) return;
     const el = document.getElementById("como-funciona");
-    if (el) { e.preventDefault(); history.replaceState(null, "", "/#como-funciona"); el.scrollIntoView({ block: "start", behavior: "instant" }); }
+    if (el) { e.preventDefault(); history.replaceState(null, "", "/#como-funciona"); scrollToSection(el); }
   };
   useEffect(() => {
-    if (!landing || location.hash !== "#como-funciona") return;
-    const f = () => document.getElementById("como-funciona")?.scrollIntoView({ block: "start", behavior: "instant" });
-    f(); const x = setTimeout(f, 300); return () => clearTimeout(x);
+    const sectionFromHash = () => {
+      const h = location.hash;
+      if (!h || h.length < 2 || h.startsWith("#/")) return null;
+      let id = h.slice(1);
+      try { id = decodeURIComponent(id); } catch {}
+      return document.getElementById(id);
+    };
+    const f = () => { const el = sectionFromHash(); if (el) scrollToSection(el); };
+    const timers: number[] = [];
+    const schedule = () => { f(); timers.push(window.setTimeout(f, 300), window.setTimeout(f, 900)); };
+    if (sectionFromHash()) {
+      try { history.scrollRestoration = "manual"; } catch {}
+      schedule();
+    }
+    const onHash = () => { if (sectionFromHash()) schedule(); };
+    addEventListener("hashchange", onHash);
+    return () => { removeEventListener("hashchange", onHash); timers.forEach((t) => clearTimeout(t)); };
   }, [landing]);
   const [afterGoogle, setAfterGoogle] = useState(() => { try { return sessionStorage.getItem(AFTER_GOOGLE_KEY) === "1"; } catch { return false; } });
   const [meState, setMe] = useState<API.Me>({ session: null, profile: null });
