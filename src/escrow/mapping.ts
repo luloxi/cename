@@ -117,7 +117,8 @@ export function operatorSteps(ms: readonly TwMilestone[], certMinted: boolean): 
 }
 
 export function refundAmount(milestoneAmount: number): number {
-  return Math.floor(milestoneAmount * 1e7) / 1e7;
+  const net = milestoneAmount * (1 - (PLATFORM_FEE_PCT + PROTOCOL_FEE_PCT) / 100);
+  return Math.floor(net * 1e7) / 1e7;
 }
 
 export function toView(rec: TwRecord, ms: readonly TwMilestone[], token: string): CommissionView {
