@@ -703,3 +703,13 @@ main:has(> .hero:not(.create-hero)) .linkhub { padding-top: var(--space-1); }
 @media (min-width: 1366px) {
   .ex-fmain, .ex-fmain { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
 }
+
+@media (min-width: 761px) {
+  .ex-fside .ex-pic { height: auto; aspect-ratio: 4 / 3; }
+  .ex-art-line { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+  .ex-by { justify-content: flex-start; gap: 2px var(--space-1); }
+}
+@media (min-width: 761px) and (max-width: 1199px) {
+  .ex-fstrip { gap: var(--space-2); }
+  .ex-fside .ex-pic { height: 180px; aspect-ratio: auto; }
+}
