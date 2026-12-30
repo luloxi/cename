@@ -524,3 +524,8 @@ dd:has(> .seal-mark) { display: inline-flex; }
 
 .nlm-dialog .nl-btn, html.dark .nlm-dialog .nl-btn { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .nlm-dialog .nl-btn:hover:not(:disabled), html.dark .nlm-dialog .nl-btn:hover:not(:disabled) { background: var(--accent-dark); border-color: var(--accent-dark); color: var(--on-accent); }
+
+html.dark header.top .cp-login, html.dark header.top .cp-login:hover:not(:disabled) { background: transparent; border: 0; box-shadow: none; padding: 8px 0; margin: 0; }
+html.dark header.top .cp-login { --ink: #F3F0E8; color: var(--ink); }
+html.dark header.top .cp-login:hover:not(:disabled) { color: var(--accent); }
+html.dark header.top .top-login-m { background: transparent; border: 0; box-shadow: none; padding: 0; color: var(--ink); }

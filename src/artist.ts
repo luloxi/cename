@@ -54,7 +54,7 @@ export const KATHO: Artist = {
   copy: {
     commissionTitle: "Encargame una obra",
     commissionSub: "contame tu idea y la pinto para vos",
-    commissionLede: "Elegí la técnica y contame qué imaginás: qué energía, qué elementos, qué pequeño universo. Me pagás por etapas y lo que todavía no se liberó es reembolsable.",
+    commissionLede: "Elegí la técnica y contame qué imaginás: qué energía, qué elementos, qué pequeño universo. Me pagás por etapas y lo que todavía no se liberó es reembolsable, menos la comisión del 4,3 %.",
     aboutTitle: "Sobre mí",
     featuredTitle: "Mis obras",
     featuredLede: "Mis originales llevan certificado de autenticidad firmado por mí.",
