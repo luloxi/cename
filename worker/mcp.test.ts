@@ -52,7 +52,7 @@ const metadata = JSON.stringify({
   commission_id: 100019, artist: ARTIST, collector: COLLECTOR, sha256: originalHash,
   original: { ipfs: "ipfs://" + originalCid, sha256: originalHash },
 });
-const metadataCid = cid(metadata);
+const metadataCid = cid(JSON.stringify(JSON.parse(metadata), null, 2));
 const issued = 1798661947;
 
 const realFetch = globalThis.fetch;

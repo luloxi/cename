@@ -467,7 +467,9 @@ async function verifyCertificate(env: McpEnv, deps: McpDeps, a: Record<string, a
     if (metaText && ref?.metadataCid) {
       try {
         metadata = JSON.parse(metaText);
-        const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(metaText)));
+        // IPFS stores the metadata pretty-printed, while the R2 copy is compact.
+        const pinned = JSON.stringify(metadata, null, 2);
+        const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pinned)));
         if (ref.metadataCid.startsWith("bafkrei")) metadataCidMatches = rawCid(digest) === ref.metadataCid;
       } catch { metadataCidMatches = false; }
     }
