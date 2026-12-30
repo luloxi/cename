@@ -521,3 +521,6 @@ dd:has(> .seal-mark) { display: inline-flex; }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
 }
+
+.nlm-dialog .nl-btn, html.dark .nlm-dialog .nl-btn { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.nlm-dialog .nl-btn:hover:not(:disabled), html.dark .nlm-dialog .nl-btn:hover:not(:disabled) { background: var(--accent-dark); border-color: var(--accent-dark); color: var(--on-accent); }
