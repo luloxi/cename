@@ -888,8 +888,8 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, toast, busy, setupD
           <dl className="fx-dl">
             <div><dt>{t.fxArtist}</dt><dd><a href="#/">{a.name}</a></dd></div>
             <div><dt>{t.fxDelivery}</dt><dd>{t.fxDeliveryDays(ty.deliveryDays)}</dd></div>
-            {isPhysical(ty) && <div><dt>{t.shipH}</dt><dd>{t.fxShipPhysical(artistName)}</dd></div>}
-            {ty.royaltyPct > 0 && <div><dt>{t.fxRoyalty}</dt><dd>{t.fxRoyaltyVal(pctFmt(ty.royaltyPct, en))}</dd></div>}
+            {isPhysical(ty) && <div><dt>{t.shipH}</dt><dd>{shipping === "coordinate" ? t.shipCoordNote : t.shipNo}</dd></div>}
+            <div><dt><Tip t={t} id="roy-tip" label={t.royaltiesFor(artistName)} text={t.royaltyTip} link={["/terminos#regalias", t.royaltyMore]} /></dt><dd>{t.inResales(ty.royaltyPct)}</dd></div>
           </dl>
           <div className="fx-actions"><a className="btn ink" href="#fx-pedido" onClick={(e) => { e.preventDefault(); document.getElementById("fx-pedido")?.scrollIntoView({ block: "start", behavior: "instant" }); document.querySelector<HTMLTextAreaElement>("#fx-pedido textarea")?.focus({ preventScroll: true }); }}>{t.fxCommission} <span aria-hidden>→</span></a></div>
         </div>
@@ -905,11 +905,10 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, toast, busy, setupD
       <section className="fx-sec fx-conds">
         <h2>{t.fxConditions}</h2>
         <dl className="fx-dl">
-          <div><dt>{t.fxPay}</dt><dd>{t.fxPayText(money(ty.priceUsdc))}</dd></div>
-          <div><dt>{t.fxDelay}</dt><dd>{t.fxDelayText}</dd></div>
+          <div className="full"><dt>{t.fxPay}</dt><dd>{t.refundNote}</dd></div>
           <div><dt>{t.deliveryIn}</dt><dd>{t.days(ty.deliveryDays)}</dd></div>
-          {isPhysical(ty) && <div><dt>{t.shipH}</dt><dd>{shipping === "coordinate" ? t.shipCoordNote : t.fxShipPhysical(artistName)}</dd></div>}
-          <div><dt>{t.feeLabel}</dt><dd>{t.feeValue}</dd></div>
+          {isPhysical(ty) && <div><dt>{t.shipH}</dt><dd>{shipping === "coordinate" ? t.shipCoordNote : t.shipNo}</dd></div>}
+          <div><dt>{t.feeLabel}</dt><dd>{t.feeValue} · <a href="/disputas" target="_blank" rel="noreferrer">{t.disputesLink}</a></dd></div>
         </dl>
         <details className="artist-terms fx-full"><summary>{t.fxSeeFull}</summary><div className="terms-preview-body">{termsText.split(/\n\n+/).map((para, i) => <p key={i}>{para}</p>)}</div></details>
       </section>
@@ -929,7 +928,7 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, toast, busy, setupD
           <p className="small">{t.fxTestMoney}</p>
         </div>
         {signer && <ContactEmailField t={t} lang={t === DICTS.en ? "en" : "es"} me={me} compact />}
-        <label className="fx-accept"><input type="checkbox" checked={accepted} onChange={(e) => { setAccepted(e.target.checked); if (e.target.checked) setAcceptErr(""); }} /> <span>{t.fxAccept} <a href="/terminos" target="_blank" rel="noreferrer">{t.termsLink}</a></span></label>
+        <label className="fx-accept"><input type="checkbox" checked={accepted} onChange={(e) => { setAccepted(e.target.checked); if (e.target.checked) setAcceptErr(""); }} /> <span>{t.bySigning} <a href="/terminos" target="_blank" rel="noreferrer">{t.termsLink}</a>.</span></label>
         {signer ? (
           <><button className="btn ink wide" disabled={!!busy} onClick={trySign}>{t.signAndKeep(fmt(ty.priceUsdc))}</button>
           {acceptErr && <p className="fx-err" role="alert">{acceptErr}</p>}
@@ -1168,6 +1167,7 @@ function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: 
       <article className="official-cert" aria-label={t.ocTitle}>
         <div className="oc-head"><div className="oc-brand"><CenameMark className="logo-mark" />CENAME</div><div className="oc-id"><span>{t.ocCertNo}</span><b>{pad(c.id)}</b></div></div>
         <h1 className="oc-title">{t.ocTitle}</h1>
+        <p className="oc-cert-text">{t.certText(nameOf(c.artist), nameOf(c.collector), fecha(d), usd(c.amount), c.royalty_bps / 100)}</p>
         <div className="oc-main">
           <figure>{isImg(c.work_url) ? <img src={c.work_url} alt={work} /> : <a href={c.work_url} target="_blank" rel="noreferrer">{c.work_url}</a>}</figure>
           <dl className="oc-registry">
@@ -1180,8 +1180,8 @@ function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: 
             <div><dt>{t.ocCommission}</dt><dd>N.º {pad(c.commission_id)}</dd></div>
             <div><dt>{t.ocIssued}</dt><dd>{fecha(d)}</dd></div>
             <div><dt>{t.value}</dt><dd>{usd(c.amount)}</dd></div>
-            {c.royalty_bps > 0 && <div><dt>{t.ocRoyalty}</dt><dd>{c.royalty_bps / 100} %</dd></div>}
-            <div><dt>{t.ocCopyright}</dt><dd>{registry || t.ocNoRegistry}</dd></div>
+            <div><dt>{t.royalties}</dt><dd>{c.royalty_bps / 100}%</dd></div>
+            <div><dt>{t.registry}</dt><dd>{registry || t.noRegistry}</dd></div>
           </dl>
         </div>
         <div className="oc-bottom">

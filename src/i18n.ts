@@ -165,7 +165,7 @@ const es = {
   landSteps: [
     ["Elegís y contás", "Entrás al perfil de un artista, elegís el tipo de obra y le contás con tus palabras qué imaginás."],
     ["Pagás por etapas", "Tu pago se libera de a 25%: presupuesto, bocetos, JPG y finales. Si el plazo vence, lo que no se liberó vuelve a vos."],
-    ["Recibís tu obra", "La obra llega con su certificado de origen, a tu nombre, lista para registrarla."],
+    ["Recibís tu obra", "La obra llega con su certificado de origen: quién la creó, para quién y cuándo."],
   ] as [string, string][],
   mkNav: "Explorar",
   ceLabel: "Mail para avisos (opcional)", ceSave: "Guardar", ceSaved: "Guardamos tu mail.", ceRemoved: "Ya no te vamos a escribir por mail.", ceInvalid: "Revisá el mail.",
@@ -345,7 +345,7 @@ const en: Dict = {
   landSteps: [
     ["Pick and tell", "Open an artist's profile, pick the kind of piece and tell them in your own words what you imagine."],
     ["Pay in stages", "Your payment is released 25% at a time: budget, sketches, JPG and finals. If the deadline passes, whatever wasn't released comes back to you."],
-    ["Get your piece", "The piece arrives with its certificate of origin, in your name, ready to register."],
+    ["Get your piece", "The piece arrives with its certificate of origin: who created it, for whom and when."],
   ],
   mkNav: "Explore",
   ceLabel: "Email for updates (optional)", ceSave: "Save", ceSaved: "We saved your email.", ceRemoved: "We will no longer email you.", ceInvalid: "Check the email.",
