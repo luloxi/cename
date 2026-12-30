@@ -1152,6 +1152,8 @@ function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: 
   useEffect(() => { escrow.certificate(id).then((x) => { setC(x); resolve(x.artist); resolve(x.collector); escrow.get(x.commission_id).then(setCm).catch(() => {}); }).catch(() => setC(null)); }, [id, tick]);
   const [verifyOn, setVerifyOn] = useState(CONTRACT_ID);
   useEffect(() => { escrow.certContract(id).then(setVerifyOn).catch(() => {}); }, [id]);
+  const [escrowId, setEscrowId] = useState("");
+  useEffect(() => { setEscrowId(""); escrow.certContract(id).then((cc) => id > 100000 ? S.certEscrow(cc, id - 100000) : cc).then((e) => setEscrowId(e || "")).catch(() => {}); }, [id]);
   useEffect(() => { if (c && !c.registry) API.getJournal(c.commission_id).then((es) => { const r = es.filter((e) => e.kind === "registry").pop(); if (r) setReg((v) => v || r.text); }).catch(() => {}); }, [c?.commission_id]);
   if (c === undefined) return <section className="sheet"><p className="mono">{t.loading}</p></section>;
   if (c === null) return <section className="sheet"><p>{t.notFoundCert(pad(id))}</p><a href="#/">{t.back}</a></section>;
@@ -1191,7 +1193,7 @@ function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: 
               <div><dt>{t.ocNetwork}</dt><dd>{t.ocTestnet}</dd></div>
               <div><dt>{t.ocContract}</dt><dd><a className="oc-mono" href={accLink(verifyOn)} target="_blank" rel="noreferrer">{verifyOn}</a></dd></div>
               <div><dt>{t.ocHash}</dt><dd><span className="oc-mono">{c.work_hash}</span></dd></div>
-              {cm?.escrow && <div><dt>{t.escrowAt}</dt><dd><a className="oc-mono" href={accLink(cm.escrow)} target="_blank" rel="noreferrer">{cm.escrow}</a></dd></div>}
+              {(escrowId || (cm?.escrow && cm.artist === c.artist && cm.collector === c.collector)) && <div><dt>{t.ocEscrow}</dt><dd><a className="oc-mono" href={accLink(escrowId || cm!.escrow!)} target="_blank" rel="noreferrer">{escrowId || cm?.escrow}</a></dd></div>}
             </dl>
           </div>
           <div className="oc-verify"><CertQr url={url} label={t.ocQr} /><b>{t.ocVerify}</b><span className="oc-mono">{url.replace(/^https?:\/\//, "")}</span></div>
@@ -1590,7 +1592,7 @@ function Journal({ id, t, isArtist, run, tick, signer, artistAddr }: any) {
           <li key={i} className={`j ${e.kind}`}>
             <span className="mono small">{hora(new Date(e.at))} · <b>{t.jKinds[e.kind]}</b></span>
             {e.text && <p>{e.text}</p>}
-            {e.img && <a href={e.img} target="_blank" rel="noreferrer"><img src={e.img} alt={e.text || t.jKinds.sketch} loading="lazy" /></a>}
+            {e.img && <a href={S.fixHost(e.img)} target="_blank" rel="noreferrer"><img src={S.fixHost(e.img)} alt={e.text || t.jKinds.sketch} loading="lazy" /></a>}
             {e.hash && (
               <details className="tech-details nested">
                 <summary>{t.techDetails}</summary>

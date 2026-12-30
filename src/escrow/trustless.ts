@@ -1,4 +1,4 @@
-import { readOn, invokeOn, str, u32, type Certificate, type Commission, type Signer } from "../stellar";
+import { readOn, invokeOn, str, u32, fixHost, type Certificate, type Commission, type Signer } from "../stellar";
 import { EscrowError, isEscrowErrorCode } from "./errors";
 import { TW_ID_BASE, type CommissionView, type TxLabel, type UserOp } from "./mapping";
 import type { EscrowProvider, TxResult } from "./provider";
@@ -49,10 +49,10 @@ export function trustlessProvider(certContract: string): EscrowProvider {
     name: "trustless",
     certContract,
     count: async () => (await call<{ count: number }>("/count")).count,
-    get: async (id) => fromView(await call<CommissionView>(`/${id}`)),
+    get: async (id) => { const c = fromView(await call<CommissionView>(`/${id}`)); return { ...c, work_url: fixHost(c.work_url), sketch_url: fixHost(c.sketch_url), jpg_url: fixHost(c.jpg_url) }; },
     certificate: async (id) => {
       const c = (await readOn(certContract, "certificate", u32(certIndex(id)))) as Certificate;
-      return { ...c, id };
+      return { ...c, id, work_url: fixHost(c.work_url) };
     },
     create: async (s, p) => {
       const idem = crypto.randomUUID();

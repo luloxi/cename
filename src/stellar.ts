@@ -58,6 +58,12 @@ export const toUnits = (usdc: string | number) => BigInt(Math.round(Number(usdc)
 export const fromUnits = (u: bigint | number) => Number(u) / 1e7;
 
 const read = (method: string, ...args: xdr.ScVal[]) => readOn(CONTRACT_ID, method, ...args);
+// El dominio viejo cename.lulox.com.ar ya no responde. Las entregas guardadas en la cadena con ese host se leen desde cename.com.ar.
+export const fixHost = (u: string) => typeof u === "string" ? u.replace(/^https?:\/\/cename\.lulox\.com\.ar(?=\/|$)/i, "https://cename.com.ar") : u;
+const fixUrls = <X extends Record<string, any>>(o: X): X => { for (const k of ["work_url", "sketch_url", "jpg_url"]) if (typeof o?.[k] === "string") (o as any)[k] = fixHost(o[k]); return o; };
+export async function certEscrow(certContract: string, certIndex: number): Promise<string> {
+  try { return String((await readOn(certContract, "cert_escrow", u32(certIndex))) || ""); } catch { return ""; }
+}
 export async function readOn(contractId: string, method: string, ...args: xdr.ScVal[]): Promise<any> {
   const tx = new TransactionBuilder(new Account(READER, "0"), { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
     .addOperation(new Contract(contractId).call(method, ...args)).setTimeout(30).build();
@@ -79,8 +85,8 @@ export type Certificate = {
 };
 
 export const getCount = () => read("count") as Promise<number>;
-export const getCommission = (id: number) => read("get", u32(id)) as Promise<Commission>;
-export const getCertificate = (id: number) => read("certificate", u32(id)) as Promise<Certificate>;
+export const getCommission = async (id: number) => fixUrls(await read("get", u32(id)) as Commission);
+export const getCertificate = async (id: number) => fixUrls(await read("certificate", u32(id)) as Certificate);
 
 export async function usdcBalance(a: string): Promise<number | null> {
   try {

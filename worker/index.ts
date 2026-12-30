@@ -606,7 +606,7 @@ async function commissionTerms(req: Request, env: Env, id: number): Promise<Resp
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 function absUrl(origin: string, u: string) {
   if (!u) return `${origin}/katho/dos-monedas.webp`;
-  if (/^https?:\/\//i.test(u)) return u;
+  if (/^https?:\/\//i.test(u)) return u.replace(/^https?:\/\/cename\.lulox\.com\.ar(?=\/|$)/i, "https://cename.com.ar");
   return origin + (u.startsWith("/") ? u : `/${u}`);
 }
 async function profileHtml(req: Request, env: Env, url: URL): Promise<Response> {

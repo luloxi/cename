@@ -170,7 +170,7 @@ const es = {
   mkNav: "Explorar",
   ceLabel: "Mail para avisos (opcional)", ceSave: "Guardar", ceSaved: "Guardamos tu mail.", ceRemoved: "Ya no te vamos a escribir por mail.", ceInvalid: "Revisá el mail.",
 
-  ocTitle: "Certificado de origen", ocCertNo: "N.º de certificado", ocWork: "Obra", ocMedium: "Técnica", ocDims: "Dimensiones", ocCollector: "Coleccionista", ocOwner: "Titular",
+  ocEscrow: "Escrow del encargo", ocTitle: "Certificado de origen", ocCertNo: "N.º de certificado", ocWork: "Obra", ocMedium: "Técnica", ocDims: "Dimensiones", ocCollector: "Coleccionista", ocOwner: "Titular",
   ocCommission: "Encargo", ocIssued: "Fecha de emisión", ocRoyalty: "Regalía sugerida", ocCopyright: "Derecho de autor", ocNoRegistry: "Sin número de expediente informado",
   ocRecord: "Registro y verificación", ocNetwork: "Red", ocTestnet: "Stellar, red de prueba", ocContract: "Contrato", ocHash: "Hash SHA-256 de la imagen", ocQr: "Código QR del certificado",
   ocVerify: "Verificación", ocIssuedBy: "Emitido por CENAME", ocDownload: "Descargar certificado",
@@ -350,7 +350,7 @@ const en: Dict = {
   mkNav: "Explore",
   ceLabel: "Email for updates (optional)", ceSave: "Save", ceSaved: "We saved your email.", ceRemoved: "We will no longer email you.", ceInvalid: "Check the email.",
 
-  ocTitle: "Certificate of origin", ocCertNo: "Certificate no.", ocWork: "Work", ocMedium: "Technique", ocDims: "Dimensions", ocCollector: "Collector", ocOwner: "Owner",
+  ocEscrow: "Commission escrow", ocTitle: "Certificate of origin", ocCertNo: "Certificate no.", ocWork: "Work", ocMedium: "Technique", ocDims: "Dimensions", ocCollector: "Collector", ocOwner: "Owner",
   ocCommission: "Commission", ocIssued: "Issue date", ocRoyalty: "Suggested royalty", ocCopyright: "Copyright", ocNoRegistry: "No file number recorded",
   ocRecord: "Record and verification", ocNetwork: "Network", ocTestnet: "Stellar, test network", ocContract: "Contract", ocHash: "SHA-256 hash of the image", ocQr: "QR code of the certificate",
   ocVerify: "Verification", ocIssuedBy: "Issued by CENAME", ocDownload: "Download certificate",
