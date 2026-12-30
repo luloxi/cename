@@ -1192,7 +1192,7 @@ function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: 
             <dl className="oc-registry">
               <div><dt>{t.ocNetwork}</dt><dd>{t.ocTestnet}</dd></div>
               <div><dt>{t.ocContract}</dt><dd><a className="oc-mono" href={accLink(verifyOn)} target="_blank" rel="noreferrer">{verifyOn}</a></dd></div>
-              <div><dt>{t.ocHash}</dt><dd><span className="oc-mono">{c.work_hash}</span></dd></div>
+              <div><dt>{t.ocHash}</dt><dd><span className="oc-mono">{c.work_hash.replace(/cename\.lulox\.com\.ar/gi, "cename.com.ar")}</span></dd></div>
               {(escrowId || (cm?.escrow && cm.artist === c.artist && cm.collector === c.collector)) && <div><dt>{t.ocEscrow}</dt><dd><a className="oc-mono" href={accLink(escrowId || cm!.escrow!)} target="_blank" rel="noreferrer">{escrowId || cm?.escrow}</a></dd></div>}
             </dl>
           </div>
