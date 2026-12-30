@@ -317,14 +317,15 @@ export function LandingSteps({ lang, title }: { lang: Lang; title: string }) {
   const steps = lang === "en"
     ? ["You commission", "You pay, and the money stays held", "It is delivered in stages", "You approve", "You get the piece and the certificate"]
     : ["Encargás", "Pagás y el dinero queda resguardado", "Se entrega por etapas", "Aprobás", "Recibís la obra y el certificado"];
-  const imgs = [WORKS[0], WORKS[0], WORKS[1], WORKS[2], WORKS[3]];
+  const imgs = ["1-encargas", "2-pago", "3-hitos", "4-aprobar", "5-certificado"];
   return (
     <section className="ex home-section land-how hw-land" id="como-funciona">
       <div className="ex-sechead"><h2 className="hw-land-h"><CenameMark className="seal-mark hw-mark" />{title}</h2><a className="ex-arrow under" href={lang === "en" ? "/how-it-works" : "/como-funciona"}>{lang === "en" ? "How it works" : "Cómo funciona"} <span aria-hidden>→</span></a></div>
       <ol className="hw-land-strip">
         {steps.map((s, i) => (
           <li key={s}>
-            <img src={imgs[i].src} width={imgs[i].w} height={imgs[i].h} loading="lazy" decoding="async" alt={lang === "en" ? imgs[i].en : imgs[i].es} />
+            <img className={i === 0 ? undefined : "hw-land-light"} src={"/howto/franja-" + imgs[i] + ".webp"} width={480} height={540} loading="lazy" decoding="async" alt={s} />
+            {i > 0 && <img className="hw-land-dark" src={"/howto/franja-" + imgs[i] + "-oscuro.webp"} width={480} height={540} loading="lazy" decoding="async" alt={s} />}
             <div><span className="hw-land-n" aria-hidden>{String(i + 1).padStart(2, "0")}</span><h3>{s}</h3></div>
           </li>
         ))}
