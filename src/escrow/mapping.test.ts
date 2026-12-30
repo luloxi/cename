@@ -84,9 +84,10 @@ test("CENAME charges 4%, 4.3% with the 0.3% protocol fee", () => {
   assert.equal(PLATFORM_FEE_PCT + PROTOCOL_FEE_PCT, 4.3);
 });
 
-test("refunds return the milestone minus the 4.3% in fees", () => {
-  assert.equal(refundAmount(1.25), 1.19625);
-  assert.equal(refundAmount(5), 4.785);
+test("dispute refunds pass the gross milestone amount, the contract deducts the 4.3% once", () => {
+  assert.equal(refundAmount(1.25), 1.25);
+  assert.equal(refundAmount(5), 5);
+  assert.equal(refundAmount(8.75), 8.75);
 });
 
 test("evidence round-trips and ignores foreign text", () => {

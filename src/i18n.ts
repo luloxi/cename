@@ -29,6 +29,7 @@ const es = {
   feeLabel: "Comisión", feeValue: "4% de CENAME, 4,3% en total",
   termsBody: [
     ["Dinero de prueba", "Hoy CENAME usa dinero de prueba. No tiene valor real y nadie paga ni cobra plata de verdad."],
+    ["Comisión", "La comisión de CENAME es del 4,3 % (4 % de CENAME y 0,3 % de Trustless Work) y se aplica sobre cada movimiento de fondos del encargo: cada pago que se libera al artista y cada reembolso. Si un encargo se cancela o vence, quien lo encargó recupera los fondos que todavía no se liberaron, menos esa comisión."],
     ["Cómo se paga un encargo", "Quien encarga deja el 100% guardado y se libera en 4 partes de 25%: al aceptar el presupuesto, al aprobar los bocetos, al entregar el JPG y al aprobar los finales."],
     ["El primer 25% no se reembolsa", "El primer tramo se libera al artista cuando acepta el presupuesto. Desde ese momento es suyo: la plataforma no puede reembolsarlo."],
     ["Los otros tramos, sí, hasta que se liberan", "Cada uno de los otros tramos sigue guardado hasta su hito. Si vence el plazo sin los finales, quien encargó recupera todo lo que todavía no se liberó. Lo ya liberado no vuelve. Antes de que el artista acepte, se puede recuperar el 100% si vence el plazo."],
@@ -489,6 +490,7 @@ const en: Dict = {
   feeLabel: "Fee", feeValue: "4% CENAME, 4.3% in total",
   termsBody: [
     ["Test money", "Today CENAME uses test money. It has no real value and nobody pays or gets paid real money."],
+    ["Fee", "The CENAME fee is 4.3% (4% CENAME and 0.3% Trustless Work) and applies to every movement of the commission's funds: each payment released to the artist and each refund. If a commission is cancelled or expires, whoever commissioned it recovers the funds that have not yet been released, minus that fee."],
     ["How a commission is paid", "Whoever commissions leaves 100% held and it is released in 4 parts of 25%: when the budget is accepted, when the sketches are approved, when the JPG is delivered and when the finals are approved."],
     ["The first 25% is not refundable", "The first part is released to the artist when the artist accepts the budget. From then on it belongs to the artist: the platform cannot refund it."],
     ["The other parts are, until released", "Each of the other parts stays held until its milestone. If the deadline passes without the finals, whoever commissioned recovers everything not yet released. What was already released does not come back. Before the artist accepts, 100% can be recovered if the deadline passes."],

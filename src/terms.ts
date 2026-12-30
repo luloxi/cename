@@ -87,11 +87,14 @@ export function contractRules(lang: "es" | "en"): string {
       delivery: "Delivery. Once the artist has delivered the finals within the deadline, a refund can no longer be requested: only approval remains.",
       cert: "Certificate. When the finals are approved, a digital certificate of origin is issued in the collector's name.",
     };
+  const fee = lang === "en"
+    ? "The CENAME fee is 4.3% (4% CENAME and 0.3% Trustless Work) and applies to every movement of the commission's funds: each payment released to the artist and each refund. If a commission is cancelled or expires, whoever commissioned it recovers the funds that have not yet been released, minus that fee."
+    : "La comisión de CENAME es del 4,3 % (4 % de CENAME y 0,3 % de Trustless Work) y se aplica sobre cada movimiento de fondos del encargo: cada pago que se libera al artista y cada reembolso. Si un encargo se cancela o vence, quien lo encargó recupera los fondos que todavía no se liberaron, menos esa comisión.";
   const x = lang === "en" ? en : es;
   const net = lang === "en"
     ? "Test money. CENAME currently runs with test dollars. They have no real value."
     : "Dinero de prueba. CENAME funciona hoy con dólares de prueba. No tienen valor real.";
-  return `${x.pay}\n\n${x.ext}\n\n${x.delivery}\n\n${x.cert}\n\n${net}`;
+  return `${x.pay}\n\n${fee}\n\n${x.ext}\n\n${x.delivery}\n\n${x.cert}\n\n${net}`;
 }
 
 export function contractNote(lang: "es" | "en"): string {
