@@ -1,7 +1,8 @@
 import type { D1KV } from "./d1kv";
-import { Account, Address, Contract, Keypair, xdr as xdrNs, Networks, StrKey, TransactionBuilder, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
+import { Account, Address, Contract, Keypair, Operation, xdr as xdrNs, Networks, StrKey, TransactionBuilder, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
 import { RPC_URL, USDC_ISSUER, USDC_SAC } from "../src/config";
 import { feeBump, sponsorKey, submitBump } from "./paymaster";
+import { passkeysOn, relaySmart } from "./passkey";
 import { EscrowError, HTTP_STATUS } from "../src/escrow/errors";
 import { deployedContractId } from "../src/escrow/deployId";
 import {
@@ -176,7 +177,7 @@ type Body = Record<string, unknown>;
 const field = {
   address(b: Body, k: string): string {
     const v = b[k];
-    if (typeof v !== "string" || !StrKey.isValidEd25519PublicKey(v)) throw new EscrowError("bad_request", k);
+    if (typeof v !== "string" || !(StrKey.isValidEd25519PublicKey(v) || StrKey.isValidContract(v))) throw new EscrowError("bad_request", k);
     return v;
   },
   text(b: Body, k: string, max: number, min = 1): string {
@@ -362,6 +363,48 @@ class TrustlessService {
     return this.tw.submit(signedXdr);
   }
 
+  /** Passkey smart account: the client sends the unsigned transaction it was given plus the func and auth entries it signed. */
+  async submitPasskey(req: Request, b: Body) {
+    if (!passkeysOn(req, this.env as any)) throw new EscrowError("not_found");
+    const unsigned = field.text(b, "xdr", 20_000);
+    const hash = txHash(unsigned);
+    const p = (await this.env.KV.get(`tw:tx:${hash}`, "json")) as Pending | null;
+    if (!p) throw new EscrowError("bad_request", "unknown transaction");
+    const session = await this.deps.sessionAddress(req);
+    if (!session || session !== p.signer) throw new EscrowError("forbidden");
+    const func = field.text(b, "func", 20_000);
+    const auth = Array.isArray(b.auth) ? (b.auth as unknown[]).map(String) : [];
+    if (auth.length > 8) throw new EscrowError("bad_request", "auth");
+    const orig: any = TransactionBuilder.fromXDR(unsigned, Networks.TESTNET);
+    const oop: any = orig.operations?.[0];
+    if (!oop || oop.type !== "invokeHostFunction" || oop.func.toXDR("base64") !== func) throw new EscrowError("bad_request", "func");
+    const origAuth: string[] = (oop.auth || []).map((a: xdrNs.SorobanAuthorizationEntry) => a.toXDR("base64"));
+    const entries = auth.map((a) => xdrNs.SorobanAuthorizationEntry.fromXDR(a, "base64"));
+    if (entries.length !== origAuth.length) throw new EscrowError("bad_request", "auth");
+    for (let i = 0; i < entries.length; i++) {
+      const before = xdrNs.SorobanAuthorizationEntry.fromXDR(origAuth[i], "base64");
+      if (before.rootInvocation.toXDR("base64") !== entries[i].rootInvocation.toXDR("base64")) throw new EscrowError("bad_request", "auth");
+    }
+    const sent = await submitSmart(this.env, func, auth, entries);
+    if (sent.status !== "SUCCESS") throw new EscrowError("provider_rejected", sent.status);
+    let contractId: string | undefined;
+    if (p.label === "deploy") {
+      const got = await new rpc.Server(RPC_URL).getTransaction(sent.hash);
+      const v = got.status === "SUCCESS" && got.returnValue ? scValToNative(got.returnValue) : null;
+      contractId = deployedContractId(v);
+    }
+    const rec = await loadRecord(this.env, p.id);
+    if (p.label === "deploy") {
+      if (!contractId) throw new EscrowError("provider_rejected", "no contract id");
+      rec.contractId = contractId;
+    }
+    rec.txs[p.label] = sent.hash;
+    await saveRecord(this.env, rec);
+    await this.env.KV.delete(`tw:tx:${hash}`);
+    const steps = rec.contractId ? await this.settle(rec) : [];
+    return { id: rec.id, hash: sent.hash, steps };
+  }
+
   async submit(b: Body) {
     const signedXdr = field.text(b, "xdr", 20_000);
     const hash = txHash(signedXdr);
@@ -496,7 +539,7 @@ export async function handleTrustless(req: Request, env: TrustlessEnv, path: str
   try {
     if (!trustlessConfigured(env)) throw new EscrowError("not_configured");
     const svc = new TrustlessService(env, deps);
-    const m = path.match(/^\/api\/escrow\/tw(?:\/(\d+))?(\/[a-z]+)?$/);
+    const m = path.match(/^\/api\/escrow\/tw(?:\/(\d+))?(\/[a-z-]+)?$/);
     if (!m) throw new EscrowError("not_found");
     const id = m[1] ? Number(m[1]) : 0, tail = m[2] ?? "", method = req.method;
     if (id && id <= TW_ID_BASE) throw new EscrowError("not_found");
@@ -506,6 +549,7 @@ export async function handleTrustless(req: Request, env: TrustlessEnv, path: str
       return json(await svc.create(await readBody(req)));
     }
     if (!id && tail === "/submit" && method === "POST") return json(await svc.submit(await readBody(req)));
+    if (!id && tail === "/submit-passkey" && method === "POST") return json(await svc.submitPasskey(req, await readBody(req)));
     if (id && !tail && method === "GET") return json(await svc.view(id));
     if (id && tail === "/build" && method === "POST") return json(await svc.build(id, await readBody(req)));
     if (id && tail === "/extension" && method === "POST") return json(await svc.extension(req, id, await readBody(req)));
@@ -515,4 +559,33 @@ export async function handleTrustless(req: Request, env: TrustlessEnv, path: str
     if (!EscrowError.is(e)) console.error("trustless", e);
     return json({ error: err.code, detail: err.detail }, HTTP_STATUS[err.code]);
   }
+}
+
+/**
+ * Submits a Soroban call authorized by a passkey smart account.
+ * Tries the OpenZeppelin relayer first. If it refuses (for example a deploy, which it only sponsors for smart accounts),
+ * the CENAME sponsor account becomes the transaction source and pays the fee. It cannot authorize anything for the user.
+ */
+export async function submitSmart(env: TrustlessEnv, funcB64: string, authB64: string[], entries: xdrNs.SorobanAuthorizationEntry[]): Promise<{ hash: string; status: string }> {
+  const relayed = await relaySmart(funcB64, authB64).catch(() => null);
+  if (relayed) return { hash: relayed, status: "SUCCESS" };
+  const sponsor = sponsorKey(env as any);
+  if (!sponsor) return { hash: "", status: "no_sponsor" };
+  const server = new rpc.Server(RPC_URL);
+  const acc = await server.getAccount(sponsor.publicKey());
+  const tx = new TransactionBuilder(acc, { fee: "1000000", networkPassphrase: Networks.TESTNET })
+    .addOperation(Operation.invokeHostFunction({ func: xdrNs.HostFunction.fromXDR(funcB64, "base64"), auth: entries }))
+    .setTimeout(120).build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) return { hash: "", status: "simulation_failed" };
+  const prepared = rpc.assembleTransaction(tx, sim).build();
+  prepared.sign(sponsor);
+  const sent = await server.sendTransaction(prepared);
+  if (sent.status === "ERROR") return { hash: sent.hash, status: "ERROR" };
+  for (let i = 0; i < 40; i++) {
+    await new Promise((r) => setTimeout(r, 1000));
+    const r = await server.getTransaction(sent.hash);
+    if (r.status !== "NOT_FOUND") return { hash: sent.hash, status: r.status };
+  }
+  return { hash: sent.hash, status: "PENDING" };
 }

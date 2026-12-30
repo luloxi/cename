@@ -20,6 +20,7 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 }
 
 async function signAndSubmit(s: Signer, xdr: string): Promise<Submitted> {
+  if (s.kind === "passkey" && s.submit) return (await s.submit(xdr, true)) as unknown as Submitted;
   return call<Submitted>("/submit", { xdr: await s.sign(xdr) });
 }
 async function userOp(s: Signer, id: number, op: UserOp, extra: Record<string, string> = {}): Promise<TxResult> {
@@ -30,7 +31,7 @@ async function userOp(s: Signer, id: number, op: UserOp, extra: Record<string, s
 }
 async function extension(s: Signer, id: number, op: "request" | "accept" | "reject", newDeadline = 0, reason = ""): Promise<TxResult> {
   const message = `CENAME extension\n${id}\n${op}\n${newDeadline || ""}`;
-  const signature = s.kind === "embedded" ? undefined : await s.signMessage(message);
+  const signature = s.kind === "embedded" || s.kind === "passkey" ? undefined : await s.signMessage(message);
   await call(`/${id}/extension`, { op, signer: s.address, newDeadline: newDeadline || undefined, reason: reason || undefined, signature });
   return { hash: "", value: null };
 }

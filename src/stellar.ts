@@ -10,9 +10,10 @@ import { CONTRACT_ID, HORIZON_URL, NETWORK_PASSPHRASE, RPC_URL, USDC_ISSUER, USD
 export const server = new rpc.Server(RPC_URL);
 export const horizon = new Horizon.Server(HORIZON_URL);
 const USDC = new Asset("USDC", USDC_ISSUER);
+export const NATIVE_SAC = Asset.native().contractId(NETWORK_PASSPHRASE);
 const READER = "GACCLHPYOUDSE762U3NU2XCPQE27EVNVVS7PQIOSZAUT75ZRJFNW7ZFA";
 
-export type Signer = { address: string; kind: "freighter" | "local" | "embedded" | "kit"; sign: (xdr: string) => Promise<string>; signMessage: (msg: string) => Promise<string> };
+export type Signer = { address: string; kind: "freighter" | "local" | "embedded" | "kit" | "passkey"; submit?: (xdr: string, escrow?: boolean) => Promise<{ hash: string; value: any }>; sign: (xdr: string) => Promise<string>; signMessage: (msg: string) => Promise<string> };
 
 const sep53 = async (msg: string) => Buffer.from(await crypto.subtle.digest("SHA-256", Buffer.concat([Buffer.from("Stellar Signed Message:\n"), Buffer.from(msg)])));
 
@@ -88,7 +89,16 @@ export const getCount = () => read("count") as Promise<number>;
 export const getCommission = async (id: number) => fixUrls(await read("get", u32(id)) as Commission);
 export const getCertificate = async (id: number) => fixUrls(await read("certificate", u32(id)) as Certificate);
 
+export async function sacBalance(token: string, a: string): Promise<number> {
+  const tx = new TransactionBuilder(new Account(READER, "0"), { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
+    .addOperation(new Contract(token).call("balance", new Address(a).toScVal())).setTimeout(30).build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim) || !sim.result) return -1;
+  return Number(scValToNative(sim.result.retval)) / 1e7;
+}
+
 export async function usdcBalance(a: string): Promise<number | null> {
+  if (a.startsWith("C")) return sacBalance(USDC_SAC, a);
   try {
     const acc = await horizon.loadAccount(a);
     const b = acc.balances.find((x: any) => x.asset_code === "USDC" && x.asset_issuer === USDC_ISSUER);
@@ -98,12 +108,13 @@ export async function usdcBalance(a: string): Promise<number | null> {
 
 export const invoke = (signer: Signer, method: string, ...args: xdr.ScVal[]) => invokeOn(CONTRACT_ID, signer, method, ...args);
 export async function invokeOn(contractId: string, signer: Signer, method: string, ...args: xdr.ScVal[]): Promise<{ hash: string; value: any }> {
-  const source = await server.getAccount(signer.address);
+  const source = signer.kind === "passkey" ? new Account(Keypair.fromRawEd25519Seed(Buffer.alloc(32, 1)).publicKey(), "0") : await server.getAccount(signer.address);
   const built = new TransactionBuilder(source, { fee: "100000", networkPassphrase: NETWORK_PASSPHRASE })
     .addOperation(new Contract(contractId).call(method, ...args)).setTimeout(120).build();
   let prepared;
   try { prepared = await server.prepareTransaction(built); }
   catch (e: any) { throw new Error(friendly(String(e?.message ?? e))); }
+  if (signer.kind === "passkey" && signer.submit) return signer.submit(prepared.toXDR());
   const signed = TransactionBuilder.fromXDR(await signer.sign(prepared.toXDR()), NETWORK_PASSPHRASE);
   const sponsored = await submitSponsored(signed.toXDR());
   let sentHash: string;
@@ -142,6 +153,7 @@ export async function fundWithFriendbot(a: string) {
 }
 
 export async function ensureTrustline(s: Signer) {
+  if (s.kind === "passkey") return null;
   const acc = await horizon.loadAccount(s.address);
   if (acc.balances.some((x: any) => x.asset_code === "USDC" && x.asset_issuer === USDC_ISSUER)) return null;
   const tx = new TransactionBuilder(acc, { fee: "1000", networkPassphrase: NETWORK_PASSPHRASE })

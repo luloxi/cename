@@ -1,7 +1,7 @@
 import { POST_LIMITS, isBlogAdminEmail, validPostSlug, type AdminCard, type AdminPost, type Post, type PostCard, type PostFields } from "../src/blog.ts";
 import { plainText } from "../src/markdown.ts";
 
-export type BlogSession = { email?: string; kind?: "wallet" | "google" | "password" } | null;
+export type BlogSession = { email?: string; kind?: "wallet" | "google" | "password" | "passkey" } | null;
 export type BlogEnv = { DB: D1Database; KV: { get(k: string): Promise<string | null>; put(k: string, v: string, o?: { expirationTtl?: number }): Promise<void> }; MEDIA: R2Bucket };
 
 const json = (d: unknown, status = 200, headers: Record<string, string> = {}) =>

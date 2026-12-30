@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Keypair } from "@stellar/stellar-sdk";
 import * as S from "./stellar";
 import * as API from "./api";
+import * as PK from "./passkey";
 import { escrow, EscrowError } from "./escrow";
 import { CONTRACT_ID, DEMO_VIDEO_YT_ID, DEMO_VIDEO_YOUTUBE, CAL_URL, accLink, txLink } from "./config";
 import { COPY_KEYS, KATHO, KATHO_SLUG, KINDS, KIND_IDS, LIMITS, MAX_KINDS, SLUG_RE, checkProfile, isPhysical, kindsOf, type Artist, type CommissionType, type CopyKey, type LinkItem } from "./artist";
@@ -253,7 +254,8 @@ export default function App() {
   useEffect(() => {
     const s = meState.session;
     if (s && (s.kind === "google" || s.kind === "password") && s.address) { if (wallet?.address !== s.address) setWallet(API.embeddedSigner(s.address)); }
-    else if (wallet?.kind === "embedded") setWallet(null);
+    else if (s && s.kind === "passkey" && s.address) { if (wallet?.address !== s.address) setWallet(PK.passkeySigner(s.address)); }
+    else if (wallet?.kind === "embedded" || (wallet?.kind === "passkey" && s === null)) setWallet(null);
   }, [meState.session?.address, meState.session?.kind]);
   useEffect(() => { if (localStorage.getItem("cename.wallet") === "freighter") S.freighterSigner().then(setWallet).catch(() => {}); }, []);
 
@@ -311,7 +313,7 @@ export default function App() {
     API.loginWallet(signer).then(() => API.me()).then((m) => { if (!cancel) setMe(m); }).catch(() => {});
     return () => { cancel = true; };
   }, [demo, signer?.address, role]);
-  const signOut = () => run("…", async () => { await API.logout(); setWallet(null); localStorage.removeItem("cename.wallet"); setMe({ session: null, profile: null }); });
+  const signOut = () => run("…", async () => { await API.logout(); setWallet(null); localStorage.removeItem("cename.wallet"); PK.forgetPasskey(); setMe({ session: null, profile: null }); });
   const readyEmbedded = async (address: string) => {
     const sg = API.embeddedSigner(address);
     setWallet(sg); localStorage.removeItem("cename.wallet"); setEnterOpen(false);
@@ -335,6 +337,7 @@ export default function App() {
       setAfterGoogle(true);
     }
   });
+  const loginPasskey = (create: boolean) => run(t.signingIn, async () => { const w = create ? await PK.createPasskey("CENAME") : await PK.connectPasskey(); setWallet(w); localStorage.removeItem("cename.wallet"); await takeSession(); setEnterOpen(false); });
   const loginKit = () => run(t.openingWallet, async () => { const w = await S.kitSigner(); setWallet(w); await API.loginWallet(w); await takeSession(); setEnterOpen(false); });
   const loginFreighter = () => run(t.openingFreighter, async () => { const w = await S.freighterSigner(); setWallet(w); localStorage.setItem("cename.wallet", "freighter"); await API.loginWallet(w); await takeSession(); setEnterOpen(false); });
   const ctx = { t, lang: prefs.lang, toast, signer, wallet, demo: demoAddrs, role, pickRole, setupDemo, connect, prepare, busy, tick, run, setToast, mine, nameOf, resolve, P, artistName, me: meState, meLoaded, signIn, enterOpen, setEnterOpen: openLogin, signOut };
@@ -355,7 +358,7 @@ export default function App() {
           <button type="button" className="menu-toggle" aria-controls="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? t.closeLc : t.menuLabel}</button>
         </div>
       </header>
-      {enterOpen && !meState.session && <LoginModal {...ctx} toast={toast} clearToast={() => setToast(null)} loginPassword={loginPassword} loginGoogle={loginGoogle} loginFreighter={loginFreighter} loginKit={loginKit} onClose={() => setEnterOpen(false)} />}
+      {enterOpen && !meState.session && <LoginModal {...ctx} toast={toast} clearToast={() => setToast(null)} loginPassword={loginPassword} loginGoogle={loginGoogle} loginFreighter={loginFreighter} loginKit={loginKit} loginPasskey={loginPasskey} onClose={() => setEnterOpen(false)} />}
       {afterGoogle && meState.session && !meState.profile && <AfterLogin t={t} onCreate={() => { try { sessionStorage.removeItem(AFTER_GOOGLE_KEY); } catch {} setAfterGoogle(false); location.href = "/crear"; }} onExplore={() => { try { sessionStorage.removeItem(AFTER_GOOGLE_KEY); } catch {} setAfterGoogle(false); restoreReturn(); }} />}
       {toast && !(toast.err && !landing && (sub.page === "encargar" || sub.page === "encargo")) && (
         <div className={`note ${toast.err ? "err" : ""}`} role="status">
@@ -2075,13 +2078,14 @@ function AfterLogin({ t, onCreate, onExplore }: { t: any; onCreate: () => void; 
   );
 }
 
-function LoginModal({ t, busy, onClose, loginPassword, loginGoogle, loginFreighter, loginKit, setupDemo, signer, signIn, run, toast, clearToast }: any) {
+function LoginModal({ t, busy, onClose, loginPassword, loginGoogle, loginFreighter, loginKit, loginPasskey, setupDemo, signer, signIn, run, toast, clearToast }: any) {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [u, setU] = useState(""); const [pw, setPw] = useState("");
   const [walletOpen, setWalletOpen] = useState(false);
   const [gid, setGid] = useState<string | null | undefined>(undefined);
+  const [pk, setPk] = useState(false);
   const [local, setLocal] = useState("");
-  useEffect(() => { API.config().then((c) => setGid(c.google)).catch(() => setGid(null)); }, []);
+  useEffect(() => { API.config().then((c: any) => { setGid(c.google); setPk(!!c.passkeys); }).catch(() => setGid(null)); }, []);
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, []);
   const submit = (e: React.FormEvent) => {
     e.preventDefault(); clearToast(); setLocal("");
@@ -2096,6 +2100,11 @@ function LoginModal({ t, busy, onClose, loginPassword, loginGoogle, loginFreight
         <button className="x" onClick={onClose} aria-label={t.close}>×</button>
         <h2 className="h" id="login-title">{mode === "signup" ? t.signUpTitle : t.login}</h2>
         {gid ? <GoogleButton t={t} run={run} onCredential={loginGoogle} quiet /> : <button className="btn wide" disabled>{t.withGoogle}</button>}
+        {pk && <div className="wallet-opts passkey-opts">
+          <button type="button" className="btn wide" disabled={!!busy} onClick={() => loginPasskey(true)}>{t.passkeyCreate}</button>
+          <button type="button" className="btn wide" disabled={!!busy} onClick={() => loginPasskey(false)}>{t.passkeyEnter}</button>
+          {err && <p className="login-err" role="alert">{err}</p>}
+        </div>}
         <p className="or" aria-hidden><span>{t.or}</span></p>
         <form className="login-form" onSubmit={submit} noValidate>
           <input aria-label={t.username} placeholder={t.username} autoComplete="username" autoCapitalize="none" value={u} onChange={(e) => setU(e.target.value)} />
@@ -2123,7 +2132,7 @@ function LoginModal({ t, busy, onClose, loginPassword, loginGoogle, loginFreight
 function Settings(ctx: any) {
   const { t, me, signer, demo, signOut, tick, prepare, busy } = ctx;
   const s = me.session;
-  const kind = s?.kind === "google" || s?.kind === "password" ? s.kind : s ? "wallet" : demo ? "demo" : "none";
+  const kind = s?.kind === "google" || s?.kind === "password" ? s.kind : s?.kind === "passkey" ? "passkey" : s ? "wallet" : demo ? "demo" : "none";
   const [bal, setBal] = useState<number | null | undefined>(undefined);
   useEffect(() => { if (signer) S.usdcBalance(signer.address).then(setBal); }, [signer?.address, tick]);
   return (
@@ -2133,6 +2142,7 @@ function Settings(ctx: any) {
       <p className="small">{t.setLede}</p>
       <h3>{t.setAccountH}</h3>
       <p>{t.setKind[kind]}</p>
+      {(kind === "google" || kind === "password") && <MigratePasskey t={t} />}
       {s && <p>{selfName(me, signer)}</p>}
       {signer && (
         <dl className="kv">
@@ -2397,5 +2407,27 @@ function CopyFields({ t, d, set }: any) {
         </label>
       ))}
     </fieldset>
+  );
+}
+
+function MigratePasskey({ t }: { t: T }) {
+  const [on, setOn] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [done, setDone] = useState(false);
+  useEffect(() => { API.config().then((c: any) => setOn(!!c.passkeys)).catch(() => {}); }, []);
+  if (!on) return null;
+  const go = async () => {
+    setBusy(true); setErr("");
+    try { await PK.migrateToPasskey(); setDone(true); setTimeout(() => location.reload(), 800); }
+    catch (e: any) { setErr(String(e?.message || e)); }
+    setBusy(false);
+  };
+  return (
+    <div className="passkey-migrate">
+      <button type="button" className="btn" disabled={busy || done} onClick={go}>{t.passkeyMigrate}</button>
+      {done && <p role="status">{t.passkeyMigrated}</p>}
+      {err && <p className="login-err" role="alert">{err}</p>}
+    </div>
   );
 }

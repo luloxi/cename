@@ -37,7 +37,8 @@ export function Funds({ t, lang, signer, mine, tick, me, busy, setEnterOpen, meL
     if (!signer) { setBal(undefined); setXlm(null); return; }
     let off = false;
     S.usdcBalance(signer.address).then((b) => { if (!off) setBal(b); });
-    S.horizon.loadAccount(signer.address).then((acc) => { if (!off) setXlm(Number((acc.balances.find((x: any) => x.asset_type === "native") as any)?.balance ?? 0)); }).catch(() => { if (!off) setXlm(null); });
+    if (signer.address.startsWith("C")) S.sacBalance(S.NATIVE_SAC, signer.address).then((b) => { if (!off) setXlm(b >= 0 ? b : null); }).catch(() => { if (!off) setXlm(null); });
+    else S.horizon.loadAccount(signer.address).then((acc) => { if (!off) setXlm(Number((acc.balances.find((x: any) => x.asset_type === "native") as any)?.balance ?? 0)); }).catch(() => { if (!off) setXlm(null); });
     return () => { off = true; };
   }, [signer?.address, tick, localTick]);
   const mineKey = (mine as string[]).join();

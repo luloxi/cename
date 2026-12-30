@@ -1,9 +1,10 @@
 import { Account, Address, Asset, xdr, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, StrKey, TransactionBuilder, hash, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
-import { CONTRACT_ID, FAUCET_LOAD_USDC, FAUCET_MAX_BALANCE_USDC, HORIZON_URL, RPC_URL, USDC_ISSUER } from "../src/config";
+import { CONTRACT_ID, FAUCET_LOAD_USDC, FAUCET_MAX_BALANCE_USDC, HORIZON_URL, RPC_URL, USDC_ISSUER, USDC_SAC } from "../src/config";
 import { IMAGE_TYPES, KATHO, KATHO_SLUG, LIMITS, RESERVED, SLUG_RE, checkProfile, kindsOf, validateProfile, type Artist } from "../src/artist";
 import { KATHO_EXAMPLES, type StoredReview } from "../src/reviews";
 import { bindKV, type D1KV } from "./d1kv";
 import { paymasterApi } from "./paymaster";
+import { migrateCustodial, passkeyApi, passkeysOn, readSmartSigner, verifyAssertion } from "./passkey";
 import { builtFor, handleTrustless, trustlessConfigured, trustlessEnabled, trustlessParties, type TrustlessEnv } from "./trustless";
 import { isTrustlessId } from "../src/escrow/mapping";
 import { askOwnListed } from "../src/newsletter";
@@ -12,8 +13,8 @@ import { getContact, sendEventMails, setContact } from "./mail";
 import { gaianApi, isGaianOrderXdr } from "./gaian";
 import { certificateStorage, ipfsPreview, prepareOwnFinals, settleOwnCertificate, storeOriginal, ORIGINAL_MAX_BYTES, type StorageEnv } from "./storage";
 
-interface Env extends TrustlessEnv { ASSETS: Fetcher; FAUCET_SECRET: string; DB: D1Database; KV: D1KV; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; PUBLIC_BASE_URL?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; NEWSLETTER_SITE_SECRET?: string; RESEND_API_KEY?: string; MAIL_DRY_RUN?: string; GAIAN_KEY?: string; GAIAN_SECRET?: string; GAIAN_BASE_URL?: string; PINATA_JWT?: string; STORAGE_ENV?: string; }
-type Session = { address?: string; email?: string; username?: string; name?: string; kind?: "wallet" | "google" | "password" };
+interface Env extends TrustlessEnv { ASSETS: Fetcher; FAUCET_SECRET: string; DB: D1Database; KV: D1KV; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; PUBLIC_BASE_URL?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; NEWSLETTER_SITE_SECRET?: string; RESEND_API_KEY?: string; MAIL_DRY_RUN?: string; GAIAN_KEY?: string; GAIAN_SECRET?: string; GAIAN_BASE_URL?: string; PINATA_JWT?: string; PASSKEYS?: string; STORAGE_ENV?: string; }
+type Session = { address?: string; email?: string; username?: string; name?: string; kind?: "wallet" | "google" | "password" | "passkey" };
 
 const USDC = new Asset("USDC", USDC_ISSUER);
 const json = (d: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -62,8 +63,70 @@ async function slugByAddress(env: Env, address: string) {
 const canEdit = (s: Session | null, p: Artist) => !!s && ((!!s.address && s.address === p.address) || (!!s.email && !!p.googleEmail && s.email.toLowerCase() === p.googleEmail.toLowerCase()));
 const publicProfile = (p: Artist) => { const { googleEmail, ...rest } = p; return { ...rest, hasGoogle: !!googleEmail }; };
 
+/** Test USDC for a passkey smart account: SAC transfer, since a C address has no classic account or trustline. */
+async function faucetSmart(env: Env, address: string) {
+  const server = new rpc.Server("https://soroban-testnet.stellar.org");
+  const sac = new Contract(USDC_SAC);
+  const reader = new Account(Keypair.random().publicKey(), "0");
+  const balTx = new TransactionBuilder(reader, { fee: "100", networkPassphrase: Networks.TESTNET }).addOperation(sac.call("balance", new Address(address).toScVal())).setTimeout(30).build();
+  const balSim = await server.simulateTransaction(balTx);
+  const bal = rpc.Api.isSimulationError(balSim) || !balSim.result ? 0 : Number(scValToNative(balSim.result.retval)) / 1e7;
+  if (bal >= FAUCET_MAX_BALANCE_USDC) return json({ error: "enough" }, 400);
+  const kp = Keypair.fromSecret(env.FAUCET_SECRET);
+  for (let i = 0; i < 4; i++) {
+    try {
+      const src = await server.getAccount(kp.publicKey());
+      const tx = new TransactionBuilder(src, { fee: "1000000", networkPassphrase: Networks.TESTNET })
+        .addOperation(sac.call("transfer", new Address(kp.publicKey()).toScVal(), new Address(address).toScVal(), nativeToScVal(BigInt(FAUCET_LOAD_USDC) * 10_000_000n, { type: "i128" }))).setTimeout(60).build();
+      const prepared = await server.prepareTransaction(tx);
+      prepared.sign(kp);
+      const sent = await server.sendTransaction(prepared);
+      if (sent.status === "ERROR") throw new Error("send");
+      for (let j = 0; j < 30; j++) {
+        const r = await server.getTransaction(sent.hash);
+        if (r.status === "SUCCESS") return json({ hash: sent.hash });
+        if (r.status === "FAILED") throw new Error("failed");
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+    } catch { await new Promise((r) => setTimeout(r, 800 + Math.random() * 1500)); }
+  }
+  return json({ error: "faucet_failed" }, 502);
+}
+
+async function migratePasskey(req: Request, env: Env): Promise<Response> {
+  if (!passkeysOn(req, env)) return json({ error: "passkeys_off" }, 404);
+  const s = await getSession(req, env);
+  const owner = s && ownerOf(s);
+  if (!s || !owner) return json({ error: "no_embedded" }, 401);
+  const b = (await req.json().catch(() => null)) as any;
+  if (!b?.contractId || !b?.nonce || !b?.clientDataJSON || !b?.authenticatorData || !b?.signature || !b?.credentialId) return json({ error: "bad_request" }, 400);
+  if ((await env.KV.get(`pkchal:${b.nonce}`)) !== "1") return json({ error: "challenge_expired" }, 400);
+  const signer = await readSmartSigner(String(b.contractId)).catch(() => null);
+  if (!signer) return json({ error: "not_smart_account" }, 400);
+  const bad = await verifyAssertion(b, String(b.nonce), signer);
+  if (bad) return json({ error: "bad_signature", why: bad }, 403);
+  await env.KV.delete(`pkchal:${b.nonce}`);
+  if (await env.KV.get(`migrated:${owner}`)) return json({ error: "already_migrated" }, 409);
+  const w = await walletFor(env, owner);
+  const old = await w.kp();
+  const result = await migrateCustodial(old, String(b.contractId), USDC_SAC, [CONTRACT_ID, env.CERT_CONTRACT_ID || ""]);
+  const slug = await env.KV.get(`addr:${w.address}`);
+  if (slug) {
+    const prof = (await env.KV.get(`profile:${slug}`, "json")) as Artist | null;
+    if (prof && prof.address === w.address) {
+      prof.address = String(b.contractId);
+      await env.KV.put(`profile:${slug}`, JSON.stringify(prof));
+      await env.KV.put(`addr:${prof.address}`, slug);
+    }
+  }
+  await env.KV.put(`migrated:${owner}`, JSON.stringify({ from: w.address, to: b.contractId, at: Date.now(), result }));
+  const cookie = await newSession(env, { kind: "passkey", address: String(b.contractId), email: s.email, name: s.name });
+  return json({ ok: true, from: w.address, ...result }, 200, { "set-cookie": cookie });
+}
+
 async function faucet(req: Request, env: Env) {
   const { address } = (await req.json().catch(() => ({}))) as { address?: string };
+  if (address && StrKey.isValidContract(address) && passkeysOn(req, env)) return faucetSmart(env, address);
   if (!address || !StrKey.isValidEd25519PublicKey(address)) return json({ error: "bad_address" }, 400);
   const server = new Horizon.Server("https://horizon-testnet.stellar.org");
   let dest;
@@ -132,6 +195,8 @@ async function passwordAuth(req: Request, env: Env): Promise<Response> {
   }
   const w = await walletFor(env, `u:${username}`);
   await rememberLabel(env, w.address, username);
+  const moved = (await env.KV.get(`migrated:u:${username}`, "json")) as { to?: string } | null;
+  if (moved?.to) return json({ ok: true, address: moved.to }, 200, { "set-cookie": await newSession(env, { kind: "passkey", username, address: moved.to, name: username }) });
   return json({ ok: true, address: w.address }, 200, { "set-cookie": await newSession(env, { kind: "password", username, address: w.address, name: username }) });
 }
 async function walletSign(req: Request, env: Env): Promise<Response> {
@@ -195,6 +260,7 @@ async function profileProof(req: Request, env: Env, s: Session, slug: string, bo
     const sig = b64(kp.sign(hash(Buffer.concat([Buffer.from("Stellar Signed Message:\n"), Buffer.from(msg)]))));
     return { ok: true, proof: { by: w.address, kind: s.kind, digest, sig, at: Date.now() } };
   }
+  if (s.kind === "passkey" && s.address) return { ok: true, proof: { by: s.address, kind: "passkey", digest, at: Date.now() } };
   const sig = req.headers.get("x-cename-sig");
   if (!s.address || !sig) return { ok: false };
   let ok = false;
@@ -813,6 +879,15 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   const tm = p.match(/^\/api\/commissions\/(\d+)\/terms$/);
   if (tm) return commissionTerms(req, env, Number(tm[1]));
   if (p === "/api/paymaster") return paymasterApi(req, env, await getSession(req, env));
+  if (p === "/api/passkey/flag") {
+    const on = url.searchParams.get("on") !== "0";
+    return json({ passkeys: on || env.PASSKEYS === "on" }, 200, { "set-cookie": `cename_passkeys=${on ? "1" : "0"}; Path=/; Secure; SameSite=Lax; Max-Age=${on ? 86400 : 0}` });
+  }
+  if (p === "/api/passkey/migrate" && method === "POST") return migratePasskey(req, env);
+  if (p.startsWith("/api/passkey/")) {
+    const r = await passkeyApi(req, env, p, (sess) => newSession(env, sess));
+    if (r) return r;
+  }
   if (p.startsWith("/api/gaian/")) return gaianApi(req, env, url, await getSession(req, env));
   if (p.startsWith("/api/blog/")) return (await blogApi(req, env, url, p.startsWith("/api/blog/admin") ? await getSession(req, env) : null)) ?? json({ error: "not_found" }, 404);
   if (p === "/api/faucet" && method === "POST") return faucet(req, env);
@@ -824,7 +899,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (jm) return journal(req, env, Number(jm[1]));
   if (p === "/api/config") return json({
     google: env.GOOGLE_CLIENT_ID || null, embedded: !!env.WALLET_KEY, email: !!(env.EMAIL && env.EMAIL_FROM), vapid: env.VAPID_PUBLIC || null,
-    escrow: { provider: trustlessEnabled(env) ? "trustless" : "own", trustlessCertContract: trustlessConfigured(env) ? env.CERT_CONTRACT_ID : null },
+    passkeys: passkeysOn(req, env), escrow: { provider: trustlessEnabled(env) ? "trustless" : "own", trustlessCertContract: trustlessConfigured(env) ? env.CERT_CONTRACT_ID : null },
   });
   if (p.startsWith("/api/escrow/tw")) return handleTrustless(req, env, p, {
     sessionAddress: async (r) => (await getSession(r, env))?.address ?? null,
@@ -867,6 +942,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const w = await walletFor(env, `g:${email}`);
     const name = g.name || email.split("@")[0];
     await rememberLabel(env, w.address, name);
+    const moved = (await env.KV.get(`migrated:g:${email}`, "json")) as { to?: string } | null;
+    if (moved?.to) return json({ ok: true, email, name, address: moved.to }, 200, { "set-cookie": await newSession(env, { kind: "passkey", email, name, address: moved.to }) });
     return json({ ok: true, email, name, address: w.address }, 200, { "set-cookie": await newSession(env, { kind: "google", email, name, address: w.address }) });
   }
   if (p === "/api/auth/password" && method === "POST") return passwordAuth(req, env);

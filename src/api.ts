@@ -3,7 +3,7 @@ import type { Signer } from "./stellar";
 import { err } from "./i18n";
 import type { AdminCard, AdminPost, Post, PostCard, PostFields } from "./blog";
 
-export type Me = { session: { address?: string; email?: string; username?: string; name?: string; kind?: "wallet" | "google" | "password" } | null; profile: { slug: string; name: string; avatar: string } | null; blogAdmin?: boolean };
+export type Me = { session: { address?: string; email?: string; username?: string; name?: string; kind?: "wallet" | "google" | "password" | "passkey" } | null; profile: { slug: string; name: string; avatar: string } | null; blogAdmin?: boolean };
 export type ProfileView = Artist & { canEdit: boolean; hasGoogle: boolean };
 
 export class ApiError extends Error {
@@ -36,7 +36,7 @@ export const checkSlug = (slug: string) => call<{ available: boolean }>(`/api/pr
 async function signed(p: Artist, signer: Signer | null, method: string): Promise<RequestInit> {
   const body = JSON.stringify(p);
   const headers: Record<string, string> = { "content-type": "application/json" };
-  if (signer && signer.kind !== "embedded") {
+  if (signer && (signer.kind !== "embedded" && signer.kind !== "passkey")) {
     const d = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body)))].map((x) => x.toString(16).padStart(2, "0")).join("");
     try { headers["x-cename-sig"] = await signer.signMessage(`CENAME profile\n${p.slug}\n${d}`); } catch { throw new Error(err("login")); }
   }
@@ -116,7 +116,7 @@ export type ReviewItem = { id: string; sample?: boolean; name: string; type: str
 export const getReviews = (slug: string) => call<{ items: ReviewItem[] }>(`/api/reviews/${slug}`);
 export async function putReview(slug: string, body: { commissionId: number; stars: number; text: string }, signer?: Signer | null) {
   const payload: any = { ...body };
-  if (signer && signer.kind !== "embedded") {
+  if (signer && (signer.kind !== "embedded" && signer.kind !== "passkey")) {
     const d = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body.text)))].map((x) => x.toString(16).padStart(2, "0")).join("");
     payload.address = signer.address;
     try { payload.signature = await signer.signMessage(`CENAME review\n${slug}\n${body.commissionId}\n${body.stars}\n${d}`); } catch { }
@@ -128,7 +128,7 @@ export type TermsSnap = { slug?: string; hash: string; text?: string; at?: numbe
 export const getCommissionTerms = (id: number) => call<TermsSnap | null>(`/api/commissions/${id}/terms`);
 export async function saveCommissionTerms(id: number, body: { hash: string; text: string; slug: string; shipping?: Shipping }, signer?: Signer | null) {
   const payload: any = { ...body };
-  if (signer && signer.kind !== "embedded") {
+  if (signer && (signer.kind !== "embedded" && signer.kind !== "passkey")) {
     payload.address = signer.address;
     try { payload.signature = await signer.signMessage(`CENAME terms\n${id}\n${body.hash}`); } catch {}
   }
