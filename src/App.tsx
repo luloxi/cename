@@ -206,7 +206,8 @@ export default function App() {
   const blog = isBlogPath();
   const market = isMarket();
   const landing = !create && !terms && !info && !dir && !blog && !market && !pathSlug() && location.pathname.replace(/\/$/, "") === "";
-  if (landing && /^#\/./.test(location.hash)) { location.replace(`/@${KATHO_SLUG}${location.search}${location.hash}`); }
+  const rootCert = landing && /^#\/certificado\/\d+/.test(location.hash);
+  if (landing && !rootCert && /^#\/./.test(location.hash)) { location.replace(`/@${KATHO_SLUG}${location.search}${location.hash}`); }
   const slug = create || terms || info || dir || blog || market || landing ? null : pathSlug() || KATHO_SLUG;
 
   const [demo, setDemo] = useState<Demo | null>(() => JSON.parse(localStorage.getItem("cename.demo") || "null"));
@@ -369,7 +370,7 @@ export default function App() {
       )}
       {busy && <div className="note busy" role="status"><span className="dots" />{busy}</div>}
       <main>
-        {landing ? <Landing {...ctx} /> : blog ? <BlogRoute {...ctx} /> : market ? <Market t={t} lang={ctx.lang} /> : dir ? <Directory {...ctx} /> : terms ? <Legal t={t} /> : info === "about" ? <About t={t} /> : info === "disputes" ? <Disputes t={t} /> : info === "settings" ? <Settings {...ctx} /> : info === "funds" ? <Funds {...ctx} /> : info === "dnda" ? <DndaManual t={t} /> : info === "token" ? <Tokenization t={t} /> : info === "mine" ? <Mine {...ctx} /> : create ? <Create {...ctx} /> : !P.artist ? (
+        {landing && rootCert && sub.page === "cert" ? <Cert id={sub.id} {...ctx} /> : landing ? <Landing {...ctx} /> : blog ? <BlogRoute {...ctx} /> : market ? <Market t={t} lang={ctx.lang} /> : dir ? <Directory {...ctx} /> : terms ? <Legal t={t} /> : info === "about" ? <About t={t} /> : info === "disputes" ? <Disputes t={t} /> : info === "settings" ? <Settings {...ctx} /> : info === "funds" ? <Funds {...ctx} /> : info === "dnda" ? <DndaManual t={t} /> : info === "token" ? <Tokenization t={t} /> : info === "mine" ? <Mine {...ctx} /> : create ? <Create {...ctx} /> : !P.artist ? (
           <section className="sheet"><p className="mono">{P.loading ? t.loading : t.notFoundProfile}</p>{!P.loading && <a href="/">{t.back}</a>}</section>
         ) : (<>
           {sub.page === "perfil" && <Profile {...ctx} />}
@@ -411,6 +412,7 @@ export default function App() {
             <a href="https://github.com/luloxi/cename" target="_blank" rel="noreferrer">{t.code} ↗</a>
           </nav>
         </div>
+        <p className="foot-word" aria-hidden="true">CENAME</p>
       </footer>
     </div>
   );
@@ -1541,7 +1543,6 @@ function Create({ t, signer, wallet, demo, setupDemo, connect, run, setToast, bu
     <>
       <section className="hero create-hero">
         <div className="sun" aria-hidden /><div className="band" aria-hidden /><div className="star" aria-hidden>★</div>
-        <p className="label">{t.createKicker}</p>
         <h1 className="h1-sm">{t.createTitle}</h1>
         <p className="claim">{t.createText}</p>
       </section>
@@ -1826,7 +1827,6 @@ function Mine(ctx: any) {
     <>
       <section className="hero create-hero">
         <div className="sun" aria-hidden /><div className="band" aria-hidden /><div className="star" aria-hidden>★</div>
-        <p className="label">{t.networkKicker}</p>
         <h1 className="h1-sm">{t.myCommissions}</h1>
         <p className="claim">{t.networkText}</p>
       </section>
@@ -1925,7 +1925,6 @@ function Directory({ t, lang }: any) {
   return (
     <>
       <section className="sheet dir-head">
-        <p className="label">{t.dirKicker}</p>
         <h1 className="h">{t.dirTitle}</h1>
         <p className="dir-lede">{t.dirLede}</p>
         <input className="dir-search" type="search" enterKeyHint="search" autoComplete="off" aria-label={t.dirSearchLabel} placeholder={t.dirSearch} value={q} onChange={(e) => setQ(e.target.value)} />
@@ -2344,9 +2343,11 @@ type CcMode = "es" | "en" | "off";
 
 function LandDemo({ t, lang }: { t: T; lang: Lang }) {
   const [cc, setCc] = useState<CcMode>(lang);
+  const [play, setPlay] = useState(false);
   useEffect(() => { setCc(lang); }, [lang]);
   const src = useMemo(() => {
     const q = new URLSearchParams({ rel: "0", modestbranding: "1", hl: cc === "off" ? lang : cc });
+    q.set("autoplay", "1");
     if (cc === "off") q.set("cc_load_policy", "0");
     else {
       q.set("cc_load_policy", "1");
@@ -2376,7 +2377,7 @@ function LandDemo({ t, lang }: { t: T; lang: Lang }) {
         </div>
       </div>
       <div className="land-demo-frame">
-        <iframe
+        {play ? <iframe
           key={src}
           src={src}
           title={t.landDemoH}
@@ -2384,7 +2385,12 @@ function LandDemo({ t, lang }: { t: T; lang: Lang }) {
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           allowFullScreen
           referrerPolicy="strict-origin-when-cross-origin"
-        />
+        /> : (
+          <button type="button" className="land-demo-poster" onClick={() => setPlay(true)} aria-label={t.landDemoPlay}>
+            <img src="/video/demo-poster.webp" alt="" width={1280} height={720} loading="lazy" decoding="async" />
+            <span className="land-demo-play" aria-hidden="true" />
+          </button>
+        )}
       </div>
       <p className="small land-demo-cc-note">{t.landDemoCcNote}</p>
       <p className="small"><a href={DEMO_VIDEO_YOUTUBE} target="_blank" rel="noreferrer">{t.landDemoYt} ↗</a></p>

@@ -1,5 +1,5 @@
-import { DEFAULT_BUILDER, contractNote, contractRules, normalizeBuilder, renderTerms, type ArtistTerms, type TermsBuilder } from "./terms";
 import { CenameMark } from "./CenameMark";
+import { DEFAULT_BUILDER, contractNote, contractRules, normalizeBuilder, renderTerms, type ArtistTerms, type TermsBuilder } from "./terms";
 import type { T } from "./i18n";
 import type { Artist } from "./artist";
 

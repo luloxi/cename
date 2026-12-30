@@ -380,3 +380,119 @@ main:has(.land) { padding-top:0; }
 @media (max-width: 760px) {
   .foot-contact .foot-prefs { flex: 1 0 100%; justify-content: flex-end; margin: 8px 0 4px; }
 }
+
+/* Encargo en curso: etapas, aprobación, vencimiento y disputa, estilo editorial */
+.ticket-sheet { max-width: 1120px; border: 0; background: transparent; box-shadow: none; padding: var(--space-4) 0 var(--space-6); }
+.ticket-sheet .between { align-items: baseline; padding-bottom: 12px; border-bottom: 1px solid var(--ink); }
+.ticket-sheet .between .mono { font-family: var(--type); font-size: 14px; letter-spacing: .04em; text-transform: uppercase; color: var(--soft); }
+.ticket-sheet .stamp { border: 0; padding: 0; transform: none; font: 500 14px var(--type); letter-spacing: .02em; color: var(--accent); }
+.ticket-sheet .date { margin: 12px 0 0; color: var(--soft); font-size: 14px; }
+.ticket-sheet .h { margin: 8px 0 16px; font-size: clamp(36px, 5vw, 64px); font-weight: 800; letter-spacing: -.05em; line-height: .95; }
+.ticket-sheet blockquote { margin: 0 0 var(--space-4); max-width: 60ch; font-size: 20px; }
+.ticket-sheet .label { margin: var(--space-4) 0 0; font-size: 14px; letter-spacing: .04em; text-transform: uppercase; color: var(--soft); }
+.ticket-sheet .seal-mark { display: none; }
+.ticket-sheet .milestones { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); margin: 12px 0 var(--space-4); border-top: 1px solid var(--ink); }
+.ticket-sheet .ms { border: 0; border-top: 3px solid transparent; background: transparent; padding: 16px 0 0; min-height: 0; gap: 4px; color: var(--ink); }
+.ticket-sheet .ms.done { border-top-color: var(--accent); background: transparent; color: var(--ink); }
+.ticket-sheet .ms.back { border-top-color: var(--line); }
+.ticket-sheet .ms-n { color: var(--accent); font-family: var(--type); font-size: 14px; }
+.ticket-sheet .ms b { font: 500 22px/1.1 var(--type); letter-spacing: -.03em; }
+.ticket-sheet .ms-stamp { position: static; border: 0; padding: 4px 0 0; transform: none; font: 500 14px var(--type); letter-spacing: 0; text-transform: none; animation: none; }
+.ticket-sheet .ms.done .ms-stamp { color: var(--accent); }
+.ticket-sheet .typed-list { border-top: 1px solid var(--line); max-width: 860px; }
+.ticket-sheet .typed-list div { display: grid; grid-template-columns: minmax(140px, 34%) 1fr; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.ticket-sheet .typed-list dt { font-size: 14px; }
+.ticket-sheet .typed-list dd { text-align: left; font-weight: 400; }
+.ticket-sheet .perf { margin: var(--space-4) 0 var(--space-3); border-top: 1px solid var(--ink); }
+.ticket-sheet .next { max-width: 860px; }
+.ticket-sheet .next > p { font-size: 18px; }
+.ticket-sheet .ext, .ticket-sheet .journal { border-top: 1px solid var(--line); margin-top: var(--space-4); padding-top: var(--space-3); }
+@media (max-width: 760px) {
+  .ticket-sheet { padding-top: var(--space-3); }
+  .ticket-sheet .milestones { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  .ticket-sheet .typed-list div { grid-template-columns: minmax(110px, 40%) 1fr; }
+}
+
+/* Cobro en pesos */
+.cashout { border: 0; border-top: 1px solid var(--ink); padding: var(--space-3) 0 0; margin: var(--space-4) 0 var(--space-3); }
+.cashout h3 { margin: 0 0 var(--space-2); font-size: clamp(26px, 3vw, 36px); font-weight: 800; letter-spacing: -.04em; }
+.cashout-form label { font: 500 14px var(--type); }
+.cashout-form textarea, .cashout-form input { border: 0; border-bottom: 1px solid var(--ink); background: transparent; padding: 8px 0; }
+.cashout-badge { font-family: var(--type); }
+
+/* Video de la portada: miniatura hasta el clic */
+.land-demo-poster { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: var(--tint); cursor: pointer; }
+.land-demo-poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.land-demo-play { position: absolute; left: 50%; top: 50%; width: 72px; height: 72px; transform: translate(-50%, -50%); background: var(--accent); }
+.land-demo-play::after { content: ""; position: absolute; left: 28px; top: 20px; border-style: solid; border-width: 16px 0 16px 26px; border-color: transparent transparent transparent var(--on-accent); }
+.land-demo-poster:hover .land-demo-play { background: var(--accent-dark); }
+
+/* Footer: boletín integrado y wordmark de cierre */
+.foot .nl-form { width: 100%; max-width: none; margin: 0 0 var(--space-3); padding: var(--space-3) 0; background: transparent; border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); box-shadow: none; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 8px var(--space-4); align-items: end; }
+.foot .nl-form .nl-title { grid-column: 1; font-size: clamp(24px, 2.6vw, 36px); font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+.foot .nl-title svg { display: none; }
+.foot .nl-form .nl-description { grid-column: 1; margin: 0; }
+.foot .nl-row { grid-column: 2; grid-row: 1; display: grid; gap: 4px; align-items: end; }
+.foot .nl-form .nl-label { grid-column: 1 / -1; }
+.foot .nl-form .nl-input { border: 0; border-bottom: 1px solid var(--ink); background: transparent; padding: 10px 0; }
+.foot .nl-actions { grid-column: 2; grid-row: 2; justify-self: start; margin: 8px 0 0; }
+.foot .nl-btn { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.foot .nl-btn:hover:not(:disabled), html.dark .foot .nl-btn, html.dark .foot .nl-btn:hover:not(:disabled) { background: var(--accent-dark); border-color: var(--accent-dark); }
+.foot .nl-form .nl-status { grid-column: 2; margin: 0; text-align: left; }
+.foot-word { margin: var(--space-4) 0 0; font-size: clamp(64px, 17vw, 240px); font-weight: 800; letter-spacing: -.06em; line-height: 1; color: var(--ink); }
+@media (max-width: 760px) {
+  .foot .nl-form { grid-template-columns: 1fr; }
+  .foot .nl-row { grid-column: 1; grid-row: auto; grid-template-columns: 1fr; }
+  .foot .nl-actions { grid-column: 1; grid-row: auto; }
+}
+
+/* Sin cajas con borde: páginas y bloques legales con líneas finas */
+.sheet { border: 0; background: transparent; box-shadow: none; }
+.sheet.settings, .sheet.create, .sheet.letter, .sheet.dir-head, .sheet.post, .sheet.ed, .sheet.blog-head { border: 0; background: transparent; }
+.legal-part .sheet { padding-left: 0; padding-right: 0; }
+.legal-ver, .terms-locked, .artist-terms, .terms-preview { border: 0; border-top: 1px solid var(--line); background: transparent; padding-left: 0; padding-right: 0; }
+.legal-ver { border-bottom: 1px solid var(--line); }
+.foot .nl-title svg { display: none; }
+
+/* Logo junto a títulos: centrado con las mayúsculas y separado */
+h1:has(> .seal-mark), h2:has(> .seal-mark), h3:has(> .seal-mark), p.label:has(> .seal-mark), dd:has(> .seal-mark), .oc-brand:has(> .logo-mark) { display: flex; align-items: center; gap: 0.45em; }
+dd:has(> .seal-mark) { display: inline-flex; }
+.seal-mark { height: 0.75em; width: auto; margin: 0; vertical-align: middle; flex: none; align-self: center; }
+.ticket-sheet .seal-mark { display: inline-block; }
+.oc-brand .logo-mark { align-self: center; }
+
+/* Mobile Metro: tipografía protagonista, contenido de borde a borde */
+@media (max-width: 760px) {
+  .paper { padding-left: 16px; padding-right: 16px; }
+  main .sheet, main .longpage, .settings, .funds-head, .funds-sum, .funds-hist { max-width: none; padding-left: 0; padding-right: 0; margin-left: 0; margin-right: 0; }
+  .fx-img { margin-left: -16px; margin-right: -16px; }
+  .ex-track, .ex-fstrip, .ex-catnav { margin-right: -16px; padding-right: 16px; margin-left: -16px; padding-left: 16px; scroll-snap-type: x mandatory; }
+  .ex-track .ex-art { flex-basis: 68%; scroll-snap-align: start; }
+  .ex-fmain { flex-basis: 86%; }
+  .ex-fside { flex-basis: 70%; }
+  .ex-sechead h2, .ex-cat-side h2, .land-demo-head h2, .land-how h2, .fx-sec h2, .land-join h2 { font-size: clamp(36px, 11vw, 52px); font-weight: 800; letter-spacing: -.05em; line-height: .95; text-align: left; }
+  .ex-cat-side h2 { white-space: nowrap; }
+  .ex-pic, .ex-art, .ex-fmain, .ex-fside, .dcard, .acard { border: 0; box-shadow: none; }
+
+  .fx-dl > div, .typed-list div, .ticket dl div, .oc-registry > div, .kv > div, .terms > div, .ticket-sheet .typed-list div { display: grid; grid-template-columns: 1fr; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .fx-dl dt, .typed-list dt, .ticket dl dt, .oc-registry dt, .kv dt, .terms dt { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--soft); font-weight: 500; }
+  .fx-dl dd, .typed-list dd, .ticket dl dd, .oc-registry dd, .kv dd, .terms dd { margin: 0; text-align: left; width: 100%; font-size: 17px; }
+  .terms { grid-template-columns: 1fr; }
+  .ticket.fx-summary { border: 0; background: transparent; padding: 0; }
+  .official-cert { padding: 20px 16px; margin-left: -16px; margin-right: -16px; border-left: 0; border-right: 0; }
+}
+@media (max-width: 760px) {
+  .fx-img { width: calc(100% + 32px); max-width: none; }
+  .ex-homegrid { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 12px; margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; scrollbar-width: none; }
+  .ex-homegrid .ex-art { flex: 0 0 68%; scroll-snap-align: start; }
+  .dir-head h1.h, .profile h1, main h1.h { font-size: clamp(40px, 12vw, 56px); font-weight: 800; letter-spacing: -.05em; line-height: .95; }
+  .dcard-cover { margin-left: -16px; margin-right: -16px; width: calc(100% + 32px); max-width: none; }
+}
+@media (max-width: 760px) { .dcard { overflow: visible; } }
+@media (max-width: 760px) {
+  .foot-line .foot-info > * + *::before { content: none; margin: 0; }
+  .foot-line .foot-info > a:not(:last-child)::after { content: "·"; margin: 0 .55em; opacity: .65; }
+  .foot-line .foot-info { column-gap: 0; }
+  .foot-line .foot-info > a { margin-right: 1.1em; }
+  .foot-line .foot-info > a:not(:last-child) { margin-right: 0; }
+}
