@@ -13,6 +13,8 @@ import {
 const TW_API = "https://dev.api.trustlesswork.com";
 const PENDING_TTL = 900;
 
+import { anchorCertificate, finishCertificate, resolveDelivery, type StorageEnv } from "./storage";
+
 export interface TrustlessEnv {
   DB: D1Database;
   KV: D1KV;
@@ -21,6 +23,9 @@ export interface TrustlessEnv {
   TRUSTLESS_WORK_API_KEY?: string;
   TW_RESOLVER_SECRET?: string;
   CERT_CONTRACT_ID?: string;
+  MEDIA?: R2Bucket;
+  PINATA_JWT?: string;
+  STORAGE_ENV?: string;
 }
 export type TrustlessDeps = {
   sessionAddress: (req: Request) => Promise<string | null>;
@@ -285,16 +290,25 @@ class TrustlessService {
       });
     const approve = (i: number) =>
       this.buildOrLocal(() => this.tw.build("/escrow/multi-release/approve-milestone", { contractId: c, milestoneIndex: String(i), approver: signer }), () => buildLocally(signer, c, "approve_milestone", [u32v(i), addr(signer)]));
-    const evidence = () => encodeEvidence(field.text(b, "url", 500), field.text(b, "hash", 128));
+    const evidence = async () => {
+      const url = field.text(b, "url", 500), hash = field.text(b, "hash", 128);
+      try {
+        const fixed = await resolveDelivery(this.env as unknown as StorageEnv, url, hash);
+        return encodeEvidence(fixed.url, fixed.hash);
+      } catch (e) {
+        if (String((e as Error).message) === "hash_mismatch") throw new EscrowError("bad_request", "hash_mismatch");
+        throw e;
+      }
+    };
     let label: TxLabel = op, xdr: string;
     switch (op) {
       case "fund": xdr = await this.buildOrLocal(() => this.tw.build("/escrow/multi-release/fund-escrow", { contractId: c, signer, amount: toUnits(BigInt(rec.total)) }), async () => buildLocally(signer, c, "fund_escrow", [addr(signer), await escrowScVal(c), nativeToScVal(BigInt(rec.total), { type: "i128" })])); break;
       case "approveBudget": xdr = await approve(MILESTONE.budget); break;
       case "approveJpg": xdr = await approve(MILESTONE.jpg); break;
       case "accept": xdr = await status_(MILESTONE.budget, MS_STATUS.accepted); break;
-      case "sketches": xdr = await status_(MILESTONE.sketches, MS_STATUS.delivered, evidence()); break;
-      case "jpg": xdr = await status_(MILESTONE.jpg, MS_STATUS.delivered, evidence()); break;
-      case "finals": xdr = await status_(MILESTONE.finals, MS_STATUS.delivered, evidence()); break;
+      case "sketches": xdr = await status_(MILESTONE.sketches, MS_STATUS.delivered, await evidence()); break;
+      case "jpg": xdr = await status_(MILESTONE.jpg, MS_STATUS.delivered, await evidence()); break;
+      case "finals": xdr = await status_(MILESTONE.finals, MS_STATUS.delivered, await evidence()); break;
       case "approveSketches": xdr = await approve(MILESTONE.sketches); break;
       case "approveFinals": xdr = await approve(MILESTONE.finals); break;
       case "dispute": {
@@ -401,14 +415,19 @@ class TrustlessService {
       return { label: `resolve${step.index as 0 | 1 | 2 | 3}`, hash: await this.signAndSubmit(xdr, this.resolver) };
     }
     const fin = decodeEvidence(ms[MILESTONE.finals].evidence);
+    const anchored = await anchorCertificate(this.env as unknown as StorageEnv, this.env.CERT_CONTRACT_ID!, {
+      commissionId: rec.id, escrow: c, artist: rec.artist, collector: rec.collector, title: rec.title,
+      url: fin.url, hash: fin.hash, txs: { ...rec.txs } as Record<string, string>, amount: String(rec.total), royaltyBps: rec.royaltyBps,
+    }).catch((e) => { console.warn("anchor failed", String(e).slice(0, 160)); return { url: fin.url, hash: fin.hash, certId: 0, ref: null }; });
     const r = await invokeContract(this.env.CERT_CONTRACT_ID!, this.operator, "mint", [
       nativeToScVal(rec.id, { type: "u32" }), nativeToScVal(c, { type: "string" }),
       new Address(rec.collector).toScVal(), new Address(rec.artist).toScVal(), new Address(USDC_SAC).toScVal(),
-      nativeToScVal(rec.title, { type: "string" }), nativeToScVal(fin.url, { type: "string" }),
-      nativeToScVal(fin.hash, { type: "string" }), nativeToScVal(BigInt(rec.total), { type: "i128" }),
+      nativeToScVal(rec.title, { type: "string" }), nativeToScVal(anchored.url, { type: "string" }),
+      nativeToScVal(anchored.hash, { type: "string" }), nativeToScVal(BigInt(rec.total), { type: "i128" }),
       nativeToScVal(rec.royaltyBps, { type: "u32" }),
     ]);
     rec.certId = Number(r.value);
+    await finishCertificate(this.env as unknown as StorageEnv, this.env.CERT_CONTRACT_ID!, rec.certId, anchored.ref).catch((e) => console.warn("cert ref failed", String(e).slice(0, 160)));
     return { label: "mint", hash: r.hash };
   }
 

@@ -10,8 +10,9 @@ import { askOwnListed } from "../src/newsletter";
 import { blogApi, blogHtml, isBlogAdmin } from "./blog";
 import { getContact, sendEventMails, setContact } from "./mail";
 import { gaianApi, isGaianOrderXdr } from "./gaian";
+import { certificateStorage, ipfsPreview, prepareOwnFinals, settleOwnCertificate, storeOriginal, ORIGINAL_MAX_BYTES, type StorageEnv } from "./storage";
 
-interface Env extends TrustlessEnv { ASSETS: Fetcher; FAUCET_SECRET: string; DB: D1Database; KV: D1KV; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; PUBLIC_BASE_URL?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; NEWSLETTER_SITE_SECRET?: string; RESEND_API_KEY?: string; MAIL_DRY_RUN?: string; GAIAN_KEY?: string; GAIAN_SECRET?: string; GAIAN_BASE_URL?: string; }
+interface Env extends TrustlessEnv { ASSETS: Fetcher; FAUCET_SECRET: string; DB: D1Database; KV: D1KV; MEDIA: R2Bucket; GOOGLE_CLIENT_ID?: string; PUBLIC_BASE_URL?: string; WALLET_KEY?: string; VAPID_PUBLIC?: string; VAPID_JWK?: string; EMAIL?: { send: (m: any) => Promise<any> }; EMAIL_FROM?: string; NEWSLETTER_SITE_SECRET?: string; RESEND_API_KEY?: string; MAIL_DRY_RUN?: string; GAIAN_KEY?: string; GAIAN_SECRET?: string; GAIAN_BASE_URL?: string; PINATA_JWT?: string; STORAGE_ENV?: string; }
 type Session = { address?: string; email?: string; username?: string; name?: string; kind?: "wallet" | "google" | "password" };
 
 const USDC = new Asset("USDC", USDC_ISSUER);
@@ -964,6 +965,51 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     }
   }
 
+  if (p === "/api/upload/original" && method === "POST") {
+    const s = await getSession(req, env);
+    if (!s) return json({ error: "login" }, 401);
+    const len = Number(req.headers.get("content-length") || 0);
+    if (len > ORIGINAL_MAX_BYTES) return json({ error: "too_big", limit: ORIGINAL_MAX_BYTES }, 413);
+    const body = await req.arrayBuffer();
+    const who = (s.address || s.email || "x").replace(/[^a-zA-Z0-9]/g, "").slice(0, 12).toLowerCase();
+    let name = ""; try { name = decodeURIComponent(req.headers.get("x-file-name") || ""); } catch { }
+    const r = await storeOriginal(env as StorageEnv, who, body, req.headers.get("x-sha256") || "", name, req.headers.get("x-preview-url") || "");
+    return json(r.body, r.status);
+  }
+  if (p === "/api/storage/finals" && method === "POST") {
+    const s = await getSession(req, env);
+    if (!s) return json({ error: "login" }, 401);
+    const b: any = await req.json().catch(() => ({}));
+    const id = Number(b.id), url = String(b.url || "").slice(0, 500), hash = String(b.hash || "").slice(0, 128);
+    if (!Number.isInteger(id) || id <= 0 || !url) return json({ error: "bad_request" }, 400);
+    try {
+      if (isTrustlessId(id)) {
+        const { resolveDelivery } = await import("./storage");
+        return json(await resolveDelivery(env as StorageEnv, url, hash));
+      }
+      return json(await prepareOwnFinals(env as StorageEnv, id, url, hash));
+    } catch (e) {
+      if (String((e as Error).message) === "hash_mismatch") return json({ error: "hash_mismatch" }, 400);
+      throw e;
+    }
+  }
+  if (p === "/api/storage/settled" && method === "POST") {
+    const b: any = await req.json().catch(() => ({}));
+    const id = Number(b.id);
+    if (Number.isInteger(id) && id > 0 && !isTrustlessId(id)) await settleOwnCertificate(env as StorageEnv, id).catch(() => {});
+    return json({ ok: true });
+  }
+  {
+    const m = p.match(/^\/api\/storage\/certificate\/(C[A-Z2-7]{55})\/(\d+)$/);
+    if (m && method === "GET") {
+      const r = await certificateStorage(env as StorageEnv, m[1], Number(m[2]));
+      return r ? json(r) : json({ error: "not_found" }, 404);
+    }
+  }
+  if (p === "/api/storage/preview" && method === "GET") {
+    const r = await ipfsPreview(env as StorageEnv, url.searchParams.get("cid") || "");
+    return r ? json(r) : json({ error: "not_found" }, 404);
+  }
   if (p === "/api/upload" && method === "POST") {
     const s = await getSession(req, env);
     if (!s) return json({ error: "login" }, 401);

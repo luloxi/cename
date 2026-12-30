@@ -947,14 +947,31 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, toast, busy, setupD
 function useNow() { const [n, setN] = useState(Date.now()); useEffect(() => { const x = setInterval(() => setN(Date.now()), 1000); return () => clearInterval(x); }, []); return n; }
 function fmtLeft(t: T, ms: number) { const s = Math.max(0, Math.floor(ms / 1000)); const m = Math.floor(s / 60); if (s >= 86400) { const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600); return `${t.days(d)}${h ? ` ${t === DICTS.en ? "and" : "y"} ${h} h` : ""}`; } return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m}:${String(s % 60).padStart(2, "0")}`; }
 
+const ipfsCid = (u: string) => (u.startsWith("ipfs://") ? u.slice(7).split(/[/?#]/)[0] : "");
+const gatewayUrl = (u: string) => "https://gateway.pinata.cloud/ipfs/" + ipfsCid(u);
+function useIpfsPreview(u: string) {
+  const [p, setP] = useState("");
+  useEffect(() => {
+    const cid = ipfsCid(u || "");
+    setP("");
+    if (!cid) return;
+    let gone = false;
+    API.getIpfsPreview(cid).then((r) => { if (!gone && r?.preview) setP(r.preview); }).catch(() => {});
+    return () => { gone = true; };
+  }, [u]);
+  return p;
+}
+
 const isImg = (u: string) => /^(https?:\/\/.+|\/media\/.+|\/katho\/.+)\.(webp|png|jpe?g|gif|avif)(\?.*)?$/i.test(u);
 function WorkPreview({ url, alt, label }: { url: string; alt: string; label?: string }) {
+  const ipfsView = useIpfsPreview(url);
   if (!url) return null;
+  const shown = ipfsCid(url) ? ipfsView : url;
   return (
     <figure className="preview">
       {label && <p className="label">{label}</p>}
-      {isImg(url) && <img src={url} alt={alt} loading="lazy" />}
-      <figcaption className="small wrap">{/^https?:/.test(url) ? <a href={url} target="_blank" rel="noreferrer">{url}</a> : url}</figcaption>
+      {isImg(shown) && <img src={shown} alt={alt} loading="lazy" />}
+      <figcaption className="small wrap">{ipfsCid(url) ? <a href={gatewayUrl(url)} target="_blank" rel="noreferrer">{url}</a> : /^https?:/.test(url) ? <a href={url} target="_blank" rel="noreferrer">{url}</a> : url}</figcaption>
     </figure>
   );
 }
@@ -965,17 +982,31 @@ function DeliverForm({ t, busy, label, intro, onSend, run, dnda }: any) {
   const [url, setUrl] = useState("");
   const [hash, setHash] = useState("");
   const [reg, setReg] = useState("");
+  const [fileErr, setFileErr] = useState("");
   const onFile = async (e: any) => {
     const f: File | undefined = e.target.files?.[0]; if (!f) return;
-    setHash("sha256:" + (await S.sha256(await f.arrayBuffer())));
-    if (f.type.startsWith("image/")) await run(t.uploading, async () => setUrl(location.origin + (await API.upload(f))));
-    else if (!url) setUrl(f.name);
+    setFileErr("");
+    const hex = await S.sha256(await f.arrayBuffer());
+    setHash("sha256:" + hex);
+    await run(t.uploading, async () => {
+      let preview = "";
+      if (f.type.startsWith("image/")) { preview = location.origin + (await API.upload(f)); setUrl(preview); }
+      try {
+        const saved = await API.uploadOriginal(f, hex, preview);
+        setHash("sha256:" + saved.sha256);
+        if (!preview) setUrl(location.origin + saved.url);
+      } catch (e: any) {
+        setFileErr(e?.message || String(e));
+        throw e;
+      }
+    }).catch(() => {});
   };
   return (
-    <form className="form" onSubmit={(e) => { e.preventDefault(); onSend(url.trim(), hash || "url:" + url.trim(), reg.trim()); }}>
+    <form className="form" onSubmit={(e) => { e.preventDefault(); onSend(url.trim(), hash, reg.trim()); }}>
       <p>{intro}</p>
       <label>{t.workLink}<input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" required /></label>
       <label className="file">{t.fileOpt}<input type="file" accept="image/*,application/pdf,application/zip" onChange={onFile} /></label>
+      {fileErr && <p className="small bad" role="alert">{fileErr}</p>}
       {hash && (
         <details className="tech-details">
           <summary>{t.fileFingerprintOk}</summary>
@@ -1094,7 +1125,8 @@ function Ticket({ id, t, signer, run, setToast, toast, tick, busy, demo, nameOf,
               onSend={(u: string, h: string) => step(t.sending, () => escrow.deliverJpg(signer, id, u, h), t.jpgSent, "jpg")} />}
             {(st === 4 || st === 5) && <DeliverForm t={t} run={run} busy={busy} dnda intro={st === 5 ? t.finalsWait : t.finalsText} label={st === 5 ? t.resendFinals : t.sendFinals}
               onSend={(u: string, h: string, reg: string) => step(t.sending, async () => {
-                const r = await escrow.deliverFinals(signer, id, u, h);
+                const pre = await API.prepareFinals(id, u, h).catch((e) => { if (e?.code === "hash_mismatch") throw e; return { url: u, hash: h }; });
+                const r = await escrow.deliverFinals(signer, id, pre.url || u, pre.hash || h);
                 if (reg) { const m = await API.me(); if (m.session?.address !== signer.address) await API.loginWallet(signer); await API.postJournal(id, { kind: "registry", text: reg }); }
                 return r;
               }, t.finalsSent, "finals")} />}
@@ -1105,7 +1137,7 @@ function Ticket({ id, t, signer, run, setToast, toast, tick, busy, demo, nameOf,
           </>)}
           {isCollector && st === 5 && (<>
             <p>{t.approveText(aName, usd(inEscrow))}</p>
-            <button className="btn ink wide" disabled={!!busy} onClick={() => step(t.approving, () => escrow.approve(signer, id), t.approved(aName), "cert")}>{t.approveBtn}</button>
+            <button className="btn ink wide" disabled={!!busy} onClick={() => step(t.approving, async () => { const r = await escrow.approve(signer, id); await API.storageSettled(id); return r; }, t.approved(aName), "cert")}>{t.approveBtn}</button>
           </>)}
           {isCollector && open && (expired
             ? <><p>{c.released > 0n ? t.partialRefundText(usd(inEscrow), usd(c.released), aName) : t.refundText(usd(inEscrow))}</p>
@@ -1149,6 +1181,14 @@ function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: 
   const [verifyOn, setVerifyOn] = useState(CONTRACT_ID);
   useEffect(() => { escrow.certContract(id).then(setVerifyOn).catch(() => {}); }, [id]);
   const [escrowId, setEscrowId] = useState("");
+  const [stored, setStored] = useState<API.CertStorage | null>(null);
+  const ipfsView = useIpfsPreview(c?.work_url || "");
+  useEffect(() => {
+    setStored(null);
+    if (!c) return;
+    const chainId = id > 100000 ? id - 100000 : c.id > 100000 ? c.id - 100000 : id;
+    escrow.certContract(id).then((cc) => API.getCertStorage(cc, chainId)).then((r) => setStored(r)).catch(() => {});
+  }, [c, id]);
   useEffect(() => { setEscrowId(""); escrow.certContract(id).then((cc) => id > 100000 ? S.certEscrow(cc, id - 100000) : cc).then((e) => setEscrowId(e || "")).catch(() => {}); }, [id]);
   useEffect(() => { if (c && !c.registry) API.getJournal(c.commission_id).then((es) => { const r = es.filter((e) => e.kind === "registry").pop(); if (r) setReg((v) => v || r.text); }).catch(() => {}); }, [c?.commission_id]);
   if (c === undefined) return <section className="sheet"><p className="mono">{t.loading}</p></section>;
@@ -1169,7 +1209,7 @@ function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: 
         <h1 className="oc-title">{t.ocTitle}</h1>
         <p className="oc-cert-text">{t.certText(nameOf(c.artist), nameOf(c.collector), fecha(d), usd(c.amount), c.royalty_bps / 100)}</p>
         <div className="oc-main">
-          <figure>{isImg(c.work_url) ? <img src={c.work_url} alt={work} /> : <a href={c.work_url} target="_blank" rel="noreferrer">{c.work_url}</a>}</figure>
+          <figure>{(() => { const shown = ipfsCid(c.work_url) ? (ipfsView || stored?.preview || "") : c.work_url; return isImg(shown) ? <img src={shown} alt={work} /> : ipfsCid(c.work_url) ? <a href={gatewayUrl(c.work_url)} target="_blank" rel="noreferrer">{c.work_url}</a> : <a href={c.work_url} target="_blank" rel="noreferrer">{c.work_url}</a>; })()}</figure>
           <dl className="oc-registry">
             <div><dt>{t.ocWork}</dt><dd>{work}</dd></div>
             {medium && <div><dt>{t.ocMedium}</dt><dd>{medium}</dd></div>}
@@ -1190,6 +1230,8 @@ function Cert({ id, t, signer, run, setToast, tick, busy, nameOf, resolve, P }: 
               <div><dt>{t.ocNetwork}</dt><dd>{t.ocTestnet}</dd></div>
               <div><dt>{t.ocContract}</dt><dd><a className="oc-mono" href={accLink(verifyOn)} target="_blank" rel="noreferrer">{verifyOn}</a></dd></div>
               <div><dt>{t.ocHash}</dt><dd><span className="oc-mono">{c.work_hash.replace(/cename\.lulox\.com\.ar/gi, "cename.com.ar")}</span></dd></div>
+              {ipfsCid(c.work_url) && <div><dt>IPFS</dt><dd><a className="oc-mono" href={gatewayUrl(c.work_url)} target="_blank" rel="noreferrer">{c.work_url}</a></dd></div>}
+              {stored?.original && stored.original !== c.work_url && <div><dt>IPFS</dt><dd><a className="oc-mono" href={"https://gateway.pinata.cloud/ipfs/" + stored.original.slice(7)} target="_blank" rel="noreferrer">{stored.original}</a></dd></div>}
               {(escrowId || (cm?.escrow && cm.artist === c.artist && cm.collector === c.collector)) && <div><dt>{t.ocEscrow}</dt><dd><a className="oc-mono" href={accLink(escrowId || cm!.escrow!)} target="_blank" rel="noreferrer">{escrowId || cm?.escrow}</a></dd></div>}
             </dl>
           </div>

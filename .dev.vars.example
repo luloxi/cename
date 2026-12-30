@@ -80,3 +80,6 @@ EMAIL_FROM=
 RESEND_API_KEY=
 # Set to 1 to log emails instead of sending them
 MAIL_DRY_RUN=
+
+# Pinata JWT for pinning originals and certificate metadata to IPFS. Without it, files stay in R2 only.
+PINATA_JWT=

@@ -71,6 +71,8 @@ Wrangler reads local values from `.dev.vars`. For a Cloudflare deployment, store
 | `NEWSLETTER_SITE_SECRET` | Checks whether a signed-in user is subscribed to the newsletter. Without it, that check reports the user as not subscribed. The subscription form still posts to the external newsletter service. |
 | `VAPID_PUBLIC`, `VAPID_JWK` | Web push key pair. If either is missing, no web push notifications are sent. The public key is set in `wrangler.jsonc`, so replace both if you generate your own pair. |
 | `GOOGLE_CLIENT_ID` | Google OAuth client ID, set in `wrangler.jsonc`. If removed entirely, Google sign-in is disabled. |
+| `PINATA_JWT` | Optional Pinata JWT with upload permission. When set, the Worker pins each delivered original and the certificate metadata JSON to IPFS and writes `ipfs://<CID>` of the metadata in the certificate. Without it, originals stay in R2 only and the certificate keeps the delivery URL. |
+| `STORAGE_ENV` | Prefix for original files in the shared R2 bucket, set in `wrangler.jsonc` (`prod`, `staging`, `staging-tw`). Keeps production and staging files apart. |
 | `PUBLIC_BASE_URL` | Public URL used for links and metadata. Defaults to [https://cename.com.ar](https://cename.com.ar). |
 | `EMAIL`, `EMAIL_FROM` | Cloudflare email sending binding and sender address. `EMAIL` is not configured in `wrangler.jsonc`. Unless both are set, no email notifications are sent. |
 
@@ -104,6 +106,7 @@ The following 20 commits were made between December 14 and December 28, 2026. [C
 - **Explore (`/explorar`).** Commission offers from all artists, featured offers, rows by category, search and filters. `/mercado` and `/marketplace` redirect to `/explorar`, and their old artists tab redirects to `/artistas`. Each artist's royalty is shown in the list.
 - **Gaian sandbox cash-out.** Artists request an ARS quote from an Argentine QR code or a test QR, sign a testnet USDC payment and follow the order.
 - **Fees and disputes.** A paymaster sponsors network fees with fee-bump transactions. The Trustless Work fee was set to 4% plus 0.3%, and a public disputes page was added.
+- **Originals and IPFS.** Each delivery keeps the original file (image, PDF or ZIP) in R2 next to the 1400 px WebP preview. The Worker checks the sha256 of the original, so the certificate stores a real `sha256:` hash instead of `url:` plus a link. With `PINATA_JWT`, the original and a metadata JSON of the certificate (commission, escrow, parties, sha256, `ipfs://` of the original, stage transactions and environment) are pinned to IPFS through Pinata, and the certificate minted on-chain stores `ipfs://<CID>` of the metadata. R2 stays as the cache that serves the preview. Originals are stored under a prefix per environment, because production and staging share the R2 bucket.
 - **Interface and reliability.** Updates to the landing page, English and Spanish copy, newsletter card, escrow error handling and static asset builds. The Soroban contract had only comments removed during this period.
 
 Commits from `git log --since=2026-12-14`, with dates in Argentina time (UTC-3):
@@ -121,7 +124,7 @@ Commits from `git log --since=2026-12-14`, with dates in Argentina time (UTC-3):
 - 2026-12-22, [`3b79d17`](https://github.com/luloxi/cename/commit/3b79d17): Simplify the interface for artists (#2)
 - 2026-12-22, [`0dab7b9`](https://github.com/luloxi/cename/commit/0dab7b9): Improve landing video subtitles and widen the desktop layout (#1)
 - 2026-12-21, [`db9ecbc`](https://github.com/luloxi/cename/commit/db9ecbc): Change asset hashes to restore correct content types in Cloudflare
-- 2026-12-21, [`b76bf4d`](https://github.com/luloxi/cename/commit/b76bf4d): Rename Freighter to Varial in user-facing text
+- 2026-12-21, [`b76bf4d`](https://github.com/luloxi/cename/commit/b76bf4d): Use the name Varial for the Stellar wallet in user-facing text
 - 2026-12-20, [`5f3daaa`](https://github.com/luloxi/cename/commit/5f3daaa): Shorten the README and remove code comments
 - 2026-12-20, [`7c7eb1c`](https://github.com/luloxi/cename/commit/7c7eb1c): Use [cename.com.ar](https://cename.com.ar) as the main domain
 - 2026-12-20, [`e4bd393`](https://github.com/luloxi/cename/commit/e4bd393): Restore the original landing page hero
@@ -156,6 +159,10 @@ Earlier transactions, before Full Orbit (November 28, 2026):
 - **Refunds and disputes depend on CENAME's resolver.** In Trustless Work, CENAME controls the resolver key. The CENAME team resolves disputes under the [dispute rules](https://cename.com.ar/disputas). The operator, also controlled by CENAME, releases approved Trustless Work milestones and mints the certificate in a separate transaction.
 - **Embedded wallets are custodial.** For Google and password accounts, the Worker creates and stores testnet wallet keys in D1, encrypted with `WALLET_KEY`, and signs transactions for the user. Users can connect their own wallet instead.
 - **Royalties are informational.** The contract stores the suggested royalty as `royalty_bps`, and `royalty_info` only calculates an amount. Transferring a certificate does not collect a royalty. Secondary resale has not been built, and the marketplace only lists primary commissions.
+
+## Roadmap
+
+**Roadmap: non-custodial accounts.** Today, Google sign-in creates an embedded wallet managed by CENAME. Next, we are moving to passkey-based OpenZeppelin Smart Accounts on Soroban, so every user holds their own keys, while Varial and other Stellar wallets keep working. Existing accounts will be migrated: each user signs in once, creates a passkey, and their funds and certificates move to their own smart account.
 
 ## Credits
 

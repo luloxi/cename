@@ -168,3 +168,23 @@ export async function uploadBlogImage(file: File, opts: { max: number; type: "im
   if (!r?.ok || !j.url) throw new ApiError(err(r ? String(j.error || "upload") : "network"), String(j.error || "upload"));
   return j.url as string;
 }
+
+export type OriginalSaved = { sha256: string; url: string; cid: string | null; ipfs: string | null; type: string; size: number };
+export async function uploadOriginal(file: File, sha256: string, preview = ""): Promise<OriginalSaved> {
+  if (file.size > 25 * 1024 * 1024) throw new ApiError(err("too_big"), "too_big");
+  let r: Response;
+  try {
+    r = await fetch("/api/upload/original", {
+      method: "POST", credentials: "same-origin", body: file,
+      headers: { "content-type": "application/octet-stream", "x-sha256": sha256, "x-file-name": encodeURIComponent(file.name || ""), "x-preview-url": preview },
+    });
+  } catch { throw new ApiError(err("network"), "network"); }
+  const j: any = await r.json().catch(() => ({}));
+  if (!r.ok) { const code = String(j.error || "upload"); throw new ApiError(err(["bad_type", "too_big", "login"].includes(code) ? code : "upload"), code); }
+  return j as OriginalSaved;
+}
+export const prepareFinals = (id: number, url: string, hash: string) => call<{ url: string; hash: string }>("/api/storage/finals", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, url, hash }) });
+export const storageSettled = (id: number) => call("/api/storage/settled", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) }).catch(() => null);
+export type CertStorage = { sha256: string; metadata: string | null; original: string | null; preview: string; originalUrl: string; gateway: string | null; environment: string };
+export const getCertStorage = (contract: string, certId: number) => call<CertStorage>(`/api/storage/certificate/${contract}/${certId}`).catch(() => null);
+export const getIpfsPreview = (cid: string) => call<{ preview: string; sha256: string; original: string | null; originalUrl: string }>(`/api/storage/preview?cid=${encodeURIComponent(cid)}`).catch(() => null);

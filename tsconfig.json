@@ -27,6 +27,7 @@
     "src/**/*.test.ts",
     "worker/blog.test.ts",
     "worker/gaian.test.ts",
-    "worker/paymaster.test.ts"
+    "worker/paymaster.test.ts",
+    "worker/storage.test.ts"
   ]
 }
