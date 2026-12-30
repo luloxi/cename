@@ -720,3 +720,5 @@ main:has(> .hero:not(.create-hero)) .linkhub { padding-top: var(--space-1); }
 @media (max-width: 359px) {
   .modal.login .btn.login-wallet { padding-inline: var(--space-1); font-size: 14px; }
 }
+.modal.login { grid-template-columns: minmax(0, 1fr); }
+.modal.login .gbtn { min-width: 0; max-width: 100%; overflow: hidden; }
