@@ -404,7 +404,10 @@ class TrustlessService {
   private async runStep(rec: TwRecord, ms: TwMilestone[], step: OperatorStep): Promise<{ label: TxLabel; hash: string }> {
     const c = rec.contractId;
     if (step.kind === "release") {
-      const xdr = await this.tw.build("/escrow/multi-release/release-milestone-funds", { contractId: c, milestoneIndex: String(step.index), releaseSigner: this.operator.publicKey() });
+      const xdr = await this.buildOrLocal(
+        () => this.tw.build("/escrow/multi-release/release-milestone-funds", { contractId: c, milestoneIndex: String(step.index), releaseSigner: this.operator.publicKey() }),
+        () => buildLocally(this.operator.publicKey(), c, "release_milestone_funds", [addr(this.operator.publicKey()), addr(this.operator.publicKey()), u32v(step.index)]),
+      );
       return { label: `release${step.index as 0 | 1 | 2 | 3}`, hash: await this.signAndSubmit(xdr, this.operator) };
     }
     if (step.kind === "resolve") {
@@ -434,7 +437,7 @@ class TrustlessService {
   private async signAndSubmit(xdr: string, kp: Keypair) {
     const tx = TransactionBuilder.fromXDR(xdr, Networks.TESTNET);
     tx.sign(kp);
-    await this.tw.submit(tx.toXDR());
+    await this.submitSponsored(tx.toXDR(), false);
     return Buffer.from(tx.hash()).toString("hex");
   }
 
