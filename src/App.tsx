@@ -21,6 +21,7 @@ import { NewsletterPrompt } from "./NewsletterModal";
 import { BlogRoute, isBlogPath } from "./Blog";
 import { CashOut } from "./CashOut";
 import { Funds } from "./Funds";
+import { HowItWorks, LandingSteps } from "./HowItWorks";
 import { cleanTerms, hashTerms, renderTerms } from "./terms";
 import { describeProblem } from "./profileProblem";
 import { coverOf, filterCards, kindLabel, kindsInUse, orderCards, priceFrom, type DirCard } from "./directory";
@@ -45,6 +46,7 @@ if (/^\/(mercado|marketplace)\/?$/.test(location.pathname)) { const q = new URLS
   if (legacy[p]) location.replace("/legal" + location.search + (location.hash && location.hash !== "#" ? location.hash : "#" + legacy[p]));
 }
 const isTerms = () => /^\/legal\/?$/.test(location.pathname);
+const isHow = () => /^\/(como-funciona|how-it-works)\/?$/.test(location.pathname);
 const infoPage = (): "dnda" | "token" | "mine" | "settings" | "funds" | "about" | "disputes" | null => {
   if (/^\/(fondos|funds)\/?$/.test(location.pathname)) return "funds"; const p = location.pathname.replace(/\/$/, ""); return p === "/disputas" || p === "/disputes" ? "disputes" : p === "/manual-dnda" ? "dnda" : p === "/tokenizacion" ? "token" : p === "/mis-encargos" ? "mine" : p === "/configuracion" || p === "/settings" ? "settings" : p === "/sobre" || p === "/about" || p === "/sobre-cename" ? "about" : null; };
 const scrollTop = () => window.scrollTo({ top: 0, left: 0, behavior: "instant" });
@@ -209,10 +211,10 @@ export default function App() {
   const dir = isDirectory();
   const blog = isBlogPath();
   const market = isMarket();
-  const landing = !create && !terms && !info && !dir && !blog && !market && !pathSlug() && location.pathname.replace(/\/$/, "") === "";
+  const landing = !isHow() && !create && !terms && !info && !dir && !blog && !market && !pathSlug() && location.pathname.replace(/\/$/, "") === "";
   const rootCert = landing && /^#\/certificado\/\d+/.test(location.hash);
   if (landing && !rootCert && /^#\/./.test(location.hash)) { location.replace(`/@${KATHO_SLUG}${location.search}${location.hash}`); }
-  const slug = create || terms || info || dir || blog || market || landing ? null : pathSlug() || KATHO_SLUG;
+  const slug = isHow() || create || terms || info || dir || blog || market || landing ? null : pathSlug() || KATHO_SLUG;
 
   const [demo, setDemo] = useState<Demo | null>(() => JSON.parse(localStorage.getItem("cename.demo") || "null"));
   const [role, setRole] = useState<"collector" | "artist">(() => (localStorage.getItem("cename.role") as any) || "collector");
@@ -229,6 +231,7 @@ export default function App() {
     addEventListener("keydown", k); document.addEventListener("click", c);
     return () => { removeEventListener("keydown", k); document.removeEventListener("click", c); };
   }, [menuOpen]);
+  const how = isHow();
   const goHow = (e: any) => {
     if (!landing) return;
     const el = document.getElementById("como-funciona");
@@ -368,7 +371,7 @@ export default function App() {
         <nav className={"top-links" + (menuOpen ? " open" : "")} id="menu" aria-label="CENAME">
           <a className={"top-nav" + (market ? " on" : "")} href="/explorar" aria-current={market ? "page" : undefined}>{t.mkNav}</a>
           <a className={"top-nav" + (dir ? " on" : "")} href="/artistas" aria-current={dir ? "page" : undefined}>{t.dirNav}</a>
-          <a className="top-nav" href="/#como-funciona" onClick={goHow}>{t.howNav}</a>
+          <a className={"top-nav" + (how ? " on" : "")} href="/#como-funciona" onClick={goHow} aria-current={how ? "page" : undefined}>{t.howNav}</a>
           {!meState.session && !signer && <button type="button" className="top-nav top-login-m" disabled={!!busy} onClick={() => { setMenuOpen(false); openLogin(true); }}>{t.login}</button>}
         </nav>
         <div className="top-actions">
@@ -388,7 +391,7 @@ export default function App() {
       )}
       {busy && <div className="note busy" role="status"><span className="dots" />{busy}</div>}
       <main>
-        {landing && rootCert && sub.page === "cert" ? <Cert id={sub.id} {...ctx} /> : landing ? <Landing {...ctx} /> : blog ? <BlogRoute {...ctx} /> : market ? <Market t={t} lang={ctx.lang} /> : dir ? <Directory {...ctx} /> : terms ? <Legal t={t} /> : info === "about" ? <About t={t} /> : info === "disputes" ? <Disputes t={t} /> : info === "settings" ? <Settings {...ctx} /> : info === "funds" ? <Funds {...ctx} /> : info === "dnda" ? <DndaManual t={t} /> : info === "token" ? <Tokenization t={t} /> : info === "mine" ? <Mine {...ctx} /> : create ? <Create {...ctx} /> : !P.artist ? (
+        {how ? <HowItWorks lang={ctx.lang} /> : landing && rootCert && sub.page === "cert" ? <Cert id={sub.id} {...ctx} /> : landing ? <Landing {...ctx} /> : blog ? <BlogRoute {...ctx} /> : market ? <Market t={t} lang={ctx.lang} /> : dir ? <Directory {...ctx} /> : terms ? <Legal t={t} /> : info === "about" ? <About t={t} /> : info === "disputes" ? <Disputes t={t} /> : info === "settings" ? <Settings {...ctx} /> : info === "funds" ? <Funds {...ctx} /> : info === "dnda" ? <DndaManual t={t} /> : info === "token" ? <Tokenization t={t} /> : info === "mine" ? <Mine {...ctx} /> : create ? <Create {...ctx} /> : !P.artist ? (
           <section className="sheet"><p className="mono">{P.loading ? t.loading : t.notFoundProfile}</p>{!P.loading && <a href="/">{t.back}</a>}</section>
         ) : (<>
           {sub.page === "perfil" && <Profile {...ctx} />}
@@ -2343,12 +2346,7 @@ function Landing(ctx: any) {
       <CategoryIndex lang={lang} />
       <MarketStrip t={t} lang={lang} />
       <LandDemo t={t} lang={lang} />
-      <section className="ex home-section land-how" id="como-funciona">
-        <div className="ex-sechead"><h2>{t.landHowH}</h2></div>
-        <div className="land-process">
-          {t.landSteps.map(([h, p]: [string, string], i: number) => (<article key={i}><span className="land-step" aria-hidden>{String(i + 1).padStart(2, "0")}</span><div><h3>{h}</h3><p>{p}</p></div></article>))}
-        </div>
-      </section>
+      <LandingSteps lang={lang} title={t.landHowH} />
       <section className="land-join">
         <h2>{t.landJoinH}<br />{t.landJoinH2}</h2>
         <a className="ex-arrow under" href="/crear?artista=1">{t.landCtaArtist} <span aria-hidden>→</span></a>
