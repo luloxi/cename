@@ -38,7 +38,8 @@ export const escrow = {
   certContract: async (certId: number) => (await forId(certId)).certContract,
   get: async (id: number) => (await forId(id)).get(id),
   certificate: async (id: number) => (await forId(id)).certificate(id),
-  create: async (...a: Parameters<EscrowProvider["create"]>) => (await activeEscrow()).create(...a),
+  // Trustless Work rejects contract addresses (C...) as signer, so a passkey smart account commissions on the CENAME escrow.
+  create: async (...a: Parameters<EscrowProvider["create"]>) => (a[0]?.kind === "passkey" ? ownProvider : await activeEscrow()).create(...a),
   accept: async (...a: Parameters<EscrowProvider["accept"]>) => (await forId(a[1])).accept(...a),
   submitSketches: async (...a: Parameters<EscrowProvider["submitSketches"]>) => (await forId(a[1])).submitSketches(...a),
   approveSketches: async (...a: Parameters<EscrowProvider["approveSketches"]>) => (await forId(a[1])).approveSketches(...a),
