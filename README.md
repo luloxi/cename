@@ -93,47 +93,6 @@ pnpm test:contract
 
 The contract tests require Rust and Cargo 1.91 or later. The browser scripts in `scripts/` are optional and may require `pnpm exec playwright install chromium`. Some of those scripts default to the live app, so check their `BASE` value before running them.
 
-## What's built during Full Orbit (Dec 14 – Jan 1)
-
-### Before December 14, 2026
-
-CENAME started on November 28, 2026. Before Full Orbit, up to [`580e37c`](https://github.com/luloxi/cename/commit/580e37c), it already had artist profiles, Google, password and wallet sign-in, embedded testnet wallets, CENAME's own escrow, four-milestone Trustless Work escrow, refunds, certificates of origin, the artist directory, a blog and newsletter subscriptions. This includes 82 commits.
-
-### From December 14, 2026
-
-The following 20 commits were made between December 14 and December 28, 2026. [Compare all changes with the previous version](https://github.com/luloxi/cename/compare/580e37c...main).
-
-- **Funds (`/fondos`, `/funds`).** Available balance, totals for available, in-progress, collected and spent funds, a filterable history of sales and purchases, and a button to load test USDC.
-- **Explore (`/explorar`).** Commission offers from all artists, featured offers, rows by category, search and filters. `/mercado` and `/marketplace` redirect to `/explorar`, and their old artists tab redirects to `/artistas`. Each artist's royalty is shown in the list.
-- **Gaian sandbox cash-out.** Artists request an ARS quote from an Argentine QR code or a test QR, sign a testnet USDC payment and follow the order.
-- **Fees and disputes.** A paymaster sponsors network fees with fee-bump transactions. The Trustless Work fee was set to 4% plus 0.3%, and a public disputes page was added.
-- **Originals and IPFS.** Each delivery keeps the original file (image, PDF or ZIP) in R2 next to the 1400 px WebP preview. The Worker checks the sha256 of the original, so the certificate stores a real `sha256:` hash instead of `url:` plus a link. With `PINATA_JWT`, the original and a metadata JSON of the certificate (commission, escrow, parties, sha256, `ipfs://` of the original, stage transactions and environment) are pinned to IPFS through Pinata, and the certificate minted on-chain stores `ipfs://<CID>` of the metadata. R2 stays as the cache that serves the preview. Originals are stored under a prefix per environment, because production and staging share the R2 bucket.
-- **Interface and reliability.** Updates to the landing page, English and Spanish copy, newsletter card, escrow error handling and static asset builds. The Soroban contract had only comments removed during this period.
-- **December 30 additions.** Gallery/Explore redesign and `/legal` consolidation, transactional commission emails via the `MALITO_MAIL` service binding (`mailtox`/Resend), experimental OpenZeppelin passkey smart accounts (`PASSKEYS=on`, using CENAME's own escrow), ARS/USDC pricing and server-side quoting, and a public read-only MCP endpoint at `/mcp` and `/llms.txt`.
-
-Commits from `git log --since=2026-12-14`, with dates in Argentina time (UTC-3):
-
-- 2026-12-28, [`4f9aff0`](https://github.com/luloxi/cename/commit/4f9aff0): Newsletter subscription card with maximum email frequency in Spanish and English
-- 2026-12-24, [`6f32886`](https://github.com/luloxi/cename/commit/6f32886): Marketplace at `/mercado` with commission offers, category filters, artists and royalties
-- 2026-12-24, [`2c9cd62`](https://github.com/luloxi/cename/commit/2c9cd62): Align technical details on the Funds page
-- 2026-12-24, [`ccd56d8`](https://github.com/luloxi/cename/commit/ccd56d8): Funds page at `/fondos` with balances, history and test funds
-- 2026-12-24, [`6693fdf`](https://github.com/luloxi/cename/commit/6693fdf): Email, Instagram and X links in the footer
-- 2026-12-24, [`59d82a6`](https://github.com/luloxi/cename/commit/59d82a6): Landing page presentation video and subtitle notice
-- 2026-12-24, [`15224e6`](https://github.com/luloxi/cename/commit/15224e6): Raise sponsored transaction fees to meet Soroban requirements
-- 2026-12-24, [`afdabd1`](https://github.com/luloxi/cename/commit/afdabd1): Build escrow transactions directly when Trustless Work cannot find the escrow
-- 2026-12-24, [`e215d51`](https://github.com/luloxi/cename/commit/e215d51): Read new escrows directly from their contracts before Trustless Work indexes them
-- 2026-12-24, [`c4cd97f`](https://github.com/luloxi/cename/commit/c4cd97f): Handle the current Trustless Work deployment response and show errors next to the button
-- 2026-12-22, [`3b79d17`](https://github.com/luloxi/cename/commit/3b79d17): Simplify the interface for artists (#2)
-- 2026-12-22, [`0dab7b9`](https://github.com/luloxi/cename/commit/0dab7b9): Improve landing video subtitles and widen the desktop layout (#1)
-- 2026-12-21, [`db9ecbc`](https://github.com/luloxi/cename/commit/db9ecbc): Change asset hashes to restore correct content types in Cloudflare
-- 2026-12-21, [`b76bf4d`](https://github.com/luloxi/cename/commit/b76bf4d): Use the name Varial for the Stellar wallet in user-facing text
-- 2026-12-20, [`5f3daaa`](https://github.com/luloxi/cename/commit/5f3daaa): Shorten the README and remove code comments
-- 2026-12-20, [`7c7eb1c`](https://github.com/luloxi/cename/commit/7c7eb1c): Use [cename.com.ar](https://cename.com.ar) as the main domain
-- 2026-12-20, [`e4bd393`](https://github.com/luloxi/cename/commit/e4bd393): Restore the original landing page hero
-- 2026-12-20, [`385065e`](https://github.com/luloxi/cename/commit/385065e): Rename bundle chunks to republish static assets
-- 2026-12-20, [`d3bbc39`](https://github.com/luloxi/cename/commit/d3bbc39): Set the CENAME fee to 4%, add sponsored network fees and the disputes page
-- 2026-12-20, [`8689f76`](https://github.com/luloxi/cename/commit/8689f76): Add Argentine peso cash-out through the Gaian sandbox
-
 ## Contracts & transactions
 
 All on **Stellar testnet**.
@@ -187,7 +146,17 @@ To commission a piece, open the commission link returned by the tool and sign on
 
 ## Roadmap
 
-**Roadmap: non-custodial accounts.** Today, Google sign-in creates an embedded wallet managed by CENAME. Next, we are moving to passkey-based OpenZeppelin Smart Accounts on Soroban, so every user holds their own keys, while Varial and other Stellar wallets keep working. Existing accounts will be migrated: each user signs in once, creates a passkey, and their funds and certificates move to their own smart account.
+- **Mainnet.** Deploy the contracts and the app to Stellar mainnet with real USDC.
+- **Non-custodial accounts.** Move every account to passkey-based OpenZeppelin Smart Accounts on Soroban, so each user holds their own keys. Varial and other Stellar wallets keep working. Existing accounts sign in once, create a passkey, and their funds and certificates move to their own smart account. The old custodial keys are deleted after the migration.
+- **National and international payments.** Integrate on-ramp and off-ramp services so buyers can pay and artists can cash out in local currency, in Argentina and abroad.
+- **National and international shipping.** Ship physical pieces inside Argentina and to other countries, tracked from the commission.
+- **Rights in each country.** Link certificates to the copyright and resale rights of different countries.
+- **Decentralized disputes.** Integrate a dispute service like Kleros, alongside mediation and arbitration, so disputes stop depending on CENAME's resolver.
+- **Agent payments.** Let AI agents pay commissions with x402 on Stellar.
+- **Embeddable widget.** An API and a snippet so each artist can take commissions from their own website.
+- **Subscriptions.** Patreon-style subscriptions and a mail club for each artist.
+- **Private commissions.** Explore Midnight for commissions with private details.
+- **MetaMask.** Verify signing commissions with MetaMask end to end.
 
 ## Credits
 
