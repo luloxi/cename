@@ -1138,7 +1138,6 @@ function Ticket({ id, t, signer, run, setToast, toast, tick, busy, demo, nameOf,
           <div><dt>{t.deadline}</dt><dd>{st === 5 || st === 6 ? t.fulfilled : st === 7 || expired ? t.expiredLc : t.expiresIn(fmtLeft(t, left))}</dd></div>
           <div><dt>{t.royalties}</dt><dd>{c.royalty_bps / 100}%</dd></div>
           {c.escrow && <div><dt>{t.feeLabel}</dt><dd data-testid="fee-ticket">{t.feeValue}</dd></div>}
-          {c.escrow && <div><dt>{t.escrowAt}</dt><dd>{t.protectedPayHint}</dd></div>}
           {snap?.shipping === "coordinate" && <div className="full"><dt>{t.shipH}</dt><dd>{t.shipCoordNote}</dd></div>}
           {snap?.shipping === "none" && isPhysical({ title: c.title }) && <div><dt>{t.shipH}</dt><dd>{t.shipNo}</dd></div>}
         </dl>
@@ -1146,7 +1145,7 @@ function Ticket({ id, t, signer, run, setToast, toast, tick, busy, demo, nameOf,
           <details className="tech-details">
             <summary>{t.techDetails}</summary>
             <dl className="kv tech-kv">
-              <div><dt>{t.escrowAt}</dt><dd><a href={accLink(c.escrow)} target="_blank" rel="noreferrer">{t.setExplorer}</a></dd></div>
+              <div><dt>{t.escrowAt}</dt><dd>{t.protectedPayHint} · <a href={accLink(c.escrow)} target="_blank" rel="noreferrer">{t.setExplorer}</a></dd></div>
             </dl>
           </details>
         )}
@@ -1154,10 +1153,7 @@ function Ticket({ id, t, signer, run, setToast, toast, tick, busy, demo, nameOf,
           <details className="artist-terms">
             <summary>{t.termsAccepted}</summary>
             {snap.text && <div className="terms-preview-body">{snap.text.split(/\n\n+/).map((para: string, i: number) => <p key={i}>{para}</p>)}</div>}
-            <details className="tech-details nested">
-              <summary>{t.termsHashLabel}</summary>
-              <p className="terms-hash mono">{snap.hash}</p>
-            </details>
+            <p className="terms-hash mono small">{t.termsHashLabel}: {snap.hash}</p>
           </details>
         )}
         {isCollector && st === 6 && P?.artist?.slug && <p className="small"><a href={`/@${P.artist.slug}#resenas`}>{t.writeReview}</a></p>}

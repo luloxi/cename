@@ -381,36 +381,61 @@ main:has(.land) { padding-top:0; }
   .foot-contact .foot-prefs { flex: 1 0 100%; justify-content: flex-end; margin: 8px 0 4px; }
 }
 
-/* Encargo en curso: etapas, aprobación, vencimiento y disputa, estilo editorial */
-.ticket-sheet { max-width: 1120px; border: 0; background: transparent; box-shadow: none; padding: var(--space-4) 0 var(--space-6); }
-.ticket-sheet .between { align-items: baseline; padding-bottom: 12px; border-bottom: 1px solid var(--ink); }
-.ticket-sheet .between .mono { font-family: var(--type); font-size: 14px; letter-spacing: .04em; text-transform: uppercase; color: var(--soft); }
-.ticket-sheet .stamp { border: 0; padding: 0; transform: none; font: 500 14px var(--type); letter-spacing: .02em; color: var(--accent); }
-.ticket-sheet .date { margin: 12px 0 0; color: var(--soft); font-size: 14px; }
-.ticket-sheet .h { margin: 8px 0 16px; font-size: clamp(36px, 5vw, 64px); font-weight: 800; letter-spacing: -.05em; line-height: .95; }
-.ticket-sheet blockquote { margin: 0 0 var(--space-4); max-width: 60ch; font-size: 20px; }
-.ticket-sheet .label { margin: var(--space-4) 0 0; font-size: 14px; letter-spacing: .04em; text-transform: uppercase; color: var(--soft); }
+/* Encargo en curso: lectura compacta, sin barras innecesarias y contraste real en modo oscuro */
+.ticket-sheet { max-width: 760px; border: 0; background: transparent; box-shadow: none; padding: var(--space-3) 0 var(--space-6); }
+.ticket-sheet .between { align-items: baseline; flex-wrap: wrap; gap: 8px 16px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.ticket-sheet .between .mono { font-family: var(--type); font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--soft); }
+.ticket-sheet .stamp { border: 0; padding: 0; transform: none; font: 600 13px var(--type); letter-spacing: .02em; color: var(--accent); }
+.ticket-sheet .date { margin: 12px 0 0; text-align: left; color: var(--soft); font-size: 13px; }
+.ticket-sheet .h { margin: 6px 0 12px; font-size: clamp(28px, 4.2vw, 44px); font-weight: 800; letter-spacing: -.04em; line-height: 1.05; color: var(--ink); }
+.ticket-sheet blockquote { margin: 0 0 var(--space-3); padding: 0; border: 0; background: transparent; max-width: 62ch; font-size: 17px; line-height: 1.5; font-style: normal; color: var(--soft); }
+html.dark .ticket-sheet blockquote { background: transparent; color: var(--soft); }
+.ticket-sheet .label { margin: var(--space-3) 0 8px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--soft); }
 .ticket-sheet .seal-mark { display: none; }
-.ticket-sheet .milestones { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); margin: 12px 0 var(--space-4); border-top: 1px solid var(--ink); }
-.ticket-sheet .ms { border: 0; border-top: 3px solid transparent; background: transparent; padding: 16px 0 0; min-height: 0; gap: 4px; color: var(--ink); }
-.ticket-sheet .ms.done { border-top-color: var(--accent); background: transparent; color: var(--ink); }
-.ticket-sheet .ms.back { border-top-color: var(--line); }
-.ticket-sheet .ms-n { color: var(--accent); font-family: var(--type); font-size: 14px; }
-.ticket-sheet .ms b { font: 500 22px/1.1 var(--type); letter-spacing: -.03em; }
-.ticket-sheet .ms-stamp { position: static; border: 0; padding: 4px 0 0; transform: none; font: 500 14px var(--type); letter-spacing: 0; text-transform: none; animation: none; }
+.ticket-sheet .milestones { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 var(--space-3); padding: 0; border: 0; }
+.ticket-sheet .ms { border: 1px solid var(--line); border-top: 1px solid var(--line); background: transparent; padding: 12px 14px; min-height: 0; gap: 4px; color: var(--ink); }
+.ticket-sheet .ms.done { --ink: #191715; --soft: #625D55; --line: #D8D3C8; border-color: var(--accent); background: transparent; color: var(--ink); }
+html.dark .ticket-sheet .ms.done { --ink: #F3F0E8; --soft: #B7B0A5; --line: #403B35; border-color: var(--accent); background: rgba(238, 139, 120, .08); color: var(--ink); }
+.ticket-sheet .ms.back { border-color: var(--line); background: transparent; }
+.ticket-sheet .ms-n { color: var(--soft); font-family: var(--type); font-size: 12px; font-weight: 600; }
+.ticket-sheet .ms.done .ms-n { color: var(--accent); }
+.ticket-sheet .ms b { font: 600 16px/1.2 var(--type); letter-spacing: -.01em; color: var(--ink); }
+.ticket-sheet .ms .small { font-size: 13px; color: var(--soft); }
+.ticket-sheet .ms-stamp { position: static; border: 0; padding: 2px 0 0; transform: none; font: 600 12px var(--type); letter-spacing: 0; text-transform: none; animation: none; opacity: 1; color: var(--soft); }
 .ticket-sheet .ms.done .ms-stamp { color: var(--accent); }
-.ticket-sheet .typed-list { border-top: 1px solid var(--line); max-width: 860px; }
-.ticket-sheet .typed-list div { display: grid; grid-template-columns: minmax(140px, 34%) 1fr; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
-.ticket-sheet .typed-list dt { font-size: 14px; }
-.ticket-sheet .typed-list dd { text-align: left; font-weight: 400; }
-.ticket-sheet .perf { margin: var(--space-4) 0 var(--space-3); border-top: 1px solid var(--ink); }
-.ticket-sheet .next { max-width: 860px; }
-.ticket-sheet .next > p { font-size: 18px; }
-.ticket-sheet .ext, .ticket-sheet .journal { border-top: 1px solid var(--line); margin-top: var(--space-4); padding-top: var(--space-3); }
+.ticket-sheet .ms.back .ms-stamp { color: var(--accent); }
+.ticket-sheet .typed-list { border-top: 1px solid var(--line); max-width: none; gap: 0; }
+.ticket-sheet .typed-list div { display: grid; grid-template-columns: minmax(120px, 190px) minmax(0, 1fr); gap: 8px 24px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.ticket-sheet .typed-list dt { font-size: 13px; color: var(--soft); }
+.ticket-sheet .typed-list dd { text-align: left; font-weight: 500; color: var(--ink); }
+.ticket-sheet .typed-list .full { grid-template-columns: 1fr; gap: 4px; }
+.ticket-sheet .perf { height: 0; margin: var(--space-3) 0; background: none; border: 0; border-top: 1px solid var(--line); }
+.ticket-sheet .next { max-width: none; display: grid; gap: 12px; }
+.ticket-sheet .next > p { margin: 0; font-size: 16px; line-height: 1.5; }
+.ticket-sheet .ticket-links { margin: 16px 0 0; font-size: 14px; display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.ticket-sheet .tech-details, .ticket-sheet .artist-terms { margin-top: 12px; padding: 8px 0 0; border: 0; background: transparent; }
+.ticket-sheet .tech-details summary, .ticket-sheet .artist-terms summary { font-size: 14px; font-weight: 500; color: var(--soft); }
+.ticket-sheet .ext, .ticket-sheet .journal, .ticket-sheet .diary { border-top: 0; margin-top: var(--space-3); padding-top: 0; }
+.ticket-sheet .jlist { gap: 12px; }
+.ticket-sheet .j { border: 0; border-bottom: 1px solid var(--line); background: transparent; padding: 0 0 12px; }
+.ticket-sheet .diary-human { gap: 8px; font-size: 14px; color: var(--ink); }
+.ticket-sheet .switch button.on, html.dark .ticket-sheet .switch button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+/* Fix legacy dark-mode rule in styles.css that turned outline buttons dark-on-dark */
+html.dark .btn.rose, html.dark .btn.ghost, html.dark .btn.line { --ink: #F3F0E8; --soft: #B7B0A5; --line: #403B35; background: transparent; color: var(--ink); border-color: var(--line); }
+html.dark .btn.rose:hover:not(:disabled), html.dark .btn.ghost:hover:not(:disabled), html.dark .btn.line:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); background: transparent; }
+/* Historial / reseñas en perfil */
+.past { max-width: 760px; }
+.past-avg { font-size: 14px; color: var(--ink); }
+.past-list { gap: 0; border-top: 1px solid var(--line); }
+.past-item { grid-template-columns: 52px minmax(0, 1fr); gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.past-item img { border: 0; background: var(--tint); }
+.past-meta { font-size: 13px; color: var(--soft); }
+.past-text { font-size: 15px; line-height: 1.45; color: var(--ink); }
+.review-form { border: 0; padding: 0 0 16px; background: transparent; }
 @media (max-width: 760px) {
-  .ticket-sheet { padding-top: var(--space-3); }
-  .ticket-sheet .milestones { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
-  .ticket-sheet .typed-list div { grid-template-columns: minmax(110px, 40%) 1fr; }
+  .ticket-sheet { padding-top: var(--space-2); }
+  .ticket-sheet .milestones { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .ticket-sheet .typed-list div { grid-template-columns: 1fr; gap: 2px; padding: 10px 0; }
 }
 
 /* Cobro en pesos */

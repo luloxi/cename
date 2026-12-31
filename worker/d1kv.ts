@@ -79,6 +79,7 @@ export class D1KV {
       .prepare("INSERT OR REPLACE INTO kv (key, value, expires_at, metadata) VALUES (?, ?, ?, ?)")
       .bind(key, value, expires, meta)
       .run();
+    if (expires != null && Math.random() < 0.02) await this.purgeExpired().catch(() => {});
   }
 
   async delete(key: string): Promise<void> {
