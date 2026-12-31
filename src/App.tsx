@@ -378,6 +378,7 @@ export default function App() {
           <a className={"top-nav" + (market ? " on" : "")} href="/explorar" aria-current={market ? "page" : undefined}>{t.mkNav}</a>
           <a className={"top-nav" + (dir ? " on" : "")} href="/artistas" aria-current={dir ? "page" : undefined}>{t.dirNav}</a>
           <a className={"top-nav" + (how ? " on" : "")} href={prefs.lang === "en" ? "/how-it-works" : "/como-funciona"} aria-current={how ? "page" : undefined}>{t.howNav}</a>
+          <a className={"top-nav" + (blog ? " on" : "")} href="/blog" aria-current={blog ? "page" : undefined}>{t.blogNav}</a>
           {!meState.session && !signer && <button type="button" className="top-nav top-login-m" disabled={!!busy} onClick={() => { setMenuOpen(false); openLogin(true); }}>{t.login}</button>}
         </nav>
         <div className="top-actions">
