@@ -1352,4 +1352,7 @@ export default {
     }
     return res;
   },
+  async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(bindKV(env).KV.purgeExpired());
+  },
 };

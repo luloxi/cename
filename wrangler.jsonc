@@ -12,6 +12,7 @@
   // Service binding a Malito (Worker mailtox) para mandar los correos del encargo con su cuenta de Resend.
   "services": [{ "binding": "MALITO_MAIL", "service": "mailtox", "entrypoint": "CenameMail" }],
   "observability": { "enabled": true },
+  "triggers": { "crons": ["0 6 * * *"] },
   "env": {
     "staging": {
       "name": "cename-staging",

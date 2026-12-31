@@ -41,6 +41,13 @@ class MemoryD1 implements D1Like {
       this.store.delete(values[0] as string);
       return [];
     }
+    if (s.startsWith("DELETE FROM kv WHERE expires_at IS NOT NULL AND expires_at <= ?")) {
+      const now = values[0] as number;
+      for (const [k, row] of this.store) {
+        if (row.expires_at != null && row.expires_at <= now) this.store.delete(k);
+      }
+      return [];
+    }
     if (s.includes("FROM kv WHERE key >= ? AND key < ?")) {
       const withCursor = s.includes("AND key > ?");
       const start = values[0] as string;
@@ -125,3 +132,18 @@ test("bad json get returns null", async () => {
   await kv.put("bad", "{nope");
   assert.equal(await kv.get("bad", "json"), null);
 });
+
+test("purgeExpired deletes only expired rows", async () => {
+  let now = t0;
+  const db = new MemoryD1();
+  const kv = new D1KV(db, () => now);
+  await kv.put("expired", "old", { expirationTtl: 10 });
+  await kv.put("live", "ok", { expirationTtl: 60 });
+  await kv.put("forever", "stay");
+  now = t0 + 15_000;
+  await kv.purgeExpired();
+  assert.equal(db.store.has("expired"), false);
+  assert.equal(db.store.has("live"), true);
+  assert.equal(db.store.has("forever"), true);
+});
+

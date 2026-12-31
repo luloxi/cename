@@ -85,6 +85,10 @@ export class D1KV {
     await this.db.prepare("DELETE FROM kv WHERE key = ?").bind(key).run();
   }
 
+  async purgeExpired(): Promise<void> {
+    await this.db.prepare("DELETE FROM kv WHERE expires_at IS NOT NULL AND expires_at <= ?").bind(this.seconds()).run();
+  }
+
   async list(opts?: KVListOptions): Promise<KVListResult> {
     const prefix = opts?.prefix ?? "";
     const limit = Math.min(Math.max(Number(opts?.limit) || 1000, 1), MAX_LIST);

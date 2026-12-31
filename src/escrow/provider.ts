@@ -7,6 +7,7 @@ export interface EscrowProvider {
   readonly name: "own" | "trustless";
   readonly certContract: string;
   count(): Promise<number>;
+  recentIds?(limit: number): Promise<number[]>;
   get(id: number): Promise<Commission>;
   certificate(id: number): Promise<Certificate>;
   create(s: Signer, p: CreateParams): Promise<TxResult<number>>;

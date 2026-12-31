@@ -222,6 +222,20 @@ class TrustlessService {
     return TW_ID_BASE + Number((await this.env.KV.get("tw:count")) || 0);
   }
 
+  async deployedIds() {
+    const out: number[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await this.env.KV.list({ prefix: "tw:c:", cursor, limit: 1000 });
+      const recs = await Promise.all(page.keys.map((k) => this.env.KV.get<TwRecord>(k.name, "json")));
+      for (const rec of recs) {
+        if (rec && rec.contractId && rec.txs?.deploy && Number.isInteger(rec.id) && rec.id > TW_ID_BASE) out.push(rec.id);
+      }
+      cursor = page.list_complete ? undefined : page.cursor;
+    } while (cursor);
+    return out.sort((a, b) => b - a);
+  }
+
   async view(id: number) {
     const rec = await loadRecord(this.env, id);
     if (!rec.contractId || !rec.txs.deploy) throw new EscrowError("not_found");
@@ -585,7 +599,7 @@ export async function handleTrustless(req: Request, env: TrustlessEnv, path: str
     if (!m) throw new EscrowError("not_found");
     const id = m[1] ? Number(m[1]) : 0, tail = m[2] ?? "", method = req.method;
     if (id && id <= TW_ID_BASE) throw new EscrowError("not_found");
-    if (!id && tail === "/count" && method === "GET") return json({ count: await svc.count() });
+    if (!id && tail === "/count" && method === "GET") return json({ count: await svc.count(), ids: await svc.deployedIds() });
     if (!id && !tail && method === "POST") {
       if (!trustlessEnabled(env)) throw new EscrowError("not_configured");
       return json(await svc.create(await readBody(req)));

@@ -50,6 +50,11 @@ export function trustlessProvider(certContract: string): EscrowProvider {
     name: "trustless",
     certContract,
     count: async () => (await call<{ count: number }>("/count")).count,
+    recentIds: async (limit) => {
+      const { count, ids } = await call<{ count: number; ids?: number[] }>("/count");
+      if (Array.isArray(ids)) return ids.slice(0, limit);
+      return Array.from({ length: Math.max(0, Math.min(count - TW_ID_BASE, limit)) }, (_, i) => count - i);
+    },
     get: async (id) => { const c = fromView(await call<CommissionView>(`/${id}`)); return { ...c, work_url: fixHost(c.work_url), sketch_url: fixHost(c.sketch_url), jpg_url: fixHost(c.jpg_url) }; },
     certificate: async (id) => {
       const c = (await readOn(certContract, "certificate", u32(certIndex(id)))) as Certificate;

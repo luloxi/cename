@@ -74,7 +74,8 @@ Wrangler reads local values from `.dev.vars`. For a Cloudflare deployment, store
 | `PINATA_JWT` | Optional Pinata JWT with upload permission. When set, the Worker pins each delivered original and the certificate metadata JSON to IPFS and writes `ipfs://<CID>` of the metadata in the certificate. Without it, originals stay in R2 only and the certificate keeps the delivery URL. |
 | `STORAGE_ENV` | Prefix for original files in the shared R2 bucket, set in `wrangler.jsonc` (`prod`, `staging`, `staging-tw`). Keeps production and staging files apart. |
 | `PUBLIC_BASE_URL` | Public URL used for links and metadata. Defaults to [https://cename.com.ar](https://cename.com.ar). |
-| `EMAIL`, `EMAIL_FROM` | Cloudflare email sending binding and sender address. `EMAIL` is not configured in `wrangler.jsonc`. Unless both are set, no email notifications are sent. |
+| `PASSKEYS` | Set to `on` in `wrangler.jsonc` to enable OpenZeppelin passkey smart accounts (experimental; commissions from passkey accounts use CENAME's own escrow). |
+| `MALITO_MAIL` | Cloudflare service binding to the `mailtox` Worker (`CenameMail` entrypoint) for transactional commission emails via Resend (`no-responder@cename.com.ar`, Reply-To `info@cename.com.ar`). Without it (or `EMAIL` + `EMAIL_FROM`), no email notifications are sent. |
 
 **Trustless Work fallback:** new commissions use Trustless Work only when `ESCROW_PROVIDER=trustless` and all three of `TRUSTLESS_WORK_API_KEY`, `TW_RESOLVER_SECRET` and `CERT_CONTRACT_ID` are set. Otherwise, including in the local setup above, new commissions use CENAME's own escrow contract. See [`worker/trustless.ts`](worker/trustless.ts) and [`src/escrow/index.ts`](src/escrow/index.ts).
 
@@ -108,6 +109,7 @@ The following 20 commits were made between December 14 and December 28, 2026. [C
 - **Fees and disputes.** A paymaster sponsors network fees with fee-bump transactions. The Trustless Work fee was set to 4% plus 0.3%, and a public disputes page was added.
 - **Originals and IPFS.** Each delivery keeps the original file (image, PDF or ZIP) in R2 next to the 1400 px WebP preview. The Worker checks the sha256 of the original, so the certificate stores a real `sha256:` hash instead of `url:` plus a link. With `PINATA_JWT`, the original and a metadata JSON of the certificate (commission, escrow, parties, sha256, `ipfs://` of the original, stage transactions and environment) are pinned to IPFS through Pinata, and the certificate minted on-chain stores `ipfs://<CID>` of the metadata. R2 stays as the cache that serves the preview. Originals are stored under a prefix per environment, because production and staging share the R2 bucket.
 - **Interface and reliability.** Updates to the landing page, English and Spanish copy, newsletter card, escrow error handling and static asset builds. The Soroban contract had only comments removed during this period.
+- **December 30 additions.** Gallery/Explore redesign and `/legal` consolidation, transactional commission emails via the `MALITO_MAIL` service binding (`mailtox`/Resend), experimental OpenZeppelin passkey smart accounts (`PASSKEYS=on`, using CENAME's own escrow), ARS/USDC pricing and server-side quoting, and a public read-only MCP endpoint at `/mcp` and `/llms.txt`.
 
 Commits from `git log --since=2026-12-14`, with dates in Argentina time (UTC-3):
 

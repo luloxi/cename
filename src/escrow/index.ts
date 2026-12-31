@@ -32,7 +32,7 @@ export const escrow = {
   recentIds: async (limit: number) => {
     const down = (top: number, floor: number) => Array.from({ length: Math.max(0, Math.min(top - floor, limit)) }, (_, i) => top - i);
     const { trustless } = await load();
-    const tw = trustless ? down(await trustless.count(), TW_ID_BASE) : [];
+    const tw = trustless ? (trustless.recentIds ? await trustless.recentIds(limit) : down(await trustless.count(), TW_ID_BASE)) : [];
     return [...tw, ...down(await ownProvider.count(), 0)].slice(0, limit);
   },
   certContract: async (certId: number) => (await forId(certId)).certContract,
