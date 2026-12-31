@@ -88,25 +88,25 @@
   .hw-works, .hw-land-strip { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 12px; margin-left: -16px; margin-right: -16px; padding: 0 16px 4px; scrollbar-width: none; }
   .hw-works li, .hw-land-strip li { flex: 0 0 72%; scroll-snap-align: start; display: grid; grid-template-columns: 1fr; gap: 12px; align-content: start; border-bottom: 0; padding: 16px 0 0; }
   .hw-works img, .hw-land-strip img { aspect-ratio: 4 / 5; object-fit: cover; }
-  .hw-cert { margin-left: -16px; margin-right: -16px; }
-  .hw-cert img { width: 100%; }
 }
 
 .hw a, .hw-land a, .hw-index a, .hw-legal-link, .hw-cert a { cursor: pointer; }
-.hw-cert { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 32px; align-items: start; margin: 28px 0 8px; }
-.hw-cert-doc { display: block; }
+.hw-cert { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 32px; align-items: start; margin: 24px 0 8px; }
+.hw-cert-doc { display: block; max-width: 360px; width: 100%; }
 .hw-cert img { width: 100%; height: auto; display: block; }
 .hw-cert-verify { margin: 0; }
 .hw-cert-verify > div { padding: 14px 0; border-top: 1px solid var(--line); }
-.hw-cert-verify dt { font-size: 15px; margin: 0 0 6px; }
-.hw-cert-verify dd { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+.hw-cert-verify dt { font-size: 14px; color: var(--soft); margin: 0 0 4px; }
+.hw-cert-verify dd { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
 .hw-cert-verify a { color: var(--ink); }
-@media (max-width: 859px) {
-  .hw-cert { grid-template-columns: 1fr; gap: 8px; }
+@media (max-width: 639px) {
+  .hw-cert { grid-template-columns: 1fr; gap: 16px; }
+  .hw-cert-doc { max-width: 320px; }
 }
 @media (min-width: 860px) {
   .hw-sticky-off { visibility: hidden; }
-  .hw-step#certificado .hw-cert { width: calc(200% + 64px); }
+  .hw-step#certificado .hw-cert { grid-template-columns: minmax(0, 400px) minmax(0, 1fr); max-width: 900px; }
+  .hw-step#certificado .hw-cert-doc { max-width: 400px; }
 }
 
 html .hw-land-strip img { aspect-ratio: 480 / 540; object-fit: cover; object-position: center top; border: 0; border-radius: 0; }
