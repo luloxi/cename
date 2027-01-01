@@ -1284,3 +1284,4 @@ html.dark .ed-status.error, html.dark .ed-status.stale { color:#F2B8B5; }
 @media (min-width: 720px) { .mk-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 44px 28px; } }
 @media (min-width: 1040px) { .mk-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 420px) { .mk-grid { gap: 28px 14px; } .mk-title, .mk-artist-name { font-size: 16px; } }
+body:has(.action-busy) .busy-global { display:none; }

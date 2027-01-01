@@ -396,7 +396,7 @@ export default function App() {
           <button className="x" onClick={() => setToast(null)} aria-label={t.close}>×</button>
         </div>
       )}
-      {busy && <div className="note busy" role="status"><span className="dots" />{busy}</div>}
+      {busy && <div className="note busy busy-global" role="status"><span className="dots" />{busy}</div>}
       <main>
         {how ? <HowItWorks lang={ctx.lang} /> : landing && rootCert && sub.page === "cert" ? <Cert id={sub.id} {...ctx} /> : landing ? <Landing {...ctx} /> : blog ? <BlogRoute {...ctx} /> : market ? <Market t={t} lang={ctx.lang} /> : dir ? <Directory {...ctx} /> : terms ? <Legal t={t} /> : info === "about" ? <About t={t} /> : info === "disputes" ? <Disputes t={t} /> : info === "settings" ? <Settings {...ctx} /> : info === "funds" ? <Funds {...ctx} /> : info === "dnda" ? <DndaManual t={t} /> : info === "token" ? <Tokenization t={t} /> : info === "mine" ? <Mine {...ctx} /> : create ? <Create {...ctx} /> : !P.artist ? (
           <section className="sheet"><p className="mono">{P.loading ? t.loading : t.notFoundProfile}</p>{!P.loading && <a href="/">{t.back}</a>}</section>
@@ -870,10 +870,12 @@ function Letters({ mine, tick, nameOf, t, artistName }: any) {
   );
 }
 
-function ActionError({ toast }: any) {
+function ActionError({ toast, busy }: any) {
   const ref = useRef<HTMLDivElement>(null);
   const msg = toast?.err ? toast.msg : "";
-  useEffect(() => { if (msg) ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [msg]);
+  const wait = typeof busy === "string" ? busy : "";
+  useEffect(() => { if (msg || wait) ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [msg, wait]);
+  if (wait) return <div ref={ref} className="note busy action-busy" role="status" data-testid="action-busy"><span className="dots" />{wait}</div>;
   if (!msg) return null;
   return <div ref={ref} className="note err action-error" role="alert" data-testid="action-error">{msg}</div>;
 }
@@ -984,11 +986,11 @@ function Letter({ typeId, t, P, signer, demo, run, setToast, toast, busy, setupD
         {signer ? (
           <><button className="btn ink wide" disabled={!!busy} onClick={trySign}>{pl === "en" ? "Sign and hold " : "Firmar y guardar "}{formatUsdc(priceNow, pl)} <UsdcLogo /> USDC</button>
           {acceptErr && <p className="fx-err" role="alert">{acceptErr}</p>}
-          <ActionError toast={toast} /></>
+          <ActionError toast={toast} busy={busy} /></>
         ) : (
           <div className="enter">
             <button className="btn ink" disabled={!!busy} onClick={() => setEnterOpen(true)}>{t.login}</button>
-            <ActionError toast={toast} />
+            <ActionError toast={toast} busy={busy} />
           </div>
         )}
       </section>
@@ -1195,7 +1197,7 @@ function Ticket({ id, t, signer, run, setToast, toast, tick, busy, demo, nameOf,
           {isArtist && open && expired && <p className="small">{t.expiredArtist}</p>}
           {st === 6 && <button className="btn ink wide" onClick={() => go(`#/certificado/${c.cert_id}`)}>{t.seeCert}</button>}
           {st === 7 && <p>{t.closedRefund(usd(c.refunded))}</p>}
-          <ActionError toast={toast} />
+          <ActionError toast={toast} busy={busy} />
         </div>
         <p className="small"><a href="/disputas">{t.disputesLink}</a></p>
         {st <= 5 && <Extension c={c} t={t} signer={signer} isArtist={isArtist} isCollector={isCollector} busy={busy} step={step} />}
