@@ -952,3 +952,13 @@ main:has(.mine-tabs) .mine-tabs { margin: 0 0 var(--space-2); }
     margin-right: 0;
   }
 }
+
+@media (min-width: 860px) {
+  html main .profile-section[data-testid="profile-donate"] .sheet.donate { padding-left: var(--space-3); padding-right: var(--space-3); }
+}
+.top .menu-toggle { flex-shrink: 0; white-space: nowrap; }
+@media (max-width: 360px) {
+  .top .top-actions { gap: var(--space-1); }
+  .top .top-cta { padding-left: 8px; padding-right: 8px; font-size: 13px; }
+  .top .logo { font-size: 15px; gap: 6px; }
+}
