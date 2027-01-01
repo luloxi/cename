@@ -89,14 +89,14 @@ export function feeBump(sponsor: Keypair, inner: Transaction): FeeBumpTransactio
 
 const server = () => new rpc.Server(RPC_URL);
 
-export async function submitBump(fb: FeeBumpTransaction): Promise<{ hash: string; status: string }> {
+export async function submitBump(fb: FeeBumpTransaction): Promise<{ hash: string; status: string; returnValue?: any }> {
   const s = server();
   const sent = await s.sendTransaction(fb);
   if (sent.status === "ERROR") return { hash: sent.hash, status: "ERROR" };
-  for (let i = 0; i < 40; i++) {
-    await new Promise((r) => setTimeout(r, 1000));
+  for (let i = 0; i < 80; i++) {
+    await new Promise((r) => setTimeout(r, 500));
     const r = await s.getTransaction(sent.hash);
-    if (r.status !== "NOT_FOUND") return { hash: sent.hash, status: r.status };
+    if (r.status !== "NOT_FOUND") return { hash: sent.hash, status: r.status, returnValue: r.status === "SUCCESS" ? r.returnValue : undefined };
   }
   return { hash: sent.hash, status: "PENDING" };
 }

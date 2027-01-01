@@ -192,10 +192,11 @@ async function pbkdf2(password: string, salt: Uint8Array<ArrayBuffer>) {
   return b64(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 100000 }, key, 256));
 }
 const USER_RE = /^[a-z0-9_.]{3,32}$/;
+const LOGIN_EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,120}\.[^\s@]{2,24}$/;
 async function passwordAuth(req: Request, env: Env): Promise<Response> {
   const b = (await req.json().catch(() => null)) as { username?: string; password?: string; mode?: string } | null;
   const username = String(b?.username || "").trim().toLowerCase(), password = String(b?.password || "");
-  if (!USER_RE.test(username) || password.length < 8 || password.length > 200) return json({ error: "bad_credentials_format" }, 400);
+  if ((!USER_RE.test(username) && !LOGIN_EMAIL_RE.test(username)) || password.length < 8 || password.length > 200) return json({ error: "bad_credentials_format" }, 400);
   const ip = req.headers.get("cf-connecting-ip") || "x";
   const rl = `rl:${username}:${ip}`;
   const tries = Number((await env.KV.get(rl)) || 0);
@@ -212,10 +213,12 @@ async function passwordAuth(req: Request, env: Env): Promise<Response> {
     if (!u || h !== u.hash) { await env.KV.put(rl, String(tries + 1), { expirationTtl: 600 }); return json({ error: "bad_credentials" }, 403); }
   }
   const w = await walletFor(env, `u:${username}`);
-  await rememberLabel(env, w.address, username);
+  const display = username.includes("@") ? username.split("@")[0] : username;
+  await rememberLabel(env, w.address, display);
   const moved = (await env.KV.get(`migrated:u:${username}`, "json")) as { to?: string } | null;
-  if (moved?.to) return json({ ok: true, address: moved.to }, 200, { "set-cookie": await newSession(env, { kind: "passkey", username, address: moved.to, name: username }) });
-  return json({ ok: true, address: w.address }, 200, { "set-cookie": await newSession(env, { kind: "password", username, address: w.address, name: username }) });
+  const emailField = username.includes("@") ? { email: username } : {};
+  if (moved?.to) return json({ ok: true, address: moved.to }, 200, { "set-cookie": await newSession(env, { kind: "passkey", username, ...emailField, address: moved.to, name: display }) });
+  return json({ ok: true, address: w.address }, 200, { "set-cookie": await newSession(env, { kind: "password", username, ...emailField, address: w.address, name: display }) });
 }
 async function walletSign(req: Request, env: Env): Promise<Response> {
   const s = await getSession(req, env);

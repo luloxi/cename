@@ -63,13 +63,16 @@ export function trustlessProvider(certContract: string): EscrowProvider {
     create: async (s, p) => {
       const idem = crypto.randomUUID();
       const body = { signer: s.address, artist: p.artist, title: p.title, brief: p.brief, total: p.total.toString(), royaltyBps: p.royaltyBps, deadlineSecs: p.deadlineSecs, idem, ...(p.quoteId ? { slug: p.slug, typeId: p.typeId, quoteId: p.quoteId } : {}) };
+      p.onStep?.("deploy");
       const { id, xdr } = await call<{ id: number; xdr: string | null }>("", body);
       if (xdr) await signAndSubmit(s, xdr);
       let last = "";
-      for (let i = 0; i < 4; i++) {
-        const next = await call<{ xdr: string | null }>(`/${id}/build`, { op: "setup", signer: s.address });
+      for (let i = 0; i < 3; i++) {
+        const next = await call<{ xdr: string | null; op?: UserOp | null }>(`/${id}/build`, { op: "setup", signer: s.address });
         if (!next.xdr) break;
+        if (next.op === "fund" || next.op === "approveBudget" || next.op === "approveJpg") p.onStep?.(next.op);
         last = (await signAndSubmit(s, next.xdr)).hash;
+        if (next.op === "approveJpg") break;
       }
       return { hash: last, value: id };
     },
