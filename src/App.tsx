@@ -1,4 +1,5 @@
 import { SafeImg } from "./SafeImg";
+import { parseProfileRoute, profilePath, profileTabLabel, type ProfileTab } from "./profileRoutes";
 import varialIcon from "./assets/wallet-varial.webp?no-inline";
 import metamaskIcon from "./assets/wallet-metamask.svg?no-inline";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -41,7 +42,7 @@ const parseSub = (): Sub => {
   if (h.startsWith("#/artista")) return { page: "artista" };
   return { page: "perfil" };
 };
-const pathSlug = () => { const m = decodeURIComponent(location.pathname).match(/^\/@([a-z0-9_]+)\/?$/); return m ? m[1] : null; };
+const pathSlug = () => parseProfileRoute(location.pathname)?.slug ?? null;
 const isCreate = () => /^\/(crear|create)\/?$/.test(location.pathname);
 const isDirectory = () => /^\/(artistas|artists)\/?$/.test(location.pathname);
 const isMarket = () => /^\/(explorar|explore)\/?$/.test(location.pathname);
@@ -156,7 +157,7 @@ const addLog = (id: number, step: string, hash: string) => localStorage.setItem(
 const LOCAL_ARTIST = "cename.artist.local.v3";
 
 function usePrefs() {
-  const [lang, setLangS] = useState<Lang>(() => (localStorage.getItem("cename.lang") as Lang) || "es");
+  const [lang, setLangS] = useState<Lang>(() => parseProfileRoute(location.pathname)?.lang === "en" ? "en" : (localStorage.getItem("cename.lang") as Lang) || "es");
   const [theme, setThemeS] = useState<"light" | "dark">(() => (localStorage.getItem("cename.theme") as any) || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
   setLangGlobal(lang);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
@@ -590,7 +591,29 @@ function Profile(ctx: any) {
   const a: Artist = useMemo(() => ({ ...base, works: [...base.works, ...owned.filter((w) => !base.works.some((x) => x.src === w.src))] }), [base, owned]);
   const cp = copyOf(a, t);
   const [zoom, setZoom] = useState<number | null>(null);
-  useEffect(() => { document.title = `${a.name} · CENAME`; }, [a.name]);
+  const currentTab = (): ProfileTab => {
+    const route = parseProfileRoute(location.pathname);
+    if (route && route.tab !== "profile") return route.tab;
+    return location.hash === "#encargar" ? "commissions" : "profile";
+  };
+  const [tab, setTab] = useState<ProfileTab>(currentTab);
+  useEffect(() => {
+    const sync = () => setTab(currentTab());
+    addEventListener("popstate", sync); addEventListener("hashchange", sync);
+    return () => { removeEventListener("popstate", sync); removeEventListener("hashchange", sync); };
+  }, []);
+  useEffect(() => {
+    const route = parseProfileRoute(location.pathname);
+    if (!route || route.tab === "profile") return;
+    const next = profilePath(route.slug, route.tab, lang);
+    if (location.pathname.replace(/\/$/, "") !== next) history.replaceState(history.state, "", next + location.search + location.hash);
+  }, [lang, tab]);
+  useEffect(() => {
+    const title = tab === "profile" ? `${a.name} · CENAME` : `${profileTabLabel(tab, lang)} · ${a.name} · CENAME`;
+    document.title = title;
+    const url = `${location.origin}${profilePath(a.slug, tab, lang)}`;
+    for (const [selector, value] of [['meta[property="og:title"]', title], ['meta[name="twitter:title"]', title], ['meta[property="og:url"]', url]]) document.querySelector(selector)?.setAttribute("content", value);
+  }, [a.name, a.slug, tab, lang]);
   useEffect(() => {
     if (location.hash !== "#contacto") return;
     const go = () => document.getElementById("contacto")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -602,8 +625,65 @@ function Profile(ctx: any) {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") setZoom(null); if (e.key === "ArrowRight") setZoom((z) => (z! + 1) % a.works.length); if (e.key === "ArrowLeft") setZoom((z) => (z! - 1 + a.works.length) % a.works.length); };
     addEventListener("keydown", k); return () => { removeEventListener("keydown", k); document.documentElement.classList.remove("lb-open"); };
   }, [zoom]);
+  const canDonate = !collector && !!a.donation?.enabled;
+  const tabs: ProfileTab[] = ["profile", "commissions", ...(canDonate ? ["donate" as const] : [])];
+  const tabHref = (id: ProfileTab) => profilePath(a.slug, id, lang);
+  const selectTab = (e: React.MouseEvent<HTMLAnchorElement>, id: ProfileTab) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    const next = tabHref(id) + location.search;
+    if (location.pathname + location.search + location.hash !== next) history.pushState(null, "", next);
+    setTab(id);
+    ctx.setToast?.(null);
+    scrollTop();
+  };
+  const nav = !collector && (
+    <nav className="profile-tabs" aria-label={a.name}>
+      {tabs.map((id) => <a key={id} href={tabHref(id) + location.search} aria-current={tab === id ? "page" : undefined} onClick={(e) => selectTab(e, id)}>{profileTabLabel(id, lang)}</a>)}
+    </nav>
+  );
+  if (tab !== "profile" && !collector) return (
+    <>
+      {nav}
+      <div className="profile-section-head">
+        <a className="profile-section-artist" href={tabHref("profile") + location.search} onClick={(e) => selectTab(e, "profile")}>
+          {a.avatar ? <SafeImg src={a.avatar} alt="" width={48} height={48} fallback={<span className="profile-section-initial" aria-hidden>{a.name.charAt(0)}</span>} /> : <span className="profile-section-initial" aria-hidden>{a.name.charAt(0)}</span>}
+          <h1>{a.name}</h1>
+        </a>
+        <ShareButton key={tab} t={t} name={a.name} url={`${location.origin}${tabHref(tab)}`} />
+      </div>
+      <div className="profile-section" data-testid={`profile-${tab}`}>
+        {tab === "commissions" ? (a.types.length > 0 ?
+<section className="block" id="encargar">
+        <h2 className="h">{cp("commissionTitle")}</h2>
+        <div className="types">
+          {a.types.map((ty: CommissionType) => (
+            <a key={ty.id} className={`type ${ty.color}`} href={`#/encargar/${ty.id}`}>
+              {ty.img ? <SafeImg className="type-photo" src={ty.img} alt="" loading="lazy" /> : null}
+              <div className="type-body">
+                <span className="label">{ty.medium}</span>
+                <h3>{ty.name}</h3>
+                <p>{ty.blurb}</p>
+                <dl className="terms">
+                  <div><dt>{t.value}</dt><dd><Price offer={ty} lang={t === DICTS.en ? "en" : "es"} /></dd></div>
+                  <div><dt>{t.payment}</dt><dd>{t.in4} <CenameMark className="seal-mark" /></dd></div>
+                  <div><dt>{t.delivery}</dt><dd>{t.days(ty.deliveryDays)}</dd></div>
+                </dl>
+                <span className="go">{t.commissionCta}</span>
+              </div>
+            </a>
+          ))}
+        </div>
+      </section>
+        : <p>{lang === "en" ? "No commissions available." : "No hay encargos disponibles."}</p>)
+        : canDonate ? <Donate {...ctx} />
+        : <p>{lang === "en" ? "Donations are not available." : "Las donaciones no están disponibles."}</p>}
+      </div>
+    </>
+  );
   return (
     <>
+      {nav}
       <section className="hero">
         <div className="sun" aria-hidden /><div className="band" aria-hidden /><div className="star" aria-hidden>★</div>
         <div className="hero-in">
@@ -621,17 +701,6 @@ function Profile(ctx: any) {
           {a.awards.length > 0 && <ul className="awards">{a.awards.map((w) => <li key={w}>✦ {w}</li>)}</ul>}
         </div>}
       </section>
-
-      {!collector && (
-        <section className="block commission-cta">
-          <a className="commission-go" href="#encargar">
-            <span>
-              <b>{cp("commissionTitle")}</b>
-            </span>
-            <span className="arrow" aria-hidden>↓</span>
-          </a>
-        </section>
-      )}
 
       <section className="block linkhub" id="contacto" aria-label="Links" hidden={!a.portfolio && a.links.length === 0}>
         {a.portfolio && (
@@ -659,31 +728,8 @@ function Profile(ctx: any) {
         </div>
       </section>}
 
-      {!collector && <section className="block" id="encargar">
-        <h2 className="h">{cp("commissionTitle")}</h2>
-        <div className="types">
-          {a.types.map((ty: CommissionType) => (
-            <a key={ty.id} className={`type ${ty.color}`} href={`#/encargar/${ty.id}`}>
-              {ty.img ? <SafeImg className="type-photo" src={ty.img} alt="" loading="lazy" /> : null}
-              <div className="type-body">
-                <span className="label">{ty.medium}</span>
-                <h3>{ty.name}</h3>
-                <p>{ty.blurb}</p>
-                <dl className="terms">
-                  <div><dt>{t.value}</dt><dd><Price offer={ty} lang={t === DICTS.en ? "en" : "es"} /></dd></div>
-                  <div><dt>{t.payment}</dt><dd>{t.in4} <CenameMark className="seal-mark" /></dd></div>
-                  <div><dt>{t.delivery}</dt><dd>{t.days(ty.deliveryDays)}</dd></div>
-                </dl>
-                <span className="go">{t.commissionCta}</span>
-              </div>
-            </a>
-          ))}
-        </div>
-      </section>}
-
       <PastCommissions t={t} lang={lang} slug={a.slug} artistAddress={a.address} signer={signer} tick={tick} />
 
-      {!collector && a.donation.enabled && <Donate {...ctx} />}
 
       {signer && <Letters mine={mine} tick={tick} nameOf={nameOf} t={t} artistName={artistName} />}
 
@@ -2143,7 +2189,7 @@ function ArtistCard(props: any) {
         <span><b>{p.name}</b><span className="small">{[p.tagline, p.place].filter(Boolean).join(" · ")}</span></span>
       </a>
       <div className="row">
-        <a className="chip" href={`/@${p.slug}#encargar`}>{from !== null ? <>{t === DICTS.en ? "Commission from " : "Encargar desde "}<Price offer={types.find((x: any) => x.priceUsdc === from)} lang={t === DICTS.en ? "en" : "es"} /></> : t.commissionCta}</a>
+        <a className="chip" href={profilePath(p.slug, "commissions", t === DICTS.en ? "en" : "es")}>{from !== null ? <>{t === DICTS.en ? "Commission from " : "Encargar desde "}<Price offer={types.find((x: any) => x.priceUsdc === from)} lang={t === DICTS.en ? "en" : "es"} /></> : t.commissionCta}</a>
         <FollowButton {...props} slug={p.slug} />
       </div>
     </div>

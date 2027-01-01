@@ -10,6 +10,7 @@ import { builtFor, handleTrustless, trustlessConfigured, trustlessEnabled, trust
 import { isTrustlessId } from "../src/escrow/mapping";
 import { askOwnListed } from "../src/newsletter";
 import { blogApi, blogHtml, isBlogAdmin } from "./blog";
+import { parseProfileRoute, profilePath, profileTabLabel } from "../src/profileRoutes";
 import { isBlogAdminEmail } from "../src/blog.ts";
 import { getContact, sendEventMails, setContact } from "./mail";
 import { gaianApi, isGaianOrderXdr } from "./gaian";
@@ -742,9 +743,15 @@ async function profileHtml(req: Request, env: Env, url: URL): Promise<Response> 
   if (!prof) return new Response(html, { status: res.status, headers: { "content-type": "text/html; charset=utf-8" } });
   const origin = url.origin;
   const img = absUrl(origin, prof.avatar);
-  const title = esc(`${prof.name} · CENAME`);
-  const desc = esc(([prof.tagline, prof.place].filter(Boolean).join(" · ") || (prof.bio || "").slice(0, 180)).trim());
-  const page = `${origin}/@${prof.slug}`;
+  const route = parseProfileRoute(url.pathname);
+  const tab = route?.tab ?? "profile";
+  const tabLang = route?.lang ?? "es";
+  const title = esc(tab === "profile" ? `${prof.name} · CENAME` : `${profileTabLabel(tab, tabLang)} · ${prof.name} · CENAME`);
+  const sectionDesc = tab === "commissions"
+    ? (tabLang === "en" ? `Commissions from ${prof.name} on CENAME.` : `Encargos de ${prof.name} en CENAME.`)
+    : tab === "donate" ? (tabLang === "en" ? `Support ${prof.name} on CENAME.` : `Donaciones para ${prof.name} en CENAME.`) : "";
+  const desc = esc(sectionDesc || ([prof.tagline, prof.place].filter(Boolean).join(" · ") || (prof.bio || "").slice(0, 180)).trim());
+  const page = `${origin}${profilePath(prof.slug, tab, tabLang)}`;
   const tags = `<meta property="og:type" content="profile"/>
 <meta property="og:site_name" content="CENAME"/>
 <meta property="og:title" content="${title}"/>
