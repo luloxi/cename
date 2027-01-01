@@ -1,5 +1,6 @@
 import { SafeImg } from "./SafeImg";
 import { parseProfileRoute, profilePath, profileTabLabel, type ProfileTab } from "./profileRoutes";
+import { artistHandle, commissionRole, commissionStatusLabel } from "./commissionLabel";
 import varialIcon from "./assets/wallet-varial.webp?no-inline";
 import metamaskIcon from "./assets/wallet-metamask.svg?no-inline";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -731,7 +732,7 @@ function Profile(ctx: any) {
       <PastCommissions t={t} lang={lang} slug={a.slug} artistAddress={a.address} signer={signer} tick={tick} />
 
 
-      {signer && <Letters mine={mine} tick={tick} nameOf={nameOf} t={t} artistName={artistName} />}
+      {signer && <Letters mine={mine} tick={tick} nameOf={nameOf} t={t} artistName={artistName} artistSlug={base.slug} artistAddress={base.address} />}
 
       {zoom !== null && (
         <div className="lightbox" onClick={() => setZoom(null)} role="dialog" aria-label={a.works[zoom].title}>
@@ -887,7 +888,7 @@ function Donate({ t, P, signer, run, setToast, busy, setupDemo, connect, artistN
   );
 }
 
-function Letters({ mine, tick, nameOf, t, artistName }: any) {
+function Letters({ mine, tick, nameOf, t, artistName, artistSlug, artistAddress }: any) {
   const [items, setItems] = useState<S.Commission[] | null>(null);
   useEffect(() => {
     let off = false;
@@ -908,7 +909,7 @@ function Letters({ mine, tick, nameOf, t, artistName }: any) {
             <span className="mono small">N.º {pad(c.id)}</span>
             <b>{c.title}</b>
             <span className="small">{t.from} {nameOf(c.collector)} {t.to} {nameOf(c.artist)} · <Price usdc={S.fromUnits(c.total)} lang={t === DICTS.en ? "en" : "es"} /></span>
-            <span className={`stamp s${c.status}`}>{t.stamp(artistName)[c.status]}</span>
+            <span className={`stamp s${c.status}`}>{commissionStatusLabel(c.status, commissionRole(mine, c), artistHandle(c.artist === artistAddress ? artistSlug : undefined, nameOf(c.artist) === t.aCollector ? artistName : nameOf(c.artist)), t === DICTS.en ? "en" : "es")}</span>
           </a></li>
         ))}
       </ul>
@@ -1128,6 +1129,7 @@ function Ticket({ id, t, signer, run, setToast, toast, tick, busy, demo, nameOf,
   const [c, setC] = useState<S.Commission | null | undefined>(undefined);
   const [snap, setSnap] = useState<API.TermsSnap | null>(null);
   const [artistAvatar, setArtistAvatar] = useState("");
+  const [artistSlug, setArtistSlug] = useState<string | undefined>(undefined);
   const now = useNow();
   useEffect(() => { escrow.get(id).then((x) => { setC(x); resolve(x.artist); }).catch(() => setC(null)); }, [id, tick]);
   useEffect(() => { API.getCommissionTerms(id).then((v) => setSnap(v)).catch(() => setSnap(null)); }, [id, tick]);
@@ -1136,6 +1138,7 @@ function Ticket({ id, t, signer, run, setToast, toast, tick, busy, demo, nameOf,
     let cancel = false;
     API.byAddress(c.artist).then(async (r) => {
       if (!r?.slug) return;
+      if (!cancel) setArtistSlug(r.slug);
       const p = await API.getProfile(r.slug).catch(() => null);
       if (!cancel) setArtistAvatar(p?.avatar || "");
     }).catch(() => {});
@@ -1180,11 +1183,11 @@ function Ticket({ id, t, signer, run, setToast, toast, tick, busy, demo, nameOf,
   const mood = st === 7 ? t.waitMood.closed
     : st === 6 ? t.waitMood.done
     : expired ? t.waitMood.late
-    : st === 0 ? t.waitMood.start(aName)
-    : st === 1 ? t.waitMood.sketches(aName)
+    : st === 0 ? t.waitMood.start(shownArtist)
+    : st === 1 ? t.waitMood.sketches(shownArtist)
     : st === 2 ? t.waitMood.reviewSketches
-    : st === 3 ? t.waitMood.jpg(aName)
-    : st === 4 ? t.waitMood.finals(aName)
+    : st === 3 ? t.waitMood.jpg(shownArtist)
+    : st === 4 ? t.waitMood.finals(shownArtist)
     : t.waitMood.reviewFinals;
   const pieces = [
     { key: "sketches", label: t.fxStageNames.sketches, url: c.sketch_url, show: !!c.sketch_url && st >= 2 },
@@ -1220,6 +1223,7 @@ function Ticket({ id, t, signer, run, setToast, toast, tick, busy, demo, nameOf,
           {medium && <p className="wait-medium">{medium}</p>}
           {c.brief && <blockquote className="wait-brief">{c.brief}</blockquote>}
           <p className="wait-mood" data-testid="wait-mood">{mood}</p>
+          <p className="wait-status"><span className={`stamp s${c.status}`} data-testid="commission-status">{commissionStatusLabel(st, isArtist ? "artist" : isCollector ? "buyer" : "other", artistHandle(artistSlug || (artist?.address === c.artist ? artist?.slug : undefined), shownArtist), en ? "en" : "es")}</span></p>
         </header>
 
         <ol className="wait-progress" aria-label={t.waitProgress}>
@@ -2157,7 +2161,7 @@ function Mine(ctx: any) {
               <b>{c.title}</b>
               <span className="small">{tab === "sent" ? <>{t.to} {nameOf(c.artist) === t.aCollector && c.slug ? `@${c.slug}` : nameOf(c.artist)}</> : <>{t.from} {nameOf(c.collector)}</>} · <Price usdc={S.fromUnits(c.total)} lang={t === DICTS.en ? "en" : "es"} /></span>
               <span className="small mono">{t.msProgress(Number(c.released * 100n / (c.total || 1n)))}</span>
-              <span className={`stamp s${c.status}`}>{t.stamp(nameOf(c.artist))[c.status]}</span>
+              <span className={`stamp s${c.status}`}>{commissionStatusLabel(c.status, commissionRole(mine, c), artistHandle(c.slug, nameOf(c.artist) === t.aCollector ? t.artist : nameOf(c.artist)), t === DICTS.en ? "en" : "es")}</span>
             </a></li>))}</ul>}
       </section>
       <section className="block">

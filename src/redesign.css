@@ -918,3 +918,5 @@ html main .profile-section .sheet.donate { max-width: 760px; margin: 0; padding:
   html main .profile-section[data-testid="profile-donate"] .sheet.donate { max-width: none; width: 100%; padding-top: var(--space-3); }
   .profile-section[data-testid="profile-donate"] > .block { padding-bottom: var(--space-6); }
 }
+
+.wait-status { margin: 8px 0 0; }
