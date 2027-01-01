@@ -1081,9 +1081,20 @@ function DeliverForm({ t, busy, label, intro, onSend, run, dnda }: any) {
 function Ticket({ id, t, signer, run, setToast, toast, tick, busy, demo, nameOf, resolve, artistName, P }: any) {
   const [c, setC] = useState<S.Commission | null | undefined>(undefined);
   const [snap, setSnap] = useState<API.TermsSnap | null>(null);
+  const [artistAvatar, setArtistAvatar] = useState("");
   const now = useNow();
   useEffect(() => { escrow.get(id).then((x) => { setC(x); resolve(x.artist); }).catch(() => setC(null)); }, [id, tick]);
   useEffect(() => { API.getCommissionTerms(id).then((v) => setSnap(v)).catch(() => setSnap(null)); }, [id, tick]);
+  useEffect(() => {
+    if (!c?.artist) return;
+    let cancel = false;
+    API.byAddress(c.artist).then(async (r) => {
+      if (!r?.slug) return;
+      const p = await API.getProfile(r.slug).catch(() => null);
+      if (!cancel) setArtistAvatar(p?.avatar || "");
+    }).catch(() => {});
+    return () => { cancel = true; };
+  }, [c?.artist]);
   if (c === undefined) return <section className="sheet"><p className="mono">{t.loading}</p></section>;
   if (c === null) return <section className="sheet"><p>{t.notFoundCommission(pad(id))}</p><a href="#/">{t.back}</a></section>;
   const cp = (u: bigint) => <Price usdc={S.fromUnits(u)} lang={t === DICTS.en ? "en" : "es"} />;
@@ -1109,97 +1120,189 @@ function Ticket({ id, t, signer, run, setToast, toast, tick, busy, demo, nameOf,
   const next = st === 7 || st === 6 ? null : open && expired ? "collector" : st === 2 || st === 5 ? "collector" : "artist";
   const nudge = demo && next && ((next === "artist" && !isArtist && demo.artist === c.artist) || (next === "collector" && !isCollector && demo.collector === c.collector));
   const created = new Date(Number(c.created_at) * 1000);
+  const en = t === DICTS.en;
+  const artist = P?.artist;
+  const shownArtist = aName === t.aCollector && artist?.name ? (artist.name.split(/[\s·]/)[0] === "Kathonejo" ? "Katho" : artist.name) : aName;
+  const avatar = artistAvatar || (artist && (artist.address === c.artist || (P?.isKatho && c.artist === KATHO.address) || shownArtist === artistName) ? artist.avatar : "");
+  const piece = String(c.title || "").split(" · ")[0] || c.title;
+  const medium = String(c.title || "").split(" · ").slice(1).join(" · ").trim();
+  const stageDone = (i: number) => {
+    const m = MILESTONES[i];
+    return st !== 7 ? st >= m.paidAt : c.released >= quarter * BigInt(i + 1);
+  };
+  const currentStage = st === 6 || st === 7 ? -1 : st <= 0 ? 0 : st <= 2 ? 1 : st === 3 ? 2 : 3;
+  const mood = st === 7 ? t.waitMood.closed
+    : st === 6 ? t.waitMood.done
+    : expired ? t.waitMood.late
+    : st === 0 ? t.waitMood.start(aName)
+    : st === 1 ? t.waitMood.sketches(aName)
+    : st === 2 ? t.waitMood.reviewSketches
+    : st === 3 ? t.waitMood.jpg(aName)
+    : st === 4 ? t.waitMood.finals(aName)
+    : t.waitMood.reviewFinals;
+  const pieces = [
+    { key: "sketches", label: t.fxStageNames.sketches, url: c.sketch_url, show: !!c.sketch_url && st >= 2 },
+    { key: "jpg", label: t.fxStageNames.jpg, url: c.jpg_url, show: !!c.jpg_url && st >= 4 && st !== 7 },
+    { key: "finals", label: t.fxStageNames.finals, url: c.work_url, show: !!c.work_url && st >= 5 && st !== 7 },
+  ].filter((p) => p.show);
+  const hero = pieces.at(-1);
+  const actionHere = (stage: number) => {
+    if (isArtist && !expired && stage === 0 && st === 0) return true;
+    if (isArtist && !expired && stage === 1 && (st === 1 || st === 2)) return true;
+    if (isCollector && stage === 1 && st === 2) return true;
+    if (isArtist && !expired && stage === 2 && st === 3) return true;
+    if (isArtist && !expired && stage === 3 && (st === 4 || st === 5)) return true;
+    if (isCollector && stage === 3 && st === 5) return true;
+    if (stage === 3 && st === 6) return true;
+    if (isCollector && open && expired && stage === Math.max(0, currentStage)) return true;
+    return false;
+  };
+  const note = <ActionError toast={toast} busy={busy} />;
   return (
     <>
       <a className="back" href="#/">{t.backTo(artistName)}</a>
-      <section className="sheet ticket-sheet">
-        <div className="between"><p className="mono">{t.commissionNo} {pad(c.id)} <ExampleLabel lang={t === DICTS.en ? "en" : "es"} commission={c.id} addresses={[c.artist, c.collector]} /></p><span className={`stamp s${st}`}>{t.stamp(aName)[st]}</span></div>
-        <p className="date">{fecha(created)}</p>
-        <h2 className="h">{c.title}</h2>
-        <blockquote>«{c.brief}»</blockquote>
-        <p className="label"><CenameMark className="seal-mark" />{t.milestonesLabel}</p>
-        <ol className="milestones" aria-label={t.milestonesLabel}>
+      <article className="sheet ticket-sheet wait-art" data-testid="commission-wait">
+        <header className="wait-head">
+          <div className="wait-artist">
+            {avatar ? <SafeImg className="wait-avatar" src={avatar} alt="" width={64} height={64} fallback={<span className="wait-avatar initial" aria-hidden>{shownArtist.charAt(0)}</span>} /> : <span className="wait-avatar initial" aria-hidden>{aName.charAt(0)}</span>}
+            <div>
+              <p className="wait-by">{shownArtist}</p>
+              <ExampleLabel lang={en ? "en" : "es"} commission={c.id} addresses={[c.artist, c.collector]} />
+            </div>
+          </div>
+          <h1 className="wait-title">{piece}</h1>
+          {medium && <p className="wait-medium">{medium}</p>}
+          {c.brief && <blockquote className="wait-brief">{c.brief}</blockquote>}
+          <p className="wait-mood" data-testid="wait-mood">{mood}</p>
+        </header>
+
+        <ol className="wait-progress" aria-label={t.waitProgress}>
           {MILESTONES.map((m, i) => {
-            const done = st !== 7 ? st >= m.paidAt : c.released >= quarter * BigInt(i + 1);
+            const done = stageDone(i);
             const back = st === 7 && !done;
+            const now = i === currentStage;
             return (
-              <li key={m.k} className={`ms ${done ? "done" : back ? "back" : ""}`}>
-                <span className="ms-n mono">{i + 1}</span>
+              <li key={m.k} className={"wait-step" + (done ? " done" : "") + (now ? " now" : "") + (back ? " back" : "")}>
+                <span className="wait-dot" aria-hidden />
                 <b>{t.fxStageNames[m.k]}</b>
-                <span className="small">25% · {cp(i === 3 ? c.total - quarter * 3n : quarter)}</span>
-                <span className="ms-stamp" aria-hidden={!done && !back}>{done ? t.msPaid : back ? t.msBack : ""}</span>
               </li>
             );
           })}
         </ol>
-        <dl className="typed-list">
-          <div><dt>{t.from}</dt><dd>{nameOf(c.collector)}</dd></div>
-          <div><dt>{t.to}</dt><dd>{aName}</dd></div>
-          <div><dt>{t.value}</dt><dd><Price usdc={S.fromUnits(c.total)} lang={t === DICTS.en ? "en" : "es"} /></dd></div>
-          <div><dt>{t.inEscrow}</dt><dd><b>{cp(inEscrow)}</b></dd></div>
-          <div><dt>{t.paidTo(aName)}</dt><dd>{cp(c.released)}</dd></div>
-          {c.refunded > 0n && <div><dt>{t.refunded}</dt><dd>{cp(c.refunded)}</dd></div>}
-          <div><dt>{t.deadline}</dt><dd>{st === 5 || st === 6 ? t.fulfilled : st === 7 || expired ? t.expiredLc : t.expiresIn(fmtLeft(t, left))}</dd></div>
-          <div><dt>{t.royalties}</dt><dd>{c.royalty_bps / 100}%</dd></div>
-          {c.escrow && <div><dt>{t.feeLabel}</dt><dd data-testid="fee-ticket">{t.feeValue}</dd></div>}
-          {snap?.shipping === "coordinate" && <div className="full"><dt>{t.shipH}</dt><dd>{t.shipCoordNote}</dd></div>}
-          {snap?.shipping === "none" && isPhysical({ title: c.title }) && <div><dt>{t.shipH}</dt><dd>{t.shipNo}</dd></div>}
-        </dl>
-        {c.escrow && (
-          <details className="tech-details">
-            <summary>{t.techDetails}</summary>
-            <dl className="kv tech-kv">
-              <div><dt>{t.escrowAt}</dt><dd>{t.protectedPayHint} · <a href={accLink(c.escrow)} target="_blank" rel="noreferrer">{t.setExplorer}</a></dd></div>
-            </dl>
-          </details>
-        )}
-        {snap?.hash && (
-          <details className="artist-terms">
-            <summary>{t.termsAccepted}</summary>
-            {snap.text && <div className="terms-preview-body">{snap.text.split(/\n\n+/).map((para: string, i: number) => <p key={i}>{para}</p>)}</div>}
-            <p className="terms-hash mono small">{t.termsHashLabel}: {snap.hash}</p>
-          </details>
-        )}
-        {isCollector && st === 6 && P?.artist?.slug && <p className="small"><a href={`/@${P.artist.slug}#resenas`}>{t.writeReview}</a></p>}
-        <div className="perf" aria-hidden />
-        <div className="next">
-          {nudge && <p className="small">{t.nowTurn(next === "artist" ? aName : t.whoCommissioned)}</p>}
-          {!signer && <p className="small">{t.enterToFollow}</p>}
-          {st >= 2 && c.sketch_url && <WorkPreview url={c.sketch_url} alt={t.ms.sketches} label={t.ms.sketches} />}
-          {st >= 4 && st !== 7 && c.jpg_url && <WorkPreview url={c.jpg_url} alt="JPG" label={t.ms.jpg} />}
-          {st >= 5 && st !== 7 && c.work_url && <WorkPreview url={c.work_url} alt={t.ms.finals} label={t.ms.finals} />}
-          {isArtist && !expired && (<>
-            {st === 0 && <><p>{t.acceptText(aName, usd(quarter))}</p>
-              <button className="btn ink wide" disabled={!!busy} onClick={() => step(t.accepting, () => escrow.accept(signer, id), t.accepted, "accepted")}>{t.acceptBtn}</button></>}
-            {(st === 1 || st === 2) && <DeliverForm t={t} run={run} busy={busy} intro={st === 2 ? t.sketchesWait : t.sketchesText} label={st === 2 ? t.resendSketches : t.sendSketches}
-              onSend={(u: string, h: string) => step(t.sending, () => escrow.submitSketches(signer, id, u, h), t.sketchesSent, "sketches")} />}
-            {st === 3 && <DeliverForm t={t} run={run} busy={busy} intro={t.jpgText(usd(quarter))} label={t.sendJpg}
-              onSend={(u: string, h: string) => step(t.sending, () => escrow.deliverJpg(signer, id, u, h), t.jpgSent, "jpg")} />}
-            {(st === 4 || st === 5) && <DeliverForm t={t} run={run} busy={busy} dnda intro={st === 5 ? t.finalsWait : t.finalsText} label={st === 5 ? t.resendFinals : t.sendFinals}
-              onSend={(u: string, h: string, reg: string) => step(t.sending, async () => {
-                const pre = await API.prepareFinals(id, u, h).catch((e) => { if (e?.code === "hash_mismatch") throw e; return { url: u, hash: h }; });
-                const r = await escrow.deliverFinals(signer, id, pre.url || u, pre.hash || h);
-                if (reg) { const m = await API.me(); if (m.session?.address !== signer.address) await API.loginWallet(signer); await API.postJournal(id, { kind: "registry", text: reg }); }
-                return r;
-              }, t.finalsSent, "finals")} />}
-          </>)}
-          {isCollector && st === 2 && (<>
-            <p>{t.approveSketchesText(aName, usd(quarter))}</p>
-            <button className="btn ink wide" disabled={!!busy} onClick={() => step(t.approving, () => escrow.approveSketches(signer, id), t.sketchesApproved(aName), "sketches_ok")}>{t.approveSketchesBtn}</button>
-          </>)}
-          {isCollector && st === 5 && (<>
-            <p>{t.approveText(aName, usd(inEscrow))}</p>
-            <button className="btn ink wide" disabled={!!busy} onClick={() => step(t.approving, async () => { const r = await escrow.approve(signer, id); await API.storageSettled(id); return r; }, t.approved(aName), "cert")}>{t.approveBtn}</button>
-          </>)}
-          {isCollector && open && (expired
-            ? <><p>{c.released > 0n ? t.partialRefundText(usd(inEscrow), usd(c.released), aName) : t.refundText(usd(inEscrow))}</p>
-              <button className="btn rose wide" disabled={!!busy} onClick={() => step(t.refunding, () => escrow.refund(signer, id), t.refundedOk)}>{t.refundBtn}</button></>
-            : st !== 2 && <p className="small">{t.hasTime(aName, fmtLeft(t, left))}</p>)}
-          {isArtist && open && expired && <p className="small">{t.expiredArtist}</p>}
-          {st === 6 && <button className="btn ink wide" onClick={() => go(`#/certificado/${c.cert_id}`)}>{t.seeCert}</button>}
-          {st === 7 && <p>{t.closedRefund(usd(c.refunded))}</p>}
-          <ActionError toast={toast} busy={busy} />
+
+        <div className="wait-gallery">
+          {MILESTONES.map((m, i) => {
+            const img = i === 1 ? c.sketch_url : i === 2 ? c.jpg_url : i === 3 ? c.work_url : "";
+            const showImg = !!img && ((i === 1 && st >= 2) || (i === 2 && st >= 4 && st !== 7) || (i === 3 && st >= 5 && st !== 7));
+            const here = actionHere(i);
+            if (!showImg && !here) return null;
+            return (
+              <section key={m.k} className={"wait-stage" + (i === currentStage ? " now" : "")} data-stage={m.k}>
+                {showImg && <StageArt url={img} alt={t.fxStageNames[m.k]} label={t.fxStageNames[m.k]} hero={hero?.url === img} />}
+                {here && <div className="wait-actions">
+                  {nudge && <p className="small">{t.nowTurn(next === "artist" ? aName : t.whoCommissioned)}</p>}
+                  {isArtist && !expired && st === 0 && i === 0 && <>
+                    <p>{t.acceptText(aName, usd(quarter))}</p>
+                    <button className="btn ink" disabled={!!busy} onClick={() => step(t.accepting, () => escrow.accept(signer, id), t.accepted, "accepted")}>{t.acceptBtn}</button>
+                  </>}
+                  {isArtist && !expired && (st === 1 || st === 2) && i === 1 && <DeliverForm t={t} run={run} busy={busy} intro={st === 2 ? t.sketchesWait : t.sketchesText} label={st === 2 ? t.resendSketches : t.sendSketches}
+                    onSend={(u: string, h: string) => step(t.sending, () => escrow.submitSketches(signer, id, u, h), t.sketchesSent, "sketches")} />}
+                  {isCollector && st === 2 && i === 1 && <>
+                    <p>{t.approveSketchesText(aName, usd(quarter))}</p>
+                    <button className="btn ink" disabled={!!busy} onClick={() => step(t.approving, () => escrow.approveSketches(signer, id), t.sketchesApproved(aName), "sketches_ok")}>{t.approveSketchesBtn}</button>
+                  </>}
+                  {isArtist && !expired && st === 3 && i === 2 && <DeliverForm t={t} run={run} busy={busy} intro={t.jpgText(usd(quarter))} label={t.sendJpg}
+                    onSend={(u: string, h: string) => step(t.sending, () => escrow.deliverJpg(signer, id, u, h), t.jpgSent, "jpg")} />}
+                  {isArtist && !expired && (st === 4 || st === 5) && i === 3 && <DeliverForm t={t} run={run} busy={busy} dnda intro={st === 5 ? t.finalsWait : t.finalsText} label={st === 5 ? t.resendFinals : t.sendFinals}
+                    onSend={(u: string, h: string, reg: string) => step(t.sending, async () => {
+                      const pre = await API.prepareFinals(id, u, h).catch((e) => { if (e?.code === "hash_mismatch") throw e; return { url: u, hash: h }; });
+                      const r = await escrow.deliverFinals(signer, id, pre.url || u, pre.hash || h);
+                      if (reg) { const meNow = await API.me(); if (meNow.session?.address !== signer.address) await API.loginWallet(signer); await API.postJournal(id, { kind: "registry", text: reg }); }
+                      return r;
+                    }, t.finalsSent, "finals")} />}
+                  {isCollector && st === 5 && i === 3 && <>
+                    <p>{t.approveText(aName, usd(inEscrow))}</p>
+                    <button className="btn ink" disabled={!!busy} onClick={() => step(t.approving, async () => { const r = await escrow.approve(signer, id); await API.storageSettled(id); return r; }, t.approved(aName), "cert")}>{t.approveBtn}</button>
+                  </>}
+                  {isCollector && open && expired && <>
+                    <p>{c.released > 0n ? t.partialRefundText(usd(inEscrow), usd(c.released), aName) : t.refundText(usd(inEscrow))}</p>
+                    <button className="btn rose" disabled={!!busy} onClick={() => step(t.refunding, () => escrow.refund(signer, id), t.refundedOk)}>{t.refundBtn}</button>
+                  </>}
+                  {st === 6 && i === 3 && <button className="btn ink" onClick={() => go(`#/certificado/${c.cert_id}`)}>{t.seeCert}</button>}
+                  {note}
+                </div>}
+              </section>
+            );
+          })}
         </div>
+
+        {!signer && <p className="small wait-signin">{t.enterToFollow}</p>}
+        {isCollector && open && !expired && st !== 2 && <p className="wait-time">{t.hasTime(aName, fmtLeft(t, left))}</p>}
+        {isArtist && open && expired && <p className="small">{t.expiredArtist}</p>}
+        {st === 7 && <p>{t.closedRefund(usd(c.refunded))}</p>}
+        {isCollector && st === 6 && P?.artist?.slug && <p className="small"><a href={`/@${P.artist.slug}#resenas`}>{t.writeReview}</a></p>}
+        {!actionHere(0) && !actionHere(1) && !actionHere(2) && !actionHere(3) && note}
+
+        <details className="pay-details" data-testid="pay-details">
+          <summary>{t.payDetails}</summary>
+          <p className="mono">{t.commissionNo} {pad(c.id)}</p>
+          <p className="date">{fecha(created)}</p>
+          <p className="label">{t.milestonesLabel}</p>
+          <ol className="milestones">
+            {MILESTONES.map((m, i) => {
+              const done = stageDone(i);
+              const back = st === 7 && !done;
+              return (
+                <li key={m.k} className={`ms ${done ? "done" : back ? "back" : ""}`}>
+                  <span className="ms-n mono">{i + 1}</span>
+                  <b>{t.fxStageNames[m.k]}</b>
+                  <span className="small">25% · {cp(i === 3 ? c.total - quarter * 3n : quarter)}</span>
+                  <span className="ms-stamp">{done ? t.msPaid : back ? t.msBack : ""}</span>
+                </li>
+              );
+            })}
+          </ol>
+          <dl className="typed-list">
+            <div><dt>{t.from}</dt><dd>{nameOf(c.collector)}</dd></div>
+            <div><dt>{t.to}</dt><dd>{aName}</dd></div>
+            <div><dt>{t.value}</dt><dd><Price usdc={S.fromUnits(c.total)} lang={en ? "en" : "es"} /></dd></div>
+            <div><dt>{t.inEscrow}</dt><dd><b>{cp(inEscrow)}</b></dd></div>
+            <div><dt>{t.paidTo(aName)}</dt><dd>{cp(c.released)}</dd></div>
+            {c.refunded > 0n && <div><dt>{t.refunded}</dt><dd>{cp(c.refunded)}</dd></div>}
+            <div><dt>{t.deadline}</dt><dd>{st === 5 || st === 6 ? t.fulfilled : st === 7 || expired ? t.expiredLc : t.expiresIn(fmtLeft(t, left))}</dd></div>
+            <div><dt>{t.royalties}</dt><dd>{c.royalty_bps / 100}%</dd></div>
+            {c.escrow && <div><dt>{t.feeLabel}</dt><dd data-testid="fee-ticket">{t.feeValue}</dd></div>}
+            {snap?.shipping === "coordinate" && <div className="full"><dt>{t.shipH}</dt><dd>{t.shipCoordNote}</dd></div>}
+            {snap?.shipping === "none" && isPhysical({ title: c.title }) && <div><dt>{t.shipH}</dt><dd>{t.shipNo}</dd></div>}
+          </dl>
+          {c.escrow && (
+            <details className="tech-details">
+              <summary>{t.techDetails}</summary>
+              <dl className="kv tech-kv">
+                <div><dt>{t.escrowAt}</dt><dd>{t.protectedPayHint} · <a href={accLink(c.escrow)} target="_blank" rel="noreferrer">{t.setExplorer}</a></dd></div>
+              </dl>
+            </details>
+          )}
+          {snap?.hash && (
+            <details className="artist-terms">
+              <summary>{t.termsAccepted}</summary>
+              {snap.text && <div className="terms-preview-body">{snap.text.split(/\n\n+/).map((para: string, i: number) => <p key={i}>{para}</p>)}</div>}
+              <p className="terms-hash mono small">{t.termsHashLabel}: {snap.hash}</p>
+            </details>
+          )}
+          {pieces.length > 0 && (
+            <ul className="pay-files">
+              {pieces.map((p) => <li key={p.key}><span>{p.label}</span> {ipfsCid(p.url) ? <a href={gatewayUrl(p.url)} target="_blank" rel="noreferrer">{p.url}</a> : /^https?:/.test(p.url) ? <a href={p.url} target="_blank" rel="noreferrer">{p.url}</a> : p.url}</li>)}
+            </ul>
+          )}
+          {logs.length > 0 && (
+            <details className="tech-details">
+              <summary>{t.diaryTech}</summary>
+              <ul>{logs.map((l) => <li key={`tx-${l.hash}`}><span className="mono small">{l.at ? hora(new Date(l.at)) : ""}</span> {l.step}. <a href={txLink(l.hash)} target="_blank" rel="noreferrer">{t.seeLc}</a></li>)}</ul>
+            </details>
+          )}
+        </details>
+
         <p className="small"><a href="/disputas">{t.disputesLink}</a></p>
         {st <= 5 && <Extension c={c} t={t} signer={signer} isArtist={isArtist} isCollector={isCollector} busy={busy} step={step} />}
         {c.extensions > 0 && <p className="small mono">{t.extCount(c.extensions)}</p>}
@@ -1208,14 +1311,23 @@ function Ticket({ id, t, signer, run, setToast, toast, tick, busy, demo, nameOf,
           <div className="diary">
             <p className="label">{t.diary}</p>
             <ul className="diary-human">{logs.map((l) => <li key={l.hash}><span className="small">{l.at ? hora(new Date(l.at)) : ""}</span> {l.step}</li>)}</ul>
-            <details className="tech-details">
-              <summary>{t.diaryTech}</summary>
-              <ul>{logs.map((l) => <li key={`tx-${l.hash}`}><span className="mono small">{l.at ? hora(new Date(l.at)) : ""}</span> {l.step}. <a href={txLink(l.hash)} target="_blank" rel="noreferrer">{t.seeLc}</a></li>)}</ul>
-            </details>
           </div>
         )}
-      </section>
+      </article>
     </>
+  );
+}
+
+
+function StageArt({ url, alt, label, hero }: { url: string; alt: string; label: string; hero?: boolean }) {
+  const ipfsView = useIpfsPreview(url);
+  if (!url) return null;
+  const shown = ipfsCid(url) ? ipfsView : url;
+  return (
+    <figure className={"stage-art" + (hero ? " hero" : "")}>
+      {isImg(shown) || isImg(url) ? <SafeImg src={shown} alt={alt} /> : <a href={url} target="_blank" rel="noreferrer">{label}</a>}
+      <figcaption>{label}</figcaption>
+    </figure>
   );
 }
 
