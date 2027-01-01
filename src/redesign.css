@@ -920,3 +920,35 @@ html main .profile-section .sheet.donate { max-width: 760px; margin: 0; padding:
 }
 
 .wait-status { margin: 8px 0 0; }
+
+/* Mis encargos: menos aire bajo el título y tarjetas a lo ancho */
+main:has(.mine-tabs) > .hero.create-hero { padding: var(--space-3) 0 var(--space-1); }
+main:has(.mine-tabs) > .hero.create-hero .h1-sm { font-size: clamp(36px, 6vw, 72px) !important; max-width: none; margin: 0 0 var(--space-1); }
+main:has(.mine-tabs) > .hero.create-hero .claim { margin-top: var(--space-1); }
+main:has(.mine-tabs) > .block { padding: var(--space-2) 0 var(--space-3); }
+main:has(.mine-tabs) .mine-tabs { margin: 0 0 var(--space-2); }
+.envelopes { width: 100%; }
+.envelopes a { padding-right: 12px; }
+.envelopes .stamp { position: static; justify-self: start; margin-top: 6px; }
+@media (min-width: 860px) {
+  .envelopes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  .envelopes a { border: 1px solid var(--line); padding: var(--space-2); }
+}
+@media (min-width: 1200px) {
+  .envelopes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Barrido: Fondos y el ticket arrancan alineados con el resto, sin columna centrada */
+@media (min-width: 761px) {
+  main > .sheet.settings.funds {
+    max-width: none;
+    margin-left: 0;
+    margin-right: 0;
+    padding: var(--space-3) 0 var(--space-4);
+  }
+  main > .sheet.ticket-sheet {
+    max-width: none;
+    margin-left: 0;
+    margin-right: 0;
+  }
+}
