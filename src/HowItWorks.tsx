@@ -224,7 +224,7 @@ function Certificate({ lang }: { lang: Lang }) {
   return (
     <div className="hw-cert">
       <a className="hw-cert-doc image-link" href={page}>
-        <SafeImg src="/howto/cert-100006.webp" width={980} height={1379} loading="lazy" decoding="async" alt={en ? "Certificate of origin no. 100006, demo" : "Certificado de origen n.º 100006, de demostración"} />
+        <SafeImg src="/howto/cert-100006-visual.webp" width={800} height={678} loading="lazy" decoding="async" alt={en ? "Certificate of origin no. 100006, demo" : "Certificado de origen n.º 100006, de demostración"} />
       </a>
       <dl className="hw-cert-verify">
         <div>
@@ -276,7 +276,7 @@ export function HowItWorks({ lang }: { lang: Lang }) {
     [],
     [],
   ];
-  const { active, refs } = useActive(8);
+  const { refs } = useActive(8);
   useEffect(() => { document.title = c.title + " · CENAME"; }, [c.title]);
   useEffect(() => {
     const paper = document.querySelector(".paper");
@@ -291,11 +291,11 @@ export function HowItWorks({ lang }: { lang: Lang }) {
   }, []);
   const shots: Shot[] = [
     { src: "/howto/app-ficha.webp", w: 1100, h: 742, alt: lang === "en" ? "Commission listing on CENAME" : "Ficha de un encargo en CENAME" },
-    { src: "/howto/app-etapas.webp", w: 1100, h: 1005, alt: lang === "en" ? "Payment milestones of a demo commission" : "Hitos de pago de un encargo de demostración" },
-    { src: "/howto/app-etapas.webp", w: 1100, h: 1005, alt: lang === "en" ? "Fee shown on a demo commission" : "Comisión en un encargo de demostración" },
+    { src: "/howto/app-etapas-hitos.webp", w: 1100, h: 575, alt: lang === "en" ? "Payment milestones of a demo commission" : "Hitos de pago de un encargo de demostración" },
+    { src: "/howto/app-comision.webp", w: 560, h: 335, alt: lang === "en" ? "Fee line on a demo commission: 4% CENAME, 4.3% in total" : "Renglón de comisión en un encargo de demostración: 4% de CENAME, 4,3% en total" },
     { src: "/howto/app-encargo.webp", w: 1100, h: 1285, alt: lang === "en" ? "Demo commission waiting for the artist, funds held" : "Encargo de demostración esperando al artista, con el pago guardado" },
     { src: "/howto/app-entregas.webp", w: 1100, h: 1565, alt: lang === "en" ? "Deliveries of a completed demo commission" : "Entregas de un encargo de demostración completado" },
-    { src: "/howto/cert-100006.webp", w: 980, h: 1379, alt: lang === "en" ? "Certificate of origin no. 100006" : "Certificado de origen n.º 100006" },
+    null,
     { src: "/howto/app-cobro.webp", w: 656, h: 399, alt: lang === "en" ? "Getting paid in pesos" : "Cobrar en pesos" },
     { src: "/howto/app-cuentas.webp", w: 360, h: 478, alt: lang === "en" ? "Sign in with Google or Varial" : "Entrar con Google o Varial" },
   ];
@@ -311,7 +311,6 @@ export function HowItWorks({ lang }: { lang: Lang }) {
         <div className="hw-steps">
           {c.sections.map((s, i) => (
             <section key={s.id} id={s.id} className="hw-step" data-i={i} ref={(el) => { refs.current[i] = el; }}>
-              {shots[i] && <SafeImg className="hw-shot-m" src={shots[i]!.src} width={shots[i]!.w} height={shots[i]!.h} loading="lazy" decoding="async" alt={shots[i]!.alt} />}
               <h2><CenameMark className="seal-mark hw-mark" /><span className="hw-num" aria-hidden>{String(i + 1).padStart(2, "0")}</span><span className="hw-h">{s.title}</span></h2>
               {B[i].map((p) => <p key={p}>{p}</p>)}
               {legal[i].map((p) => <p key={p} className="hw-legal">{p}</p>)}
@@ -319,15 +318,10 @@ export function HowItWorks({ lang }: { lang: Lang }) {
               {s.id === "etapas" && <Stages lang={lang} />}
               {s.id === "reembolsos" && <Fork lang={lang} />}
               {s.id === "certificado" && <Certificate lang={lang} />}
+              {shots[i] && <SafeImg className="hw-shot" src={shots[i]!.src} width={shots[i]!.w} height={shots[i]!.h} loading="lazy" decoding="async" alt={shots[i]!.alt} />}
               <a className="hw-legal-link" href={s.legalHref}>{c.legalTerms} <span aria-hidden>→</span></a>
             </section>
           ))}
-        </div>
-        <div className={"hw-sticky" + (active === 5 ? " hw-sticky-off" : "")} aria-hidden>
-          <div className="hw-frame">
-            {shots.map((s, i) => s && <SafeImg key={i} className={i === active ? "on" : ""} src={s.src} width={s.w} height={s.h} loading="lazy" decoding="async" alt="" />)}
-            {!shots.some(Boolean) && <SafeImg className="on" src={WORKS[Math.min(3, Math.floor(active / 2))].src} width={640} height={640} alt="" />}
-          </div>
         </div>
       </div>
     </div>
